@@ -63,3 +63,9 @@ Teste real no notebook: agente 0.2.0, identidade estável em consultas sucessiva
 Autenticar a homologação no navegador disponibilizado para testar os fluxos da aplicação. Para renderizar o GeoTIFF privado, é necessário acesso de interface ao navegador do próprio notebook, ou homologação assistida pelo usuário nesse navegador. Não enviar arquivos privados a um navegador remoto em nuvem.
 
 Referência do método elipsoidal: https://geographiclib.sourceforge.io/html/js/tutorial-3-examples.html . Nenhuma contratação ou API paga.
+
+## Publicação e conferência final
+
+Código: `d087e6d18ec042cb6b8bd038b6157267ec192c8b`. Deployment `dpl_G8XtCTUMhUQph1QBzvgUdVCr1Dww` confirmado **READY**, target preview (null). URL imutável: https://mbalabs-7whq7ap6b-emsgenericosto-3419s-projects.vercel.app/apps/geomap . Endereço estável da branch: https://mbalabs-git-feat-geomap-phase-1-emsgenericosto-3419s-projects.vercel.app/apps/geomap . Recomenda-se manter o mesmo endereço da branch para o armazenamento local do navegador entre versões. Acesso pelo navegador chegou ao login da MBA Labs; não é prova de homologação autenticada.
+
+A conferência dos originais existentes foi executada no notebook com os mesmos módulos TypeScript de EXIF e SHA-256 do aplicativo: **7 JPEGs**, **37.743.564 bytes**, **7 com GPS**, **7 hashes completos**, **0 duplicatas SHA-256** e **0 formatos não reconhecidos**. Nenhum upload ou processamento iniciado. O resultado agregado ficou em `Configuracao/GeoStudio-QA/photo-preflight-acceptance.json`; coordenadas, hashes individuais e nomes dos arquivos permaneceram locais.
