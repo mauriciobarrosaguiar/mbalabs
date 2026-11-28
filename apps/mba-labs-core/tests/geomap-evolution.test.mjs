@@ -36,3 +36,12 @@ test('fingerprints compare file contents independently of names and respect budg
  assert.equal(await photoFingerprint(new Blob(['small']),61),null);
  assert.equal(await photoFingerprint({size:HASH_MAX_BYTES+1,arrayBuffer(){throw Error('must not read');}},1),null);
 });
+
+test('CPU raster renderer maps RGB, grayscale, alpha and nodata byte samples',async()=>{
+ const {rasterPixelOperation:op}=await import('../src/app/apps/geomap/geostudio-raster.ts');
+ assert.deepEqual(op([[40,190,90]]),[40,190,90,255]);
+ assert.deepEqual(op([[120]]),[120,120,120,255]);
+ assert.deepEqual(op([[120,0]]),[120,120,120,0]);
+ assert.deepEqual(op([[40,190,90,150,0]]),[40,190,90,0]);
+ assert.deepEqual(op([[NaN,-1,400,255]]),[0,0,255,255]);
+});
