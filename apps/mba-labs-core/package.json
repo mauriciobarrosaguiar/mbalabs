@@ -21,6 +21,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "exceljs": "^4.4.0",
+    "geographiclib-geodesic": "^2.2.0",
     "jszip": "^3.10.1",
     "lucide-react": "^1.17.0",
     "next": "16.3.3",
@@ -47,6 +48,7 @@
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.2",
     "eslint-config-next": "16.3.3",
+    "fake-indexeddb": "^6.2.8",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3"
   }

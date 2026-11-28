@@ -1,0 +1,12 @@
+import {z} from 'zod';
+const layerSchema=z.object({name:z.string().min(1).max(160),visible:z.boolean(),opacity:z.number().min(0).max(1),color:z.string().regex(/^#[0-9a-f]{6}$/i),kind:z.enum(['drawings','vector','raster']),geojson:z.string().max(40*1024**2).optional(),file:z.instanceof(Blob).optional()});
+export const workspaceSchema=z.object({schemaVersion:z.literal(1),savedAt:z.iso.datetime(),center:z.array(z.number().finite()).length(2),zoom:z.number().finite().min(0).max(30),layers:z.array(layerSchema).min(1).max(32)}).superRefine((w,c)=>{
+ if(w.layers.filter(l=>l.kind==='drawings').length!==1)c.addIssue({code:'custom',message:'Camada de desenhos inválida'});
+ if(w.layers.reduce((sum,l)=>sum+(l.file?.size??0),0)>500*1024**2)c.addIssue({code:'custom',message:'Projeto excede 500 MiB'});
+ if(w.layers.some(l=>l.kind==='raster'?!l.file:!l.geojson))c.addIssue({code:'custom',message:'Dados de camada ausentes'});
+});
+export type LocalWorkspace=z.infer<typeof workspaceSchema>;
+const DB='mba-geomap-private-workspace';
+async function database():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const request=indexedDB.open(DB,1);request.onupgradeneeded=()=>request.result.createObjectStore('workspace');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(Error('Armazenamento local indisponível'));});}
+export async function saveWorkspace(value:unknown){const parsed=workspaceSchema.safeParse(value);if(!parsed.success)throw Error("Confira nomes das camadas, dados e limite de 500 MiB antes de salvar.");const data=parsed.data;const db=await database();try{await new Promise<void>((resolve,reject)=>{const tx=db.transaction('workspace','readwrite');tx.objectStore('workspace').put(data,'latest');tx.oncomplete=()=>resolve();tx.onerror=()=>reject(Error('Não foi possível salvar. Confira a cota de armazenamento do navegador.'));tx.onabort=()=>reject(Error('Salvamento interrompido; a versão anterior foi preservada.'));});}finally{db.close();}}
+export async function readWorkspace():Promise<LocalWorkspace|null>{const db=await database();try{return await new Promise((resolve,reject)=>{const request=db.transaction('workspace','readonly').objectStore('workspace').get('latest');request.onsuccess=()=>{try{resolve(request.result?workspaceSchema.parse(request.result):null);}catch{reject(Error('Projeto local incompatível ou incompleto'));}};request.onerror=()=>reject(Error('Falha ao recuperar projeto local'));});}finally{db.close();}}

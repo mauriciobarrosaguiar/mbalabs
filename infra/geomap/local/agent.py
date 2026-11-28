@@ -3,6 +3,7 @@
 WebODM owns authentication and task permissions. No passwords or API tokens are
 stored here. Uploads and downloads are streamed to the fixed loopback upstream.
 """
+from operational import device_identity, operational_snapshot
 import http.client
 import json
 import os
@@ -15,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
@@ -41,7 +42,14 @@ def snapshot():
     if os.name == "nt":
         memory = json.loads(command(["powershell.exe", "-NoProfile", "-Command",
             "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"]))
-    return {"kind": "geomap-local-status", "schemaVersion": 1, "agentVersion": VERSION,
+    cpu = None
+    if os.name == "nt":
+        try:
+            cpu = float(command(["powershell.exe", "-NoProfile", "-Command", "(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"]))
+            if not 0 <= cpu <= 100: cpu = None
+        except (RuntimeError, ValueError, subprocess.TimeoutExpired):
+            pass
+    return {"deviceId": device_identity(), "cpuPercent": cpu, "kind": "geomap-local-status", "schemaVersion": 1, "agentVersion": VERSION,
             "observedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "hostname": socket.gethostname(), "cpuLogical": os.cpu_count(),
             "memory": memory, "diskFreeBytes": disk.free, "diskTotalBytes": disk.total,
@@ -122,9 +130,10 @@ class Handler(BaseHTTPRequestHandler):
                 if path in assets:
                     name, mime = assets[path]
                     return self.reply(200, (ROOT / name).read_bytes(), mime)
-                if path == "/geomap-local/status":
+                if path in ("/geomap-local/status", "/geomap-local/operational"):
                     self.upstream_json("/api/projects/")
-                    return self.reply(200, snapshot())
+                    value = snapshot()
+                    return self.reply(200, operational_snapshot(value) if path.endswith("/operational") else value)
                 return self.reply(404, {"error": "Recurso não encontrado"})
             return self.proxy()
         except PermissionError as exc:

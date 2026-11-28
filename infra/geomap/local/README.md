@@ -36,7 +36,7 @@ Os testes HTTP de aceitação usam uma sessão Django de teste com expiração c
 
 ## GeoStudio experimental
 
-OpenLayers 10.11, proj4 e bibliotecas já presentes: GeoTIFF por Blob, GeoJSON WGS84, KML/KMZ sem estilos ou imagens remotas, desenhos, distâncias/áreas geodésicas, perímetro, visibilidade/opacidade, escala, norte fixo, PNG/PDF e exportação dos desenhos GeoJSON. Sem serviços de mapa externos. Vetores: 20 MiB, 50 mil feições; GeoTIFF: 250 MiB; KMZ: 256 entradas e KML descompactado até 20 MiB. Camadas não persistem após sair da página. Exportações e renderização WebGL precisam de homologação visual no navegador do usuário; testes de cálculo e compilação não substituem essa verificação.
+OpenLayers 10.11, proj4 e bibliotecas já presentes: GeoTIFF por Blob, GeoJSON WGS84, KML/KMZ sem estilos ou imagens remotas, desenhos, distâncias/áreas elipsoidais WGS84, perímetro, visibilidade/opacidade, escala, norte fixo, PNG/PDF e exportação dos desenhos GeoJSON. Sem serviços de mapa externos. Vetores: 20 MiB, 50 mil feições; GeoTIFF: 250 MiB; KMZ: 256 entradas e KML descompactado até 20 MiB. A evolução adiciona salvamento explícito de camadas/rasters em IndexedDB e recuperação na mesma origem do navegador; veja EVOLUTION-2026-11-28.md. Exportações e renderização WebGL precisam de homologação visual no navegador do usuário; testes de cálculo e compilação não substituem essa verificação.
 
 ## Testes reproduzíveis
 
@@ -48,3 +48,7 @@ npm run build --workspace=mba-labs-core
 ```
 
 O build também executa a suíte prebuild existente da plataforma. Não executa uploads nem processamentos reais nos testes unitários.
+
+## Agente 0.2.0
+
+Instalar `operational.py` ao lado de `agent.py`. Identidade persistente e diagnóstico operacional autenticado são locais; não há heartbeat externo ou pareamento Supabase. Veja [acompanhamento de evolução](EVOLUTION-2026-11-28.md).
