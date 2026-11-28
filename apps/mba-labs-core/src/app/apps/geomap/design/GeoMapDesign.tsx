@@ -1,4 +1,5 @@
 "use client";
+import { GeoStudioPage } from "./routes/geostudio";
 import { ServerPlanPage } from "./routes/servers";
 import { StoragePage } from "./routes/storage";
 import { ProcessingCenter } from "./routes/processing-center";
@@ -14,6 +15,7 @@ const labels:Record<string,string>={"planejamento":"Planejamento de voo","proces
 export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{segments?:string[];data:ProjectList;saved?:{ready:boolean;plans:SavedPlan[]}}) {
  const [section,project]=segments;
  if(!section)return <RealDashboard data={data}/>;
+ if(section==="geostudio")return <GeoStudioPage/>;
  if(section==="servidores")return <ServerPlanPage/>;
  if(section==="armazenamento")return <StoragePage/>;
  if(section==="processamento")return <ProcessingCenter data={data} saved={saved}/>;

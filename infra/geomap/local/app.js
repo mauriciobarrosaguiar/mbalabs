@@ -1,0 +1,55 @@
+"use strict";
+const $ = id => document.getElementById(id);
+let statusSnapshot, timer, busy = false;
+const profile = [{name:"fast-orthophoto",value:true},{name:"max-concurrency",value:1},{name:"auto-boundary",value:true},{name:"orthophoto-resolution",value:5}];
+function message(text){$("message").textContent=text;}
+function csrf(){return document.cookie.split("; ").find(c=>c.startsWith("csrftoken="))?.split("=").slice(1).join("=") || "";}
+async function api(path, options={}){
+ const r=await fetch(path,{...options,credentials:"same-origin",headers:{...options.headers,...(options.method?{"X-CSRFToken":decodeURIComponent(csrf())}:{})}});
+ if(!r.ok){let detail;try{detail=await r.json();}catch{detail={};}throw Error(detail.error||detail.detail||`WebODM HTTP ${r.status}. Verifique o login local.`);}
+ return r.json();
+}
+function items(value){if(Array.isArray(value))return value;if(value.next)throw Error("Há mais páginas de projetos ou tarefas. Consulte o WebODM completo.");return value.results||[];}
+function button(text,fn){const b=document.createElement("button");b.type="button";b.textContent=text;b.onclick=()=>fn().catch(e=>message(e.message));return b;}
+async function tasks(){
+ const project=$("projects").value;if(!project)return;
+ const data=items(await api(`/api/projects/${project}/tasks/`));$("tasks").replaceChildren();
+ for(const t of data){
+  const row=document.createElement("article"), text=document.createElement("p");
+  const labels={10:"Na fila",20:"Processando",30:"Falhou",40:"Concluído",50:"Cancelado"};
+  const progress=typeof t.running_progress==="number"?` · ${(t.running_progress*100).toFixed(1)}%`:"";
+  text.textContent=`${t.name} · ${labels[t.status]||"Preparando"}${progress}${t.processing_time>=0?` · ${(t.processing_time/1000).toFixed(0)} s`:" · duração indisponível"}${t.last_error?` · ${t.last_error}`:""}`;row.append(text);
+  row.append(button("Ver logs",async()=>{const log=await api(`/api/projects/${project}/tasks/${t.id}/output/?f=json&limit=-1000`);$("logs").textContent=Array.isArray(log.lines)?log.lines.join("\n"):JSON.stringify(log,null,2);}));
+  for(const asset of t.available_assets||[]){
+   if(!/^[a-zA-Z0-9_.-]+$/.test(asset))continue;
+   const a=document.createElement("a");a.href=`/api/projects/${project}/tasks/${t.id}/download/${encodeURIComponent(asset)}`;a.textContent=` ${asset} `;a.download=asset;row.append(a);
+  }
+  $("tasks").append(row);
+ }
+}
+async function refresh(){
+ const previous=$("projects").value;
+ const projects=items(await api("/api/projects/"));$("projects").replaceChildren();
+ for(const p of projects){const option=document.createElement("option");option.value=p.id;option.textContent=p.name;$("projects").append(option);}
+ if([...$("projects").options].some(o=>o.value===previous))$("projects").value=previous;
+ statusSnapshot=await api("/geomap-local/status");$("health").textContent=JSON.stringify(statusSnapshot,null,2);$("export").disabled=false;
+ const available=await api("/api/processingnodes/options/");
+ if(!Array.isArray(available)||profile.some(p=>!available.some(o=>o.name===p.name)))throw Error("O motor não confirmou todas as opções do perfil leve. Processamento bloqueado.");
+ $("start").disabled=false;await tasks();message("Conectado ao WebODM local. Nenhuma fotografia enviada à nuvem.");
+}
+$("refresh").onclick=()=>refresh().catch(e=>message(e.message));
+$("projects").onchange=()=>tasks().catch(e=>message(e.message));
+$("export").onclick=()=>{if(!statusSnapshot)return;const url=URL.createObjectURL(new Blob([JSON.stringify(statusSnapshot,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="geomap-servidor-local.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$("create").onsubmit=async e=>{e.preventDefault();try{const f=new FormData();f.append("name",$("project-name").value);const p=await api("/api/projects/",{method:"POST",body:f});await refresh();$("projects").value=p.id;await tasks();}catch(err){message(err.message);}};
+$("photos").onchange=()=>{const files=[...$("photos").files];$("selection").textContent=`${files.length} fotos · ${(files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(1)} MiB. Confira EXIF/GPS no assistente do GeoMap antes de processar.`;};
+$("plan").onchange=async()=>{try{const f=$("plan").files[0];if(!f)return;if(f.size>100000)throw Error("Plano muito grande");const p=JSON.parse(await f.text());if(p.kind!=="geomap-processing-plan"||p.schemaVersion!==1)throw Error("Plano incompatível");$("plan-info").textContent=JSON.stringify({projectId:p.projectId,photos:p.photos,requested:p.requiredProducts,localProfile:profile,notice:"Somente ortomosaico rápido e relatório; confirme quantidade e selecione os originais novamente. O plano não transfere fotos."},null,2);}catch(e){$("plan-info").textContent=e.message;}};
+$("upload").onsubmit=async e=>{e.preventDefault();if(busy)return;try{
+ const project=$("projects").value,files=[...$("photos").files];
+ if(!project||files.length<5||files.length>60||files.some(f=>!(/\.jpe?g$/i.test(f.name)))||files.reduce((n,f)=>n+f.size,0)>500*1048576)throw Error("Selecione um projeto e entre 5 e 60 JPEGs, até 500 MiB no total.");
+ busy=true;$("start").disabled=true;message("Enviando fotografias ao WebODM neste notebook…");
+ const f=new FormData();f.append("name",$("task-name").value);f.append("options",JSON.stringify(profile));f.append("auto_processing_node","true");for(const file of files)f.append("images",file,file.name);
+ await api(`/api/projects/${project}/tasks/`,{method:"POST",body:f});await tasks();message("Tarefa aceita pelo WebODM. O estado abaixo vem da API local.");
+ }catch(err){message(err.message);}finally{busy=false;$("start").disabled=false;}};
+refresh().catch(e=>message(e.message));
+timer=setInterval(()=>{if(!document.hidden&&!busy)tasks().catch(e=>message(e.message));},10000);
+window.addEventListener("pagehide",()=>clearInterval(timer));
