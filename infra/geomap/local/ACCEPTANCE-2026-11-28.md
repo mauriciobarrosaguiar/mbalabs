@@ -36,7 +36,13 @@ Os originais ainda existentes no NodeODX foram preservados também em `Fotos-Ori
 
 HTTP 200: página local, diagnóstico autenticado, lista de tarefas, logs e download do ortomosaico completo (22.217.394 bytes). HTTP 401 sem sessão; HTTP 403 com Origin externo ou Host adulterado. POST autenticado criou projeto de teste (201), removido vazio pelo próprio teste via WebODM. Sessão curta de teste removida ao final; senha e sessão pessoal preservadas.
 
-Nova submissão real pelo conector: projeto WebODM 3, tarefa `ff2c2d08-910b-40de-8052-4588e1a8945e`, 7 JPEGs, multipart de 37.745.123 bytes, perfil fast-orthophoto + max-concurrency=1 + auto-boundary + orthophoto-resolution=5. Aceita (201) e observada em execução (20); conclusão será registrada em complemento após terminar. Fotografias não saíram do notebook.
+Nova submissão real pelo conector: projeto WebODM 3, tarefa `ff2c2d08-910b-40de-8052-4588e1a8945e`, 7 JPEGs, multipart de 37.745.123 bytes, perfil fast-orthophoto + max-concurrency=1 + auto-boundary + orthophoto-resolution=5. Aceita (201), acompanhada em execução (20) e concluída (40, progresso 100%). Fotografias não saíram do notebook.
+
+Tempo informado pelo WebODM: **317.638 ms (5 min 17,638 s)**. Janela observada pelo monitor, incluindo intervalos de consulta: **330,7 s**. Foram 20 amostras de recursos; maior RAM observada do NodeODX: **1.766,4 MiB (aprox. 1,73 GiB)**, amostragem aproximada a cada 15–20 segundos. Isso não é medição contínua do pico absoluto.
+
+Novo ortomosaico: **33.219.477 bytes**, **4547 × 4632**, 4 bandas, **EPSG:32722**, pixel aproximado **0,05 m**. SHA-256: `e1f30c6e0691dab0f73a1a633c0c2b4026a320762eaf656c0d55c1d59e93f8b2`. Novo relatório PDF: **5.066.279 bytes**, assinatura/trailer PDF conferidos, SHA-256 `b5bbafc6e8d847c25918e239e040d74ef9b32d4b6790749a6acef1404f6c2d16`. Ambos baixados pelo conector. PyQGIS 3.44.15-Solothurn abriu o novo raster e salvou `Resultados/Homologacao-Conector/Homologacao-Conector.qgz`; resultados, JSON de validação e relatório permanecem no notebook.
+
+Depois da conclusão, o agente foi reiniciado para ativar a versão final de proteção de origem, sem interromper o motor. A integração HTTP autenticada foi repetida com sucesso; a navegação da página hospedada para a página pública inicial respondeu 200. O segundo projeto vazio criado pelo teste (ID 4) foi removido pelo teste, preservando o projeto 3 e sua tarefa concluída.
 
 ## Verificação de software
 
@@ -48,3 +54,7 @@ Nova submissão real pelo conector: projeto WebODM 3, tarefa `ff2c2d08-910b-40de
 ## Limites e próximos testes
 
 Não afirmar precisão cartográfica ou qualidade do MDT sem pontos de checagem e avaliação da cobertura vegetal. A nuvem não foi homologada visualmente em 3D. O acoplamento com a Vercel é abrir o companion e conferir um plano/diagnóstico por arquivo; não há heartbeat, envio automático de fotos ou sincronização de tarefas Supabase. Não há bloqueio global de 8 GB no R2 nem política automática de exclusão local. Exportação PNG/PDF e leitura visual de GeoTIFF/KML/KMZ no GeoStudio exigem homologação no navegador do usuário.
+
+## Publicação de homologação
+
+Código: commit `f5e722319d6927c934c7946baabb5d768d246294`, deployment `dpl_7iMYVyEbRKi31tcAQTqgk3ZgW9zq`, estado **READY**, target preview (null). URL: https://mbalabs-n3f7w2idu-emsgenericosto-3419s-projects.vercel.app/apps/geomap/servidores . A verificação HTTP chegou ao login da MBA Labs (200); não é evidência de teste visual autenticado. Produção não foi promovida.
