@@ -17,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
@@ -130,27 +130,31 @@ class Handler(BaseHTTPRequestHandler):
 
     def terrain(self, path):
         self.upstream_json("/api/projects/")
-        if path == "/geomap-local/terrain" and self.command == "POST":
-            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type") != "application/octet-stream" or self.headers.get("X-GeoMap-Vertical-Unit") != "m":
-                return self.reply(400, {"error":"Envie um MDT TIFF e confirme cotas em metros"})
+        preparation = path.startswith("/geomap-local/prepare/")
+        mode = path.rsplit("/",1)[-1] if preparation else None
+        if (path == "/geomap-local/terrain" or (preparation and mode in terrain_jobs.PREPARATION and len(path.split("/")) == 4)) and self.command == "POST":
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type") != "application/octet-stream" or (mode in (None,"mdt") and self.headers.get("X-GeoMap-Vertical-Unit") != "m"):
+                return self.reply(400, {"error":"Envie arquivo binário válido; para MDT confirme cotas em metros"})
             try: length=int(self.headers.get("Content-Length","0"))
             except ValueError: return self.reply(400, {"error":"Comprimento inválido"})
             if not 8 <= length <= terrain_jobs.MAX_INPUT:
-                return self.reply(413, {"error":"Limite de 64 MiB por MDT"})
+                return self.reply(413, {"error":"Limite de 64 MiB por arquivo"})
             if not ADMISSION.acquire(blocking=False):
                 return self.reply(409, {"error":"Outro processamento ou envio está em andamento"})
             try:
                 if not self.ensure_idle() or snapshot()["node"].get("taskQueueCount") != 0:
                     return self.reply(409, {"error":"Aguarde a fila do motor ficar vazia"})
-                try: return self.reply(201, terrain_jobs.run_job(self.rfile,length))
+                try:
+                    result=terrain_jobs.prepare_job(self.rfile,length,mode) if preparation else terrain_jobs.run_job(self.rfile,length)
+                    return self.reply(201,result)
                 except ValueError: return self.reply(400, {"error":"MDT inválido ou envio interrompido"})
                 except (OSError, RuntimeError, subprocess.TimeoutExpired):
                     return self.reply(422, {"error":"Não foi possível gerar os derivados. Confira o MDT e o log local."})
             finally: ADMISSION.release()
-        if path.startswith("/geomap-local/terrain/") and self.command == "GET":
+        if (path.startswith("/geomap-local/terrain/") or preparation) and self.command == "GET":
             parts=path.split("/")
             if len(parts)!=5: return self.reply(404,{"error":"Produto não encontrado"})
-            try: file,mime=terrain_jobs.product(parts[3],parts[4])
+            try: file,mime=terrain_jobs.product(parts[3],parts[4],preparation=preparation)
             except (ValueError,FileNotFoundError): return self.reply(404,{"error":"Produto não encontrado"})
             with file.open("rb") as f:
                 self.send_response(200)
@@ -174,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Caminho inválido"})
         path = parsed.path
         try:
-            if path == "/geomap-local/terrain" or path.startswith("/geomap-local/terrain/"):
+            if path == "/geomap-local/terrain" or path.startswith("/geomap-local/terrain/") or path.startswith("/geomap-local/prepare/"):
                 return self.terrain(path)
             if path.startswith("/geomap-local"):
                 if self.command != "GET":

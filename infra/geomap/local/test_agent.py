@@ -82,4 +82,19 @@ class Integration(unittest.TestCase):
             finally: Upstream.active=False
         self.assertEqual(self.request('/geomap-local/terrain/'+'a'*32+'/agent.py',Cookie='sessionid=test')[0],404)
 
+    def test_prepare_routes(self):
+        headers={'Origin':agent.ORIGIN,'Content-Type':'application/octet-stream','Cookie':'sessionid=test'}
+        path='/geomap-local/prepare/'
+        self.assertEqual(self.request(path+'mdt','POST',b'12345678',**headers)[0],400)
+        self.assertEqual(self.request(path+'cloud','POST',b'12345678',Origin='https://evil.example')[0],403)
+        self.assertEqual(self.request(path+'rgb','POST',b'12345678',Origin=agent.ORIGIN,**{'Content-Type':'application/octet-stream'})[0],401)
+        with patch.object(agent,'snapshot',return_value={'node':{'taskQueueCount':0}}),patch.object(agent.terrain_jobs,'prepare_job',return_value={'state':'completed','mode':'cloud'}) as runner:
+            self.assertEqual(self.request(path+'cloud','POST',b'LASF1234',**headers)[0],201)
+            self.assertEqual(runner.call_args.args[2],'cloud')
+            self.assertEqual(self.request(path+'unknown','POST',b'LASF1234',**headers)[0],405)
+            Upstream.active=True
+            try: self.assertEqual(self.request(path+'rgb','POST',b'12345678',**headers)[0],409)
+            finally: Upstream.active=False
+        self.assertEqual(self.request(path+'a'*32+'/agent.py',Cookie='sessionid=test')[0],404)
+
 if __name__=='__main__': unittest.main(verbosity=2)

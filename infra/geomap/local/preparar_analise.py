@@ -7,6 +7,7 @@ gdal.UseExceptions()
 def grid(src,out):
     ds=gdal.OpenEx(str(src),gdal.OF_RASTER,allowed_drivers=["GTiff"])
     if ds is None or ds.RasterCount!=1: raise ValueError("Use MDT GeoTIFF de uma banda")
+    if ds.RasterXSize*ds.RasterYSize>40000000: raise ValueError("MDT acima de 40 milhoes de pixels")
     srs=ds.GetSpatialRef(); gt=ds.GetGeoTransform()
     if not srs or not srs.IsProjected() or abs(srs.GetLinearUnits()-1)>1e-9 or abs(gt[2])+abs(gt[4])>1e-9 or gt[1]<=0 or gt[5]>=0: raise ValueError("Requer grade norte acima, SRC metrico projetado")
     b=ds.GetRasterBand(1)
@@ -41,6 +42,7 @@ def rgb(src,out):
     ds=gdal.OpenEx(str(src),gdal.OF_RASTER,allowed_drivers=["GTiff"])
     if ds is None or ds.RasterCount not in (3,4) or any(ds.GetRasterBand(i).DataType!=gdal.GDT_Byte for i in range(1,4)):raise ValueError("Ortomosaico RGB byte requerido")
     if [ds.GetRasterBand(i).GetColorInterpretation() for i in range(1,4)] != [gdal.GCI_RedBand,gdal.GCI_GreenBand,gdal.GCI_BlueBand]:raise ValueError("Bandas RGB nao identificadas")
+    if ds.RasterXSize*ds.RasterYSize>40000000:raise ValueError("RGB acima de 40 milhoes de pixels")
     scale=max(1,math.ceil(max(ds.RasterXSize,ds.RasterYSize)/1800));w=math.ceil(ds.RasterXSize/scale);h=math.ceil(ds.RasterYSize/scale)
     if ds.RasterCount==4 and ds.GetRasterBand(4).GetColorInterpretation()!=gdal.GCI_AlphaBand:raise ValueError("Quarta banda nao e alfa")
     # Preserve explicit nodata/mask as alpha; output is a non-georeferenced preview.
@@ -54,11 +56,12 @@ def rgb(src,out):
     gdal.GetDriverByName("PNG").CreateCopy(str(out/"rgb-analise.png"),mem)
     return {"width":w,"height":h}
 def main():
-    p=argparse.ArgumentParser();p.add_argument("--mdt");p.add_argument("--cloud");p.add_argument("--rgb");p.add_argument("--confirm-meters",action="store_true")
+    p=argparse.ArgumentParser();p.add_argument("--mdt");p.add_argument("--cloud");p.add_argument("--rgb");p.add_argument("--confirm-meters",action="store_true");p.add_argument("--output-dir")
     a=p.parse_args()
     if not any((a.mdt,a.cloud,a.rgb)):p.error("Informe --mdt, --cloud ou --rgb")
     if a.mdt and not a.confirm_meters:p.error("Confirme unidade vertical em metros")
-    out=Path.home()/"Documents"/"MBA-GeoMap-Local"/"Resultados"/("Analise-GeoMap-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S"));out.mkdir(parents=True,exist_ok=False)
+    out=Path(a.output_dir) if a.output_dir else Path.home()/"Documents"/"MBA-GeoMap-Local"/"Resultados"/("Analise-GeoMap-"+datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+    out.mkdir(parents=True,exist_ok=False)
     summary={}
     for key,fn in [("mdt",grid),("cloud",cloud),("rgb",rgb)]:
         value=getattr(a,key)

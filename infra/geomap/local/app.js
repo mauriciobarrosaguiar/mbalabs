@@ -74,3 +74,25 @@ $("terrain-form").onsubmit=async e=>{
  }catch(err){$("terrain-state").textContent=err.message;}
  finally{busy=false;$("terrain-start").disabled=false;$("start").disabled=false;}
 };
+
+function prepareMode(){
+ const mode=$("prepare-mode").value,mdt=mode==="mdt";
+ $("prepare-file").accept=mode==="cloud"?".las,.laz":".tif,.tiff";
+ $("prepare-file").value="";$("prepare-meters").required=mdt;$("prepare-meters").checked=false;$("prepare-unit").hidden=!mdt;
+}
+$("prepare-mode").onchange=prepareMode;
+$("prepare-form").onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const mode=$("prepare-mode").value,file=$("prepare-file").files[0],ext=mode==="cloud"?/\.(las|laz)$/i:/\.tiff?$/i;
+ if(!["mdt","cloud","rgb"].includes(mode)||!file||!ext.test(file.name)||file.size>64*1048576||(mode==="mdt"&&!$("prepare-meters").checked)){$("prepare-status").textContent="Arquivo inválido ou unidade não confirmada.";return;}
+ busy=true;$("prepare-start").disabled=true;$("start").disabled=true;$("terrain-start").disabled=true;
+ $("prepare-status").textContent="Preparando no motor local. Não há percentual estimado."; $("prepare-products").replaceChildren();$("prepare-summary").textContent="";
+ try{
+ const result=await api("/geomap-local/prepare/"+mode,{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream",...(mode==="mdt"?{"X-GeoMap-Vertical-Unit":"m"}:{})}});
+ if(result.state!=="completed"||result.mode!==mode||!(/^[a-f0-9]{32}$/.test(result.job))||!Array.isArray(result.products))throw Error("Resposta inválida");
+ for(const p of result.products){if(!/^[a-zA-Z0-9_.-]+$/.test(p.name))continue;const row=document.createElement("p"),a=document.createElement("a");a.href="/geomap-local/prepare/"+result.job+"/"+encodeURIComponent(p.name);a.download=p.name;a.textContent=p.name;row.append(a);$("prepare-products").append(row);}
+ $("prepare-summary").textContent=JSON.stringify(result.summary,null,2);
+ $("prepare-status").textContent="Concluído. Baixe o arquivo e abra no módulo de análise correspondente. Resultados preservados em Resultados/Terreno-GeoMap.";
+ }catch(err){$("prepare-status").textContent=err.message;}
+ finally{busy=false;$("prepare-start").disabled=false;$("terrain-start").disabled=false;$("start").disabled=false;}
+};
