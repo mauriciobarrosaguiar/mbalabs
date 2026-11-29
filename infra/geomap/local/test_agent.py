@@ -123,10 +123,10 @@ class Integration(unittest.TestCase):
             agent.ADMISSION.acquire()
             try:self.assertEqual(self.request(path,'POST',b'',**headers)[0],409)
             finally:agent.ADMISSION.release()
-            with patch.object(agent.threading,'Thread') as thread:
+            with patch.object(agent,'start_automatic_worker') as thread:
                 self.assertEqual(self.request(path,'POST',b'',**headers)[0],202)
-                self.assertTrue(thread.call_args.kwargs['args'][-1])
-                thread.return_value.start.assert_called_once()
+                self.assertTrue(thread.call_args.args[-1])
+                thread.assert_called_once()
                 agent.ADMISSION.release()
 
 if __name__=='__main__': unittest.main(verbosity=2)

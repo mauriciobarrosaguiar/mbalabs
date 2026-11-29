@@ -58,6 +58,10 @@ def snapshot():
             "node": node, "localOnly": True}
 
 
+def start_automatic_worker(job,client,resume=False):
+    threading.Thread(target=automatic_jobs.run,args=(job,client,ADMISSION,resume),daemon=True).start()
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -198,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                 try:job=automatic_jobs.receive(self.rfile,length,project,names[project])
                 except ValueError:return self.reply(400,{"error":"Envio inválido, duplicado ou incompleto"})
                 client=automatic_jobs.WebODM(UPSTREAM_PORT,self.headers.get("Cookie",""),self.headers.get("X-CSRFToken",""))
-                threading.Thread(target=automatic_jobs.run,args=(job,client,ADMISSION),daemon=True).start()
+                start_automatic_worker(job,client)
                 started=True
                 return self.reply(202,automatic_jobs.get(job))
             finally:
@@ -216,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 # Reattach only, never submit another task. Existing engine task may be active.
                 client=automatic_jobs.WebODM(UPSTREAM_PORT,self.headers.get("Cookie",""),self.headers.get("X-CSRFToken",""))
-                threading.Thread(target=automatic_jobs.run,args=(parts[3],client,ADMISSION,True),daemon=True).start()
+                start_automatic_worker(parts[3],client,True)
                 started=True
                 return self.reply(202,{"job":parts[3],"state":"recovering"})
             finally:
