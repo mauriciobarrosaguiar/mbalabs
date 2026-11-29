@@ -36,7 +36,7 @@ def exact(stream,n):
     b=stream.read(n)
     if len(b)!=n:raise ValueError("Envio incompleto")
     return b
-def receive(stream,length,project):
+def receive(stream,length,project,name="Levantamento GeoMap"):
     if not 8<=length<=MAX_BYTES+65540:raise ValueError("Envio acima do limite")
     n=struct.unpack(">I",exact(stream,4))[0]
     if not 2<=n<=65536 or n+4>length:raise ValueError("Manifesto inválido")
@@ -45,7 +45,7 @@ def receive(stream,length,project):
     if shutil.disk_usage(Path.home()).free<8*1024**3+sum(sizes):raise RuntimeError("Espaço insuficiente")
     job=uuid.uuid4().hex;folder=job_dir(job);folder.mkdir(parents=True,exist_ok=False)
     incoming=folder/"fotos";incoming.mkdir();seen=set()
-    update(folder,"receiving",job=job,project=project,photos=len(sizes),products=[],progress=None,profile=PROFILE)
+    update(folder,"receiving",job=job,project=project,photos=len(sizes),name=str(name)[:150],products=[],progress=None,profile=PROFILE,submissionStarted=False,recoverable=False)
     try:
         for index,size in enumerate(sizes):
             header=exact(stream,3)
@@ -110,18 +110,21 @@ def collect(project,task,folder):
         subprocess.run(["docker","cp","webapp:"+remote,str(dst)],capture_output=True,check=True,timeout=180)
         if not dst.is_file() or dst.stat().st_size!=size:raise RuntimeError("Cópia de produto incompleta")
     return source
-def package(folder):
+def package(folder,base=None):
+    base=base or folder
     files=[]
     for key in ("motor","produtos"):
-        for f in sorted((folder/key).rglob("*")):
+        for f in sorted((base/key).rglob("*")):
             if f.is_file() and not f.is_symlink() and f.stat().st_size>0 and f.resolve().is_relative_to(folder.resolve()):
                 files.append(f)
     total=sum(f.stat().st_size for f in files)
     if not files or total>3*1024**3 or shutil.disk_usage(Path.home()).free<8*1024**3+total:raise RuntimeError("Espaço insuficiente para pacote")
-    bundle=folder/"Resultados-GeoMap.zip"
+    bundle=base/"Resultados-GeoMap.zip"
     with zipfile.ZipFile(bundle,"x",compression=zipfile.ZIP_STORED,allowZip64=True) as z:
-        for f in files:z.write(f,f.relative_to(folder).as_posix())
+        for f in files:z.write(f,f.relative_to(base).as_posix())
     files.append(bundle)
+    with zipfile.ZipFile(bundle) as z:
+        if z.testzip() is not None:raise RuntimeError("Pacote com falha de integridade")
     return [{"path":f.relative_to(folder).as_posix(),"bytes":f.stat().st_size} for f in files]
 def product(job,relative):
     folder=job_dir(job);data=get(job)
@@ -129,35 +132,62 @@ def product(job,relative):
     f=folder/relative
     if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(folder.resolve()):raise FileNotFoundError()
     return f
-def run(job,client,lock):
+def resolve_task(data,client):
+    project=data["project"]
+    task=data.get("task")
+    if task:
+        task=str(uuid.UUID(task))
+        t=client.request(f"/api/projects/{project}/tasks/{task}/")
+        if str(t.get("id"))!=task or t.get("name")!="MBA GeoMap "+data["job"]:
+            raise RuntimeError("Tarefa existente não corresponde a este levantamento")
+        return task
+    rows=client.request(f"/api/projects/{project}/tasks/")
+    if isinstance(rows,dict):
+        if rows.get("next"):raise RuntimeError("Lista de tarefas incompleta; não será feito novo envio")
+        rows=rows["results"]
+    matches=[t for t in rows if t.get("name")=="MBA GeoMap "+data["job"]]
+    if len(matches)!=1:raise RuntimeError("Não foi possível localizar uma única tarefa existente. Nenhuma foto foi reenviada.")
+    return str(uuid.UUID(str(matches[0]["id"])))
+def run(job,client,lock,resume=False):
     folder=job_dir(job);data=get(job);project=data["project"]
     try:
-        qgis(["--preflight",folder/"fotos"],folder/"execucao.log",120)
-        options=client.request("/api/processingnodes/options/")
-        if not isinstance(options,list) or any(not any(x.get("name")==p["name"] for x in options) for p in PROFILE):raise RuntimeError("Perfil completo não confirmado pelo motor")
-        update(folder,"submitting",message="Enviando ao motor local")
-        response=client.request(f"/api/projects/{project}/tasks/","POST",(f"MBA GeoMap {job}",sorted((folder/"fotos").glob("*.jpg"))))
-        task=str(uuid.UUID(str(response["id"])))
-        update(folder,"processing",task=task,message="Fotogrametria em execução",progress=None)
+        if resume:
+            if not data.get("recoverable"):raise RuntimeError("Levantamento sem tarefa recuperável")
+            task=resolve_task(data,client)
+        else:
+            qgis(["--preflight",folder/"fotos"],folder/"execucao.log",120)
+            options=client.request("/api/processingnodes/options/")
+            if not isinstance(options,list) or any(not any(x.get("name")==p["name"] for x in options) for p in PROFILE):raise RuntimeError("Perfil completo não confirmado pelo motor")
+            update(folder,"submitting",submissionStarted=True,recoverable=True,message="Enviando ao motor local")
+            response=client.request(f"/api/projects/{project}/tasks/","POST",(f"MBA GeoMap {job}",sorted((folder/"fotos").glob("*.jpg"))))
+            task=str(uuid.UUID(str(response["id"])))
+        update(folder,"processing",task=task,message="Fotogrametria em execução",progress=None,recoverable=True)
         deadline=time.monotonic()+8*3600
         while time.monotonic()<deadline:
             t=client.request(f"/api/projects/{project}/tasks/{task}/")
             status=t.get("status");p=t.get("running_progress");progress=p*100 if isinstance(p,(int,float)) and 0<=p<=1 else None
-            update(folder,"processing",progress=progress,engineStatus=status)
+            update(folder,"processing",progress=progress,engineStatus=status,message="Na fila do motor" if status==10 else "Fotogrametria em execução")
             if status==40:break
-            if status in (30,50):raise RuntimeError("Motor informou falha ou cancelamento; não será reenviado automaticamente")
+            if status in (30,50):
+                update(folder,"failed",recoverable=False,message="Motor informou falha ou cancelamento. Confira a tarefa antes de iniciar outro levantamento.",progress=None)
+                return
             time.sleep(10)
-        else:raise RuntimeError("Tempo limite de acompanhamento atingido; confira a tarefa existente")
+        else:raise RuntimeError("Tempo limite de acompanhamento; retome a tarefa existente")
+        # Never overwrite an earlier partial attempt or any original.
+        attempt=folder/("entrega-"+uuid.uuid4().hex);attempt.mkdir()
         update(folder,"collecting",progress=None,message="Reunindo produtos reais")
-        source=collect(project,task,folder)
+        source=collect(project,task,attempt)
         update(folder,"reporting",message="Gerando derivados e relatórios em português")
-        out=folder/"produtos"
+        out=attempt/"produtos"
         qgis(["--source",source,"--output",out,"--photos",data["photos"]],folder/"execucao.log",900)
         manifest=json.loads((out/"manifesto.json").read_text(encoding="utf-8"))
-        products=package(folder)
-        update(folder,manifest["state"],products=products,issues=manifest["issues"],message="Resultados disponíveis" if manifest["state"]=="completed" else "Resultados parciais disponíveis; confira as pendências",progress=None)
+        if manifest.get("state") not in ("completed","partial") or not isinstance(manifest.get("issues"),list):raise RuntimeError("Manifesto de resultados inválido")
+        products=package(folder,attempt)
+        update(folder,manifest["state"],products=products,issues=manifest["issues"],message="Resultados disponíveis" if manifest["state"]=="completed" else "Resultados parciais disponíveis; confira as pendências",progress=None,recoverable=False,finishedAt=datetime.datetime.now(datetime.timezone.utc).isoformat())
     except Exception as exc:
-        update(folder,"failed",message=str(exc)[:240] if isinstance(exc,RuntimeError) else "Falha local; confira o log e a tarefa existente. Não reenvie automaticamente.",progress=None)
+        latest=get(job)
+        recoverable=bool(latest.get("recoverable") or latest.get("task") or latest.get("submissionStarted"))
+        update(folder,"interrupted" if recoverable else "failed",recoverable=recoverable,message="Acompanhamento interrompido. Retome a tarefa existente; nenhuma foto será reenviada." if recoverable else "Falha na validação ou preparação. Confira o log local.",progress=None)
     finally:lock.release()
 def interrupt_previous():
     if not root().exists():return
@@ -165,5 +195,7 @@ def interrupt_previous():
         try:
             if f.is_symlink() or not re.fullmatch(r"[0-9a-f]{32}",f.name):continue
             data=get(f.name)
-            if data.get("state") in ACTIVE:update(f,"interrupted",message="Agente reiniciado; confira a tarefa existente antes de repetir.",progress=None)
+            if data.get("state") in ACTIVE:
+                can=bool(data.get("task") or data.get("submissionStarted") or data.get("state") in ("submitting","processing","collecting","reporting"))
+                update(f,"interrupted",recoverable=can,message="Agente reiniciado. Retome a tarefa existente." if can else "Envio ou validação interrompidos antes da submissão. Confira antes de iniciar outro levantamento.",progress=None)
         except (OSError,ValueError):continue

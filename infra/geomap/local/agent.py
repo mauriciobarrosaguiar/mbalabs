@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
@@ -177,6 +177,7 @@ class Handler(BaseHTTPRequestHandler):
             if projects.get("next"):return self.reply(409,{"error":"Lista de projetos incompleta"})
             projects=projects["results"]
         allowed={int(p["id"]) for p in projects}
+        names={int(p["id"]):str(p.get("name","Levantamento GeoMap"))[:150] for p in projects}
         if path=="/geomap-local/auto" and self.command=="GET":
             return self.reply(200,automatic_jobs.list_jobs(allowed))
         parts=path.split("/")
@@ -192,12 +193,30 @@ class Handler(BaseHTTPRequestHandler):
             started=False
             try:
                 if not self.ensure_idle() or snapshot()["node"].get("taskQueueCount")!=0:return self.reply(409,{"error":"Aguarde o motor ficar disponível"})
-                try:job=automatic_jobs.receive(self.rfile,length,project)
+                try:job=automatic_jobs.receive(self.rfile,length,project,names[project])
                 except ValueError:return self.reply(400,{"error":"Envio inválido, duplicado ou incompleto"})
                 client=automatic_jobs.WebODM(UPSTREAM_PORT,self.headers.get("Cookie",""),self.headers.get("X-CSRFToken",""))
                 threading.Thread(target=automatic_jobs.run,args=(job,client,ADMISSION),daemon=True).start()
                 started=True
                 return self.reply(202,automatic_jobs.get(job))
+            finally:
+                if not started:ADMISSION.release()
+        if len(parts)==5 and parts[4]=="resume" and self.command=="POST":
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Length","0")!="0":
+                return self.reply(400,{"error":"Retomada não recebe arquivos"})
+            try:data=automatic_jobs.get(parts[3])
+            except (ValueError,FileNotFoundError):return self.reply(404,{"error":"Levantamento indisponível"})
+            if data.get("project") not in allowed:return self.reply(404,{"error":"Levantamento indisponível"})
+            if data.get("state") not in ("interrupted","failed") or not data.get("recoverable"):
+                return self.reply(409,{"error":"Não há tarefa recuperável"})
+            if not ADMISSION.acquire(blocking=False):return self.reply(409,{"error":"Outro levantamento em andamento"})
+            started=False
+            try:
+                # Reattach only, never submit another task. Existing engine task may be active.
+                client=automatic_jobs.WebODM(UPSTREAM_PORT,self.headers.get("Cookie",""),self.headers.get("X-CSRFToken",""))
+                threading.Thread(target=automatic_jobs.run,args=(parts[3],client,ADMISSION,True),daemon=True).start()
+                started=True
+                return self.reply(202,{"job":parts[3],"state":"recovering"})
             finally:
                 if not started:ADMISSION.release()
         if len(parts)>=4 and self.command=="GET":

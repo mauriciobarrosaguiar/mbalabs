@@ -97,29 +97,50 @@ $("prepare-form").onsubmit=async e=>{
  finally{busy=false;$("prepare-start").disabled=false;$("terrain-start").disabled=false;$("start").disabled=false;}
 };
 
-const autoStates={receiving:"Recebendo fotografias",checking:"Conferindo JPEG e GPS",submitting:"Enviando ao motor",processing:"Fotogrametria em execução",collecting:"Organizando produtos",reporting:"Gerando relatórios em português",completed:"Concluído",partial:"Concluído com pendências",failed:"Falhou",interrupted:"Interrompido; conferir tarefa existente"};
-let autoLoading=false;
+const autoStates={receiving:"Recebendo fotografias",checking:"Conferindo JPEG e GPS",submitting:"Enviando ao motor",processing:"Fotogrametria em execução",collecting:"Organizando produtos",reporting:"Gerando relatórios em português",completed:"Pronto para baixar",partial:"Pronto com pendências",failed:"Falhou",interrupted:"Acompanhamento interrompido"};
+const activeStates=new Set(["receiving","checking","submitting","processing","collecting","reporting"]);
+let autoLoading=false,autoReady=false,autoActive=false,autoUnresolved=false,resuming=false;
+function syncAutoButton(){$("auto-start").disabled=busy||!autoReady||autoActive||autoUnresolved||resuming;}
+function fileLink(job,item,text){
+ const a=document.createElement("a");a.href="/geomap-local/auto/"+job.job+"/download/"+item.path.split("/").map(encodeURIComponent).join("/");
+ a.download=item.path.split("/").at(-1);a.textContent=text+" · "+(item.bytes/1048576).toFixed(2)+" MiB";return a;
+}
 async function autoRefresh(){
  if(autoLoading)return;autoLoading=true;
  try{
- const rows=await api("/geomap-local/auto");if(!Array.isArray(rows))throw Error("Resposta inválida");$("auto-jobs").replaceChildren();
+ const rows=await api("/geomap-local/auto");if(!Array.isArray(rows))throw Error("Resposta inválida");
+ autoReady=true;autoActive=rows.some(j=>activeStates.has(j.state));autoUnresolved=rows.some(j=>j.recoverable&&["interrupted","failed"].includes(j.state));syncAutoButton();
+ const ready=rows.filter(j=>["completed","partial"].includes(j.state)).length;
+ $("auto-state").textContent=rows.length?(autoActive?"Processamento em andamento. ":autoUnresolved?"Retome o levantamento existente antes de iniciar outro. ":"")+ready+" levantamento(s) pronto(s) para baixar.":"Nenhum levantamento automático enviado.";
+ $("auto-jobs").replaceChildren();
  for(const job of rows){
-  if(!/^[a-f0-9]{32}$/.test(job.job))continue;const article=document.createElement("article"),title=document.createElement("h3"),status=document.createElement("p");
-  title.textContent="Levantamento "+job.job.slice(0,8)+" · "+job.photos+" fotos";status.textContent=(autoStates[job.state]||job.state)+(typeof job.progress==="number"?" · "+job.progress.toFixed(1)+"% (motor)":"")+(job.message?" · "+job.message:"");article.append(title,status);
-  if(job.updatedAt){const p=document.createElement("p");p.textContent="Atualizado em "+new Date(job.updatedAt).toLocaleString("pt-BR");article.append(p);}
+  if(!/^[a-f0-9]{32}$/.test(job.job))continue;
+  const article=document.createElement("article"),title=document.createElement("h3"),status=document.createElement("p");
+  article.className="result-card";title.textContent=(job.name||"Levantamento "+job.job.slice(0,8))+" · "+job.photos+" fotos";
+  status.className="job-state state-"+job.state;status.textContent=autoStates[job.state]||job.state;article.append(title,status);
+  if(job.message){const p=document.createElement("p");p.textContent=job.message;article.append(p);}
+  if(job.state==="processing"&&typeof job.progress==="number"){const progress=document.createElement("progress");progress.max=100;progress.value=job.progress;progress.setAttribute("aria-label","Progresso do motor");article.append(progress);const p=document.createElement("p");p.textContent=job.progress.toFixed(1)+"% da fotogrametria; geração dos relatórios ocorre depois.";article.append(p);}
+  if(job.finishedAt||job.updatedAt){const p=document.createElement("p");p.className="muted";p.textContent=(job.finishedAt?"Disponível desde ":"Atualizado em ")+new Date(job.finishedAt||job.updatedAt).toLocaleString("pt-BR");article.append(p);}
+  if(job.recoverable&&["interrupted","failed"].includes(job.state)){
+   const b=document.createElement("button");b.type="button";b.textContent="Retomar acompanhamento (sem reenviar fotos)";b.disabled=resuming||autoActive||busy;b.onclick=async()=>{resuming=true;b.disabled=true;syncAutoButton();try{await api("/geomap-local/auto/"+job.job+"/resume",{method:"POST"});$("auto-message").textContent="Retomada solicitada. A tarefa existente será localizada.";await autoRefresh();}catch(e){$("auto-message").textContent=e.message;}finally{resuming=false;syncAutoButton();}};article.append(b);
+  }
   for(const issue of job.issues||[]){const p=document.createElement("p");p.textContent="Pendente: "+issue.produto+" — "+issue.motivo;article.append(p);}
-  for(const item of [...(job.products||[])].sort((a,b)=>Number(b.path==="Resultados-GeoMap.zip")-Number(a.path==="Resultados-GeoMap.zip"))){const p=document.createElement("p"),a=document.createElement("a");a.href="/geomap-local/auto/"+job.job+"/download/"+item.path.split("/").map(encodeURIComponent).join("/");a.download=item.path.split("/").at(-1);a.textContent=item.path+" · "+(item.bytes/1048576).toFixed(2)+" MiB";p.append(a);article.append(p);}
+  if(["completed","partial"].includes(job.state)){
+   const products=job.products||[],zip=products.find(p=>p.path.endsWith("/Resultados-GeoMap.zip")||p.path==="Resultados-GeoMap.zip");
+   if(zip){const a=fileLink(job,zip,"Baixar todos os resultados (ZIP)");a.className="download-primary";article.append(a);}
+   const groups=[["Relatórios em português",p=>p.path.includes("/produtos/Relatorio-")||p.path.startsWith("produtos/Relatorio-")],["Produtos originais do motor",p=>p.path.includes("/motor/")||p.path.startsWith("motor/")],["Mapas, derivados e dados técnicos",p=>!p.path.endsWith("Resultados-GeoMap.zip")&&!p.path.includes("/motor/")&&!p.path.startsWith("motor/")&&!p.path.includes("/produtos/Relatorio-")&&!p.path.startsWith("produtos/Relatorio-")]];
+   for(const [label,filter] of groups){const files=products.filter(filter);if(!files.length)continue;const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=label+" ("+files.length+")";details.append(summary);if(label==="Relatórios em português")details.open=true;for(const item of files){const p=document.createElement("p");p.append(fileLink(job,item,item.path.split("/").at(-1)));details.append(p);}article.append(details);}
+  }
   $("auto-jobs").append(article);
  }
- $("auto-state").textContent=rows.length?"Resultados e estados reais do agente local.":"Nenhum levantamento automático enviado.";
- }catch(e){$("auto-state").textContent=e.message;}finally{autoLoading=false;}
+ }catch(e){autoReady=false;syncAutoButton();$("auto-state").textContent=e.message+" · Estado não atualizado. Entre novamente se necessário.";}finally{autoLoading=false;}
 }
 $("auto-photos").onchange=()=>{const f=[...$("auto-photos").files];$("auto-selection").textContent=f.length+" fotos · "+(f.reduce((n,p)=>n+p.size,0)/1048576).toFixed(1)+" MiB";};
 $("auto-form").onsubmit=async e=>{
- e.preventDefault();if(busy)return;
+ e.preventDefault();if(busy||!autoReady||autoActive||autoUnresolved||resuming)return;
  const photos=[...$("auto-photos").files],total=photos.reduce((s,f)=>s+f.size,0);
  if(photos.length<5||photos.length>30||total>500*1048576||photos.some(f=>!(/\.jpe?g$/i.test(f.name))||f.size>64*1048576)){$("auto-message").textContent="Selecione 5 a 30 JPEGs originais, até 500 MiB e 64 MiB por foto.";return;}
- busy=true;$("auto-start").disabled=true;
+ busy=true;syncAutoButton();
  try{
  const form=new FormData();form.append("name",$("auto-name").value.trim()||"Levantamento GeoMap "+new Date().toLocaleString("pt-BR"));
  $("auto-message").textContent="Criando levantamento e enviando fotos ao notebook…";
@@ -129,7 +150,7 @@ $("auto-form").onsubmit=async e=>{
  const job=await api("/geomap-local/auto/"+project.id,{method:"POST",body:new Blob([prefix,header,...photos]),headers:{"Content-Type":"application/octet-stream"}});
  $("auto-message").textContent="Levantamento recebido. Você pode fechar esta aba; mantenha o notebook e o agente em execução. Consulte os resultados aqui.";
  $("auto-photos").value="";$("auto-selection").textContent="";await autoRefresh();
- }catch(e){$("auto-message").textContent=e.message+" Confira a lista de tarefas antes de repetir um envio.";}finally{busy=false;$("auto-start").disabled=false;}
+ }catch(e){$("auto-message").textContent=e.message+" Confira a lista de tarefas antes de repetir um envio.";}finally{busy=false;syncAutoButton();}
 };
-$("auto-refresh").onclick=autoRefresh;autoRefresh();
+$("auto-refresh").onclick=autoRefresh;syncAutoButton();autoRefresh();
 const autoTimer=setInterval(()=>{if(!document.hidden)autoRefresh();},10000);window.addEventListener("pagehide",()=>clearInterval(autoTimer));
