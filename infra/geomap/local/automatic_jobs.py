@@ -32,6 +32,15 @@ def list_jobs(projects):
             if data.get("project") in projects:rows.append(data)
         except (OSError,ValueError):continue
     return sorted(rows,key=lambda r:r.get("updatedAt",""),reverse=True)[:100]
+def has_unresolved(projects):
+    if not root().exists():return False
+    for f in root().iterdir():
+        if f.is_symlink() or not re.fullmatch(r"[0-9a-f]{32}",f.name):continue
+        try:
+            data=get(f.name)
+            if data.get("project") in projects and (data.get("state") in ACTIVE or data.get("recoverable")):return True
+        except (OSError,ValueError):continue
+    return False
 def exact(stream,n):
     b=stream.read(n)
     if len(b)!=n:raise ValueError("Envio incompleto")

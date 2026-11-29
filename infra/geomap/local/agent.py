@@ -192,6 +192,8 @@ class Handler(BaseHTTPRequestHandler):
             if not ADMISSION.acquire(blocking=False):return self.reply(409,{"error":"Outro levantamento está em andamento"})
             started=False
             try:
+                if automatic_jobs.has_unresolved(allowed):
+                    return self.reply(409,{"error":"Retome o levantamento anterior antes de enviar novas fotos"})
                 if not self.ensure_idle() or snapshot()["node"].get("taskQueueCount")!=0:return self.reply(409,{"error":"Aguarde o motor ficar disponível"})
                 try:job=automatic_jobs.receive(self.rfile,length,project,names[project])
                 except ValueError:return self.reply(400,{"error":"Envio inválido, duplicado ou incompleto"})

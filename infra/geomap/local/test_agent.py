@@ -110,4 +110,23 @@ class Integration(unittest.TestCase):
         try:self.assertEqual(self.request('/geomap-local/auto/1','POST',b'12345678',**headers)[0],409)
         finally:agent.ADMISSION.release()
 
+    def test_resume_route_rejects_unknown_unauthorized_and_active(self):
+        path='/geomap-local/auto/'+'a'*32+'/resume'
+        headers={'Origin':agent.ORIGIN,'Cookie':'sessionid=test'}
+        self.assertEqual(self.request(path,'POST',b'',Origin=agent.ORIGIN)[0],401)
+        with patch.object(agent.automatic_jobs,'get',return_value={'project':2,'state':'interrupted','recoverable':True}):
+            self.assertEqual(self.request(path,'POST',b'',**headers)[0],404)
+        with patch.object(agent.automatic_jobs,'get',return_value={'project':1,'state':'completed','recoverable':False}):
+            self.assertEqual(self.request(path,'POST',b'',**headers)[0],409)
+        with patch.object(agent.automatic_jobs,'get',return_value={'project':1,'state':'interrupted','recoverable':True}):
+            self.assertEqual(self.request(path,'POST',b'x',**headers)[0],400)
+            agent.ADMISSION.acquire()
+            try:self.assertEqual(self.request(path,'POST',b'',**headers)[0],409)
+            finally:agent.ADMISSION.release()
+            with patch.object(agent.threading,'Thread') as thread:
+                self.assertEqual(self.request(path,'POST',b'',**headers)[0],202)
+                self.assertTrue(thread.call_args.kwargs['args'][-1])
+                thread.return_value.start.assert_called_once()
+                agent.ADMISSION.release()
+
 if __name__=='__main__': unittest.main(verbosity=2)
