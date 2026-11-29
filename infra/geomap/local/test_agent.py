@@ -68,4 +68,18 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.request('/geomap-local/',**headers)[0],200)
         self.assertEqual(self.request('/geomap-local/status',**headers)[0],403)
 
+    def test_terrain_requires_auth_origin_and_confirmation(self):
+        path='/geomap-local/terrain'
+        headers={'Origin':agent.ORIGIN,'Content-Type':'application/octet-stream','X-GeoMap-Vertical-Unit':'m'}
+        self.assertEqual(self.request(path,'POST',b'12345678',**headers)[0],401)
+        self.assertEqual(self.request(path,'POST',b'12345678',Cookie='sessionid=test',Origin='https://evil.example')[0],403)
+        self.assertEqual(self.request(path,'POST',b'12345678',Cookie='sessionid=test',Origin=agent.ORIGIN)[0],400)
+        self.assertEqual(self.request(path,'POST',b'x',Cookie='sessionid=test',**headers)[0],413)
+        with patch.object(agent,'snapshot',return_value={'node':{'taskQueueCount':0}}),patch.object(agent.terrain_jobs,'run_job',return_value={'state':'completed','job':'a'*32}):
+            self.assertEqual(self.request(path,'POST',b'12345678',Cookie='sessionid=test',**headers)[0],201)
+            Upstream.active=True
+            try: self.assertEqual(self.request(path,'POST',b'12345678',Cookie='sessionid=test',**headers)[0],409)
+            finally: Upstream.active=False
+        self.assertEqual(self.request('/geomap-local/terrain/'+'a'*32+'/agent.py',Cookie='sessionid=test')[0],404)
+
 if __name__=='__main__': unittest.main(verbosity=2)

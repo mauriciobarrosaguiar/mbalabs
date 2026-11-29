@@ -53,3 +53,24 @@ $("upload").onsubmit=async e=>{e.preventDefault();if(busy)return;try{
 refresh().catch(e=>message(e.message));
 timer=setInterval(()=>{if(!document.hidden&&!busy)tasks().catch(e=>message(e.message));},10000);
 window.addEventListener("pagehide",()=>clearInterval(timer));
+
+$("terrain-form").onsubmit=async e=>{
+ e.preventDefault();
+ if(busy)return;
+ const file=$("terrain-file").files[0];
+ if(!file||!(/\.tiff?$/i.test(file.name))||file.size>64*1048576||!$("terrain-meters").checked){$("terrain-state").textContent="Selecione um MDT TIFF até 64 MiB e confirme a unidade vertical.";return;}
+ busy=true;$("terrain-start").disabled=true;$("start").disabled=true;
+ $("terrain-state").textContent="Processando neste notebook. Aguarde a resposta do motor; não há percentual estimado.";
+ $("terrain-products").replaceChildren();$("terrain-summary").textContent="";
+ try{
+  const result=await api("/geomap-local/terrain",{method:"POST",body:file,headers:{"Content-Type":"application/octet-stream","X-GeoMap-Vertical-Unit":"m"}});
+  if(result.state!=="completed"||!(/^[a-f0-9]{32}$/.test(result.job))||!Array.isArray(result.products))throw Error("Resposta inválida do motor");
+  for(const p of result.products){
+   if(!/^[a-zA-Z0-9_.-]+$/.test(p.name))continue;
+   const row=document.createElement("p"),a=document.createElement("a");a.href="/geomap-local/terrain/"+result.job+"/"+encodeURIComponent(p.name);a.download=p.name;a.textContent=p.name;row.append(a,document.createTextNode(" · "+(p.bytes/1048576).toFixed(2)+" MiB"));$("terrain-products").append(row);
+  }
+  $("terrain-summary").textContent=JSON.stringify(result.summary,null,2);
+  $("terrain-state").textContent="Concluído. Baixe os produtos e importe no GeoStudio. Os arquivos permanecem na pasta Resultados/Terreno-GeoMap.";
+ }catch(err){$("terrain-state").textContent=err.message;}
+ finally{busy=false;$("terrain-start").disabled=false;$("start").disabled=false;}
+};

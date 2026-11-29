@@ -4,6 +4,7 @@ WebODM owns authentication and task permissions. No passwords or API tokens are
 stored here. Uploads and downloads are streamed to the fixed loopback upstream.
 """
 from operational import device_identity, operational_snapshot
+import terrain_jobs
 import http.client
 import json
 import os
@@ -16,7 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
@@ -113,6 +114,58 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
+    def ensure_idle(self):
+        projects = self.upstream_json("/api/projects/")
+        if isinstance(projects, dict):
+            if projects.get("next"): return False
+            projects = projects["results"]
+        for project in projects:
+            tasks = self.upstream_json(f"/api/projects/{int(project['id'])}/tasks/")
+            if isinstance(tasks, dict):
+                if tasks.get("next"): return False
+                tasks = tasks["results"]
+            if any(t.get("status") in (None, 10, 20) or t.get("pending_action") for t in tasks):
+                return False
+        return True
+
+    def terrain(self, path):
+        self.upstream_json("/api/projects/")
+        if path == "/geomap-local/terrain" and self.command == "POST":
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type") != "application/octet-stream" or self.headers.get("X-GeoMap-Vertical-Unit") != "m":
+                return self.reply(400, {"error":"Envie um MDT TIFF e confirme cotas em metros"})
+            try: length=int(self.headers.get("Content-Length","0"))
+            except ValueError: return self.reply(400, {"error":"Comprimento inválido"})
+            if not 8 <= length <= terrain_jobs.MAX_INPUT:
+                return self.reply(413, {"error":"Limite de 64 MiB por MDT"})
+            if not ADMISSION.acquire(blocking=False):
+                return self.reply(409, {"error":"Outro processamento ou envio está em andamento"})
+            try:
+                if not self.ensure_idle() or snapshot()["node"].get("taskQueueCount") != 0:
+                    return self.reply(409, {"error":"Aguarde a fila do motor ficar vazia"})
+                try: return self.reply(201, terrain_jobs.run_job(self.rfile,length))
+                except ValueError: return self.reply(400, {"error":"MDT inválido ou envio interrompido"})
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    return self.reply(422, {"error":"Não foi possível gerar os derivados. Confira o MDT e o log local."})
+            finally: ADMISSION.release()
+        if path.startswith("/geomap-local/terrain/") and self.command == "GET":
+            parts=path.split("/")
+            if len(parts)!=5: return self.reply(404,{"error":"Produto não encontrado"})
+            try: file,mime=terrain_jobs.product(parts[3],parts[4])
+            except (ValueError,FileNotFoundError): return self.reply(404,{"error":"Produto não encontrado"})
+            with file.open("rb") as f:
+                self.send_response(200)
+                self.send_header("Content-Type",mime)
+                self.send_header("Content-Disposition",f'attachment; filename="{file.name}"')
+                self.send_header("Content-Length",str(file.stat().st_size))
+                self.send_header("Cache-Control","no-store")
+                self.send_header("X-Content-Type-Options","nosniff")
+                self.send_header("Connection","close")
+                self.end_headers()
+                shutil.copyfileobj(f,self.wfile,65536)
+                self.close_connection=True
+            return
+        return self.reply(405,{"error":"Método não permitido"})
+
     def dispatch(self):
         if not self.trusted():
             return self.reply(403, {"error": "Origem local não autorizada"})
@@ -121,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Caminho inválido"})
         path = parsed.path
         try:
+            if path == "/geomap-local/terrain" or path.startswith("/geomap-local/terrain/"):
+                return self.terrain(path)
             if path.startswith("/geomap-local"):
                 if self.command != "GET":
                     return self.reply(405, {"error": "Método não permitido"})
