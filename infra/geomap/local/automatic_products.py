@@ -16,7 +16,9 @@ def preflight(folder):
     files=sorted(folder.glob("*.jpg")); count=0
     for f in files:
         with PILImage.open(f) as image:
-            if image.format!="JPEG" or image.width*image.height>40000000:raise ValueError("JPEG invalido ou acima de 40 MP")
+            if image.format not in ("JPEG","MPO") or image.width*image.height>40000000:raise ValueError("JPEG/MPO invalido ou acima de 40 MP")
+            # DJI JPEG files may contain MPF/MPO metadata. The primary frame is the survey image.
+            if image.format=="MPO":image.seek(0)
             gps=image.getexif().get_ifd(34853)
             if not all(k in gps for k in (1,2,3,4)):raise ValueError("Foto sem GPS EXIF")
             for ref,coord,limit in [(gps[1],gps[2],90),(gps[3],gps[4],180)]:
