@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseGrid} from "../src/app/apps/geomap/analysis-metrics.ts";
+import {regionalVolume,sameGrid,slopeClasses,validateRegion} from "../src/app/apps/geomap/surface-analysis.ts";
+const g=parseGrid({kind:"geomap-elevation-grid",version:1,width:3,height:3,x0:100,y0:200,dx:2,dy:2,crs:"32722",unit:"m",method:"nearest",values:[10,12,14,10,12,14,10,12,14]});
+const whole=[[0,0],[3,0],[3,3],[0,3]];
+test("delimited cubage excludes outside and nodata",()=>{const r=regionalVolume(g,[[0,0],[2,0],[2,2],[0,2]],11);assert.equal(r.selected,4);assert.equal(r.positive,8);assert.equal(r.negative,8);assert.equal(r.net,0);assert.equal(r.areaValid,16);const q=regionalVolume({...g,values:[null,...g.values.slice(1)]},whole,11);assert.equal(q.excluded,1);assert.equal(q.valid,8);});
+test("surface difference requires matching known CRS and grid",()=>{const prior={...g,values:g.values.map(z=>z-1)};assert.equal(regionalVolume(g,whole,prior).net,36);assert.equal(sameGrid(g,{...g,x0:101}),false);assert.equal(sameGrid(g,{...g,crs:"SRC local"}),false);assert.throws(()=>regionalVolume(g,whole,{...prior,dy:3}));});
+test("invalid region rejected",()=>{assert.throws(()=>validateRegion(g,[[0,0],[3,3],[3,0],[0,3]]));assert.throws(()=>validateRegion(g,[[0,0],[3,0],[3,0]]));});
+test("Horn slope uses metric cell dimensions and excludes edges",()=>{const r=slopeClasses(g);assert.equal(r.valid,1);assert.equal(r.counts[5],1);assert.equal(r.excluded,8);assert.equal(slopeClasses({...g,values:[null,...g.values.slice(1)]}).valid,0);});
