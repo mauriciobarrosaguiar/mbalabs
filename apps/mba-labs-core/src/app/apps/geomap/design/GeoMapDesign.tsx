@@ -1,4 +1,5 @@
 "use client";
+import { TerrainPage } from "./routes/terrain";
 import { GeoStudioPage } from "./routes/geostudio";
 import { ServerPlanPage } from "./routes/servers";
 import { StoragePage } from "./routes/storage";
@@ -15,6 +16,7 @@ const labels:Record<string,string>={"planejamento":"Planejamento de voo","proces
 export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{segments?:string[];data:ProjectList;saved?:{ready:boolean;plans:SavedPlan[]}}) {
  const [section,project]=segments;
  if(!section)return <RealDashboard data={data}/>;
+ if(section==="topografia")return <TerrainPage/>;
  if(section==="geostudio")return <GeoStudioPage/>;
  if(section==="servidores")return <ServerPlanPage/>;
  if(section==="armazenamento")return <StoragePage/>;
@@ -23,6 +25,6 @@ export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{se
  if(section==="fotografias")return <PhotoPreflightPage/>;
  if(section==="novo-projeto")return <RealWizard ready={data.ready}/>;
  if(section==="projetos")return project?<RealDetail p={data.projects.find(p=>p.id===project)} ready={data.ready}/>:<RealProjects data={data}/>;
- if(section==="relatorios"&&project==="gerador")return <GeoMapWorkspace/>;
+ if(section==="relatorios")return <GeoMapWorkspace/>;
  return <div><PageHeader title={labels[section]??"Página não encontrada"} demo={false}/><Panel><p className="text-sm text-muted-foreground">Funcionalidade ainda não conectada.</p>{section==="relatorios"&&<Link to="/relatorios/gerador" className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Abrir gerador PDF / HTML existente</Link>}{section==="processamento"&&<Link to="/preparar-processamento" className="mr-4 mt-3 inline-flex text-sm text-primary">Preparar processamento</Link>}{section==="processamento"&&<a href="https://github.com/mauriciobarrosaguiar/mbalabs/actions/runs/46135088554" className="mt-3 inline-flex text-sm text-primary">Consultar teste real público 003</a>}</Panel></div>;
 }

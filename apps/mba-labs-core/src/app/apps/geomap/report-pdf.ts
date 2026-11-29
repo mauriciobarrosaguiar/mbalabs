@@ -35,7 +35,8 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return lines;
 }
 
-export async function generateReportPdf(input: ReportInput): Promise<Uint8Array> {
+export type ReportMap = {bytes:Uint8Array;type:"image/png"|"image/jpeg"};
+export async function generateReportPdf(input: ReportInput, map?:ReportMap): Promise<Uint8Array> {
   if(!input.project.trim()||!input.operator.trim()||!input.purpose.trim()) throw new Error("Informe projeto, operador e finalidade.");
   const doc=await PDFDocument.create();
   doc.setTitle("Relatório descritivo de mapeamento");
@@ -76,16 +77,28 @@ export async function generateReportPdf(input: ReportInput): Promise<Uint8Array>
   paragraph(input.project.trim(),16,bold,accent);
   paragraph("Rascunho baseado em informações declaradas pelo operador. Não constitui certificação, laudo de acurácia ou responsabilidade técnica do GeoMap. Revisar antes de entregar.",10,regular,muted);
   section("01  Identificação");
-  for(const [label,value] of [["Projeto",input.project],["Contratante",input.client],["Operador / autor",input.operator],["Local",input.location],["Data do voo",input.flightDate],["Equipamento",input.equipment],["Sistema de coordenadas",input.crs],["Fotografias",input.photos],["GSD e unidade",input.gsd]]) field(label,value);
+  for(const [label,value] of [["Projeto",input.project],["Contratante",input.client],["Operador / autor",input.operator],["Local",input.location],["Data do voo",input.flightDate],["Equipamento",input.equipment],["Sistema de coordenadas",input.crs],["Fotografias",input.photos],["GSD e unidade",input.gsd],["Propriedade",input.property??""],["Área declarada e unidade",input.area??""],["Perímetro declarado e unidade",input.perimeter??""]]) field(label,value);
   section("02  Finalidade");paragraph(input.purpose.trim());
   section("03  Metodologia");paragraph(input.methodology.trim());
   section("04  Produtos declarados pelo operador");
   const products=[...new Set(input.products.map(p=>p.trim()).filter(Boolean))];
   if(products.length) for(const p of products) paragraph("- "+p); else paragraph("Nenhum produto declarado.");
-  section("05  Qualidade e limitações");
+  section("05  Resultados declarados");paragraph(input.results?.trim()||"Não informado");
+  if(map){
+    if(map.bytes.byteLength>10*1024**2||map.bytes.byteLength===0)throw Error("Imagem do mapa inválida ou acima de 10 MiB.");
+    const image=map.type==="image/png"?await doc.embedPng(map.bytes):await doc.embedJpg(map.bytes);
+    if(image.width*image.height>16000000)throw Error("Imagem acima de 16 milhões de pixels. Exporte em resolução menor.");
+    startPage(doc.addPage(A4));
+    section("06  Mapa anexado pelo operador");
+    paragraph("Imagem declarada pelo operador; escala, legenda e georreferenciamento devem ser conferidos.",10,regular,muted);
+    const scale=Math.min((A4[0]-2*margin)/image.width,500/image.height,1);
+    const height=image.height*scale;
+    ensure(height+20);page.drawImage(image,{x:margin+(A4[0]-2*margin-image.width*scale)/2,y:y-height,width:image.width*scale,height});y-=height+22;
+  }
+  section(map?"07  Qualidade e limitações":"06  Qualidade e limitações");
   paragraph("Acurácia horizontal e vertical absoluta: não verificada neste gerador. GSD não equivale à acurácia. Nenhuma classificação PEC-PCD é atribuída automaticamente.");
   paragraph(input.limitations.trim());
-  section("06  Guarda e responsabilidade");
+  section(map?"08  Guarda e responsabilidade":"07  Guarda e responsabilidade");
   paragraph("O operador deve verificar, baixar e guardar os arquivos conforme suas obrigações. O GeoMap não substitui profissional habilitado nem acervo obrigatório.");
   field("Autor / responsável pela revisão",input.operator);
   const pages=doc.getPages();
