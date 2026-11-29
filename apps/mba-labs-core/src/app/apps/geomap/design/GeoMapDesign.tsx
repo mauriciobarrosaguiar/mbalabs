@@ -1,4 +1,5 @@
 "use client";
+import { TerrainAnalysis,Geo3DPage,AgriculturePage } from "./routes/analysis";
 import { TerrainPage } from "./routes/terrain";
 import { GeoStudioPage } from "./routes/geostudio";
 import { ServerPlanPage } from "./routes/servers";
@@ -16,7 +17,9 @@ const labels:Record<string,string>={"planejamento":"Planejamento de voo","proces
 export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{segments?:string[];data:ProjectList;saved?:{ready:boolean;plans:SavedPlan[]}}) {
  const [section,project]=segments;
  if(!section)return <RealDashboard data={data}/>;
- if(section==="topografia")return <TerrainPage/>;
+ if(section==="topografia")return project==="analise"?<TerrainAnalysis/>:<TerrainPage/>;
+ if(section==="visualizador-3d")return <Geo3DPage/>;
+ if(section==="agricultura")return <AgriculturePage/>;
  if(section==="geostudio")return <GeoStudioPage/>;
  if(section==="servidores")return <ServerPlanPage/>;
  if(section==="armazenamento")return <StoragePage/>;
