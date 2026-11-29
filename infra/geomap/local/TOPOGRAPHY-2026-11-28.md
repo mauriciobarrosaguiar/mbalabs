@@ -1,0 +1,3 @@
+# Topografia preliminar — evolução
+
+Adicionados exportação CSV dos vértices (WGS84/UTM por vértice, distância e azimute geodésicos, fechamento de anéis e furos), memorial estimativo TXT, exportação KML dos desenhos e retirada de camadas da sessão sem exclusão de arquivos. Sem envio de dados, alterações de banco ou dependências adicionais. Limite de 10 mil vértices por exportação. Topologia e confrontantes não validados; documento não certificado. Teste unitário adicionado para conferir fechamento, perímetro, hemisfério, CSV e rejeição de entradas inválidas. Homologação visual e reteste do GeoTIFF continuam pendentes. Beta privada deve permanecer no deployment anterior até testes aprovados.

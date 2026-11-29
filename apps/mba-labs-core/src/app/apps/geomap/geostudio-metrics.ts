@@ -24,3 +24,49 @@ export function geometryMeasurement(g:Geometry,projection='EPSG:3857'){
  if(g instanceof Point){const c=geographicCoordinate(g.getCoordinates(),projection);return {kind:'point',...c,label:`Ponto: ${c.latitude.toFixed(7)}, ${c.longitude.toFixed(7)} · ${c.epsg}${c.easting===null?'':` · E ${c.easting.toFixed(2)} / N ${c.northing!.toFixed(2)} m`}`};}
  return {kind:g.getType(),label:g.getType()};
 }
+
+export type VertexRow={polygon:number;ring:number;vertex:number;latitude:number;longitude:number;epsg:string;easting:number|null;northing:number|null;nextVertex:number;distanceM:number;azimuthDeg:number};
+export function polygonVertices(geometries:Geometry[],projection="EPSG:3857"){
+ const result:VertexRow[]=[];
+ let polygon=0;
+ for(const g of geometries){
+  if(!(g instanceof Polygon))continue;
+  polygon++;
+  for(const [ring,closed] of g.getCoordinates().entries()){
+   const coords=closed.map(c=>toLonLat(c,projection));
+   if(coords.length<4||coords.some(c=>!Number.isFinite(c[0])||!Number.isFinite(c[1])||Math.abs(c[0])>180||Math.abs(c[1])>90))throw Error("Anel inválido: confira os vértices no QGIS.");
+   const first=coords[0],last=coords[coords.length-1];
+   if(first[0]!==last[0]||first[1]!==last[1])throw Error("Anel não fechado.");
+   const vertices=coords.slice(0,-1);
+   if(new Set(vertices.map(c=>c.slice(0,2).join(","))).size<3)throw Error("Polígono precisa de três vértices distintos.");
+   if(result.length+vertices.length>10000)throw Error("Limite de 10 mil vértices por exportação.");
+   for(const [i,coord] of vertices.entries()){
+    const next=(i+1)%vertices.length,c=geographicCoordinate(coord,"EPSG:4326"),distanceM=pathLength([coord,vertices[next]],"EPSG:4326");
+    if(!Number.isFinite(distanceM)||distanceM<0.001)throw Error("Vértices consecutivos coincidentes; corrija o desenho.");
+    const azimuthDeg=initialBearing(coord,vertices[next],"EPSG:4326");
+    if(!Number.isFinite(azimuthDeg))throw Error("Azimute inválido.");
+    result.push({polygon,ring:ring+1,vertex:i+1,latitude:c.latitude,longitude:c.longitude,epsg:c.epsg,easting:c.easting,northing:c.northing,nextVertex:next+1,distanceM,azimuthDeg});
+   }
+  }
+ }
+ if(!result.length)throw Error("Desenhe pelo menos um polígono para exportar.");
+ return result;
+}
+const decimal=(v:number|null,digits:number)=>v===null?"":v.toFixed(digits).replace(".",",");
+export function verticesCsv(rows:VertexRow[]){
+ const header="poligono;anel;vertice;latitude_wgs84;longitude_wgs84;epsg_utm;este_m;norte_m;proximo_vertice;distancia_geodesica_m;azimute_geodesico_graus";
+ return "\uFEFF"+[header,...rows.map(r=>[r.polygon,r.ring,r.vertex,decimal(r.latitude,8),decimal(r.longitude,8),r.epsg,decimal(r.easting,3),decimal(r.northing,3),r.nextVertex,decimal(r.distanceM,3),decimal(r.azimuthDeg,4)].join(";"))].join("\r\n")+"\r\n";
+}
+export function preliminaryDescription(geometries:Geometry[],projection="EPSG:3857"){
+ const rows=polygonVertices(geometries,projection);
+ const polygons=geometries.filter(g=>g instanceof Polygon);
+ const lines=["MBA GeoMap — Memorial descritivo preliminar","DOCUMENTO ESTIMATIVO — NÃO CERTIFICADO","Não constitui demarcação oficial, documento registral, certificação INCRA ou responsabilidade técnica.","Coordenadas WGS 84; UTM por vértice (zona/hemisfério identificados); azimutes iniciais geodésicos, não azimutes de quadrícula.","Áreas e distâncias elipsoidais; topologia, confrontantes e precisão de campo não verificados.",""];
+ polygons.forEach((g,i)=>{
+  lines.push("Polígono "+(i+1)+" — "+geometryMeasurement(g,projection).label);
+  for(const r of rows.filter(r=>r.polygon===i+1)){
+   lines.push(`Anel ${r.ring} (${r.ring===1?"externo":"interno"}) V${r.vertex} → V${r.nextVertex}: lat ${decimal(r.latitude,8)}°, lon ${decimal(r.longitude,8)}°; ${r.epsg}; E ${decimal(r.easting,3)||"indisponível"} m / N ${decimal(r.northing,3)||"indisponível"} m; distância ${decimal(r.distanceM,3)} m; azimute ${decimal(r.azimuthDeg,4)}°.`);
+  }
+  lines.push("");
+ });
+ return lines.join("\r\n");
+}

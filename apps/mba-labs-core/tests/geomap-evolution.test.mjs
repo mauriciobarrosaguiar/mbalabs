@@ -45,3 +45,17 @@ test('CPU raster renderer maps RGB, grayscale, alpha and nodata byte samples',as
  assert.deepEqual(op([[40,190,90,150,0]]),[40,190,90,0]);
  assert.deepEqual(op([[NaN,-1,400,255]]),[0,0,255,255]);
 });
+
+test('topographic CSV closes exterior and interior rings and preserves segment lengths',async()=>{
+ const {polygonVertices,verticesCsv,preliminaryDescription}=await import('../src/app/apps/geomap/geostudio-metrics.ts');
+ const exterior=[[-48.3,-10.2],[-48.29,-10.2],[-48.29,-10.19],[-48.3,-10.19],[-48.3,-10.2]];
+ const hole=[[-48.298,-10.198],[-48.296,-10.198],[-48.296,-10.196],[-48.298,-10.198]];
+ const g=new Polygon([exterior,hole]),rows=polygonVertices([g],'EPSG:4326');
+ assert.equal(rows.length,7);assert.equal(rows[3].nextVertex,1);assert.equal(rows[6].ring,2);assert.equal(rows[6].nextVertex,1);
+ assert.ok(rows.every(r=>r.distanceM>0&&r.azimuthDeg>=0&&r.azimuthDeg<360&&r.epsg==='EPSG:32722'));
+ assert.ok(Math.abs(rows.reduce((s,r)=>s+r.distanceM,0)-geometryMeasurement(g,'EPSG:4326').perimeterM)<1e-5);
+ assert.equal(verticesCsv(rows).trim().split(/\r?\n/).length,8);
+ assert.ok(preliminaryDescription([g],'EPSG:4326').includes('NÃO CERTIFICADO'));
+ assert.throws(()=>polygonVertices([new Point([0,0])],'EPSG:4326'));
+ assert.throws(()=>polygonVertices([new Polygon([[[0,0],[0,0],[0,1],[1,1],[0,0]]])],'EPSG:4326'));
+});
