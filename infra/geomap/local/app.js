@@ -97,10 +97,20 @@ $("prepare-form").onsubmit=async e=>{
  finally{busy=false;$("prepare-start").disabled=false;$("terrain-start").disabled=false;$("start").disabled=false;}
 };
 
-const autoStates={receiving:"Recebendo fotografias",checking:"Conferindo JPEG e GPS",submitting:"Enviando ao motor",processing:"Fotogrametria em execução",collecting:"Organizando produtos",reporting:"Gerando relatórios em português",completed:"Pronto para baixar",partial:"Pronto com pendências",failed:"Falhou",interrupted:"Acompanhamento interrompido"};
-const activeStates=new Set(["receiving","checking","submitting","processing","collecting","reporting"]);
+const autoStates={receiving:"Recebendo fotografias",checking:"Validando fotografias",submitting:"Enviando ao motor",queued:"Aguardando processamento",processing:"Processando",collecting:"Reunindo produtos",generating:"Gerando produtos",reporting:"Gerando relatórios",organizing:"Organizando arquivos",completed:"Pronto para baixar",partial:"Concluído com pendências",failed:"Falha no processamento",interrupted:"Interrompido"};
+const activeStates=new Set(["receiving","checking","submitting","queued","processing","collecting","generating","reporting","organizing"]);
+let autoRendered="";
 let autoLoading=false,autoReady=false,autoActive=false,autoUnresolved=false,resuming=false;
 function syncAutoButton(){$("auto-start").disabled=busy||!autoReady||autoActive||autoUnresolved||resuming;}
+function resultCategory(p){
+ const path=p.path;
+ if(/Relatorio-|report\.pdf/i.test(path))return "Relatórios";
+ if(/\/RGB\//.test(path))return "Agricultura de precisão";
+ if(/\/Malha\/|\.glb$/.test(path))return "Modelos tridimensionais";
+ if(/\/Terreno\/|\/(MDT|MDS)\.tif$/.test(path))return "Produtos topográficos";
+ if(/Ortomosaico\.tif$|Nuvem\.laz$|Limite-reconstrucao/.test(path))return "Produtos fotogramétricos";
+ return "Arquivos técnicos";
+}
 function fileLink(job,item,text){
  const a=document.createElement("a");a.href="/geomap-local/auto/"+job.job+"/download/"+item.path.split("/").map(encodeURIComponent).join("/");
  a.download=item.path.split("/").at(-1);a.textContent=text+" · "+(item.bytes/1048576).toFixed(2)+" MiB";return a;
@@ -112,11 +122,13 @@ async function autoRefresh(){
  autoReady=true;autoActive=rows.some(j=>activeStates.has(j.state));autoUnresolved=rows.some(j=>j.recoverable&&["interrupted","failed"].includes(j.state));syncAutoButton();
  const ready=rows.filter(j=>["completed","partial"].includes(j.state)).length;
  $("auto-state").textContent=rows.length?(autoActive?"Processamento em andamento. ":autoUnresolved?"Retome o levantamento existente antes de iniciar outro. ":"")+ready+" levantamento(s) pronto(s) para baixar.":"Nenhum levantamento automático enviado.";
+ const fingerprint=JSON.stringify(rows);if(fingerprint===autoRendered)return;
+ const opened=new Set([...$("auto-jobs").querySelectorAll("article details[open]")].map(d=>d.closest("article").dataset.job+":"+d.querySelector("summary").textContent));
  $("auto-jobs").replaceChildren();
  for(const job of rows){
   if(!/^[a-f0-9]{32}$/.test(job.job))continue;
   const article=document.createElement("article"),title=document.createElement("h3"),status=document.createElement("p");
-  article.className="result-card";title.textContent=(job.name||"Levantamento "+job.job.slice(0,8))+" · "+job.photos+" fotos";
+  article.className="result-card";article.dataset.job=job.job;title.textContent=(job.name||"Levantamento "+job.job.slice(0,8))+" · "+job.photos+" fotos";
   status.className="job-state state-"+job.state;status.textContent=autoStates[job.state]||job.state;article.append(title,status);
   if(job.message){const p=document.createElement("p");p.textContent=job.message;article.append(p);}
   if(job.state==="processing"&&typeof job.progress==="number"){const progress=document.createElement("progress");progress.max=100;progress.value=job.progress;progress.setAttribute("aria-label","Progresso do motor");article.append(progress);const p=document.createElement("p");p.textContent=job.progress.toFixed(1)+"% da fotogrametria; geração dos relatórios ocorre depois.";article.append(p);}
@@ -128,11 +140,12 @@ async function autoRefresh(){
   if(["completed","partial"].includes(job.state)){
    const products=job.products||[],zip=products.find(p=>p.path.endsWith("/Resultados-GeoMap.zip")||p.path==="Resultados-GeoMap.zip");
    if(zip){const a=fileLink(job,zip,"Baixar todos os resultados (ZIP)");a.className="download-primary";article.append(a);}
-   const groups=[["Relatórios em português",p=>p.path.includes("/produtos/Relatorio-")||p.path.startsWith("produtos/Relatorio-")],["Produtos originais do motor",p=>p.path.includes("/motor/")||p.path.startsWith("motor/")],["Mapas, derivados e dados técnicos",p=>!p.path.endsWith("Resultados-GeoMap.zip")&&!p.path.includes("/motor/")&&!p.path.startsWith("motor/")&&!p.path.includes("/produtos/Relatorio-")&&!p.path.startsWith("produtos/Relatorio-")]];
-   for(const [label,filter] of groups){const files=products.filter(filter);if(!files.length)continue;const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=label+" ("+files.length+")";details.append(summary);if(label==="Relatórios em português")details.open=true;for(const item of files){const p=document.createElement("p");p.append(fileLink(job,item,item.path.split("/").at(-1)));details.append(p);}article.append(details);}
+   const groups=["Produtos fotogramétricos","Produtos topográficos","Modelos tridimensionais","Agricultura de precisão","Relatórios","Arquivos técnicos"].map(label=>[label,p=>!p.path.endsWith("Resultados-GeoMap.zip")&&resultCategory(p)===label]);
+   for(const [label,filter] of groups){const files=products.filter(filter);if(!files.length)continue;const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent=label+" ("+files.length+")";details.append(summary);if(label==="Relatórios"||opened.has(job.job+":"+summary.textContent))details.open=true;for(const item of files){const p=document.createElement("p");p.append(fileLink(job,item,item.path.split("/").at(-1)));details.append(p);}article.append(details);}
   }
   $("auto-jobs").append(article);
  }
+ autoRendered=fingerprint;
  }catch(e){autoReady=false;syncAutoButton();$("auto-state").textContent=e.message+" · Estado não atualizado. Entre novamente se necessário.";}finally{autoLoading=false;}
 }
 $("auto-photos").onchange=()=>{const f=[...$("auto-photos").files];$("auto-selection").textContent=f.length+" fotos · "+(f.reduce((n,p)=>n+p.size,0)/1048576).toFixed(1)+" MiB";};
@@ -146,6 +159,7 @@ $("auto-form").onsubmit=async e=>{
  $("auto-message").textContent="Criando levantamento e enviando fotos ao notebook…";
  const project=await api("/api/projects/",{method:"POST",body:form});
  if(!Number.isInteger(project.id)||project.id<1)throw Error("Projeto local não confirmado");
+ $("auto-message").textContent="Recebendo fotografias no notebook…";
  const header=new TextEncoder().encode(JSON.stringify(photos.map(f=>f.size))),prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,header.length);
  const job=await api("/geomap-local/auto/"+project.id,{method:"POST",body:new Blob([prefix,header,...photos]),headers:{"Content-Type":"application/octet-stream"}});
  $("auto-message").textContent="Levantamento recebido. Você pode fechar esta aba; mantenha o notebook e o agente em execução. Consulte os resultados aqui.";
@@ -154,3 +168,5 @@ $("auto-form").onsubmit=async e=>{
 };
 $("auto-refresh").onclick=autoRefresh;syncAutoButton();autoRefresh();
 const autoTimer=setInterval(()=>{if(!document.hidden)autoRefresh();},10000);window.addEventListener("pagehide",()=>clearInterval(autoTimer));
+
+$("new-survey").onclick=()=>{$("automatic").scrollIntoView({behavior:"smooth"});$("auto-name").focus();};

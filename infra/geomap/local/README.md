@@ -7,15 +7,19 @@ A porta 8765 escuta exclusivamente em 127.0.0.1. Não configurar firewall, túne
 
 ## Fluxo
 
-1. Crie um projeto no GeoMap e confira EXIF/GPS no assistente existente.
-2. Exporte o plano JSON. Abra Servidores → MBA GeoMap Local no mesmo notebook.
-3. Entre no WebODM local e crie/escolha o projeto local (IDs são distintos dos projetos Supabase).
-4. Selecione os JPEGs originais e opcionalmente leia o plano exportado.
-5. Execute o perfil leve: ortomosaico rápido + relatório, 5 cm/pixel solicitado, concorrência interna 1.
-6. Consulte progresso, erros e logs reais. Baixe os produtos retornados pela API.
-7. Importe o GeoTIFF no GeoStudio experimental ou abra no QGIS para conferência.
+1. Abra o MBA GeoMap e clique em **Enviar fotos e acompanhar resultados** no notebook.
+2. Entre com sua conta local, quando solicitado.
+3. Informe um nome opcional, selecione 5–30 fotografias JPEG/MPO originais com GPS e clique em **Iniciar processamento automático**.
+4. Aguarde: o agente valida, configura a reconstrução completa, acompanha o WebODM e gera os derivados e quatro relatórios próprios em português.
+5. Consulte o histórico e baixe arquivos individuais ou o ZIP, após a verificação de integridade. Produtos ausentes têm justificativa; conclusão parcial não é sucesso integral.
 
-O plano importado serve de conferência; não habilita silenciosamente produtos pesados, não aplica um SRC diferente e não sincroniza o ID da tarefa com o Supabase. MDS/MDT, 3D e produtos derivados do plano ainda exigem configurar o WebODM completo e validar os recursos disponíveis. Não confundir pixel solicitado com precisão.
+O notebook, Docker e conector precisam continuar ligados; a aba pode ser fechada. Após reiniciar o conector ou renovar o login, use **Retomar acompanhamento (sem reenviar fotos)** quando necessário. A tarefa existente é localizada por projeto e identificador único. Resposta ambígua nunca provoca novo envio automático.
+
+O perfil completo conserva `fast-orthophoto=false`, `skip-3dmodel=false`, MDT e MDS habilitados, uma execução interna por vez, nuvem de qualidade baixa e malha de 50 mil faces. Resoluções solicitadas: ortofoto 10 cm/pixel e DEM 15 cm/pixel. São parâmetros de computação, não acurácia certificada. O agente 0.5.2 converte booleanos para o formato textual exigido pelo WebODM 4.1.
+
+A central e os arquivos são locais, autenticados e separados por permissões de projeto do WebODM. Os IDs locais são distintos dos projetos Supabase. Não há upload de fotografias, resultados ou credenciais para Vercel/R2. A Beta hospedada abre esta central no mesmo notebook; o fluxo não funciona remotamente no celular.
+
+As ferramentas anteriores permanecem disponíveis em **Ferramentas complementares e diagnóstico**, incluindo o perfil leve explicitamente identificado. Não são necessárias ao fluxo automático.
 
 ## Segurança e limites
 

@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit, unquote
 
-VERSION = "0.5.1"
+VERSION = "0.5.2"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
