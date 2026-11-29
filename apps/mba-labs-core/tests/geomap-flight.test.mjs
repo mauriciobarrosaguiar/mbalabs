@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {flightPlan,flightKml} from "../src/app/apps/geomap/flight-planner.ts";
+const input={lat:-10,lon:-48,length:100,width:100,heading:0,altitude:50,sensorWidth:6,focal:5,imageWidth:4000,imageHeight:3000,front:80,side:70,speed:3};
+test("footprint overlap and alternating direction",()=>{const p=flightPlan(input);assert.equal(p.footprintCross,60);assert.equal(p.footprintAlong,45);assert.equal(p.lines,4);assert.ok(p.actualSideSpacing<=18.00001);assert.ok(p.actualFrontSpacing<=9.00001);assert.ok(p.local[0][0][0]<p.local[0].at(-1)[0]);assert.ok(p.local[1][0][0]>p.local[1].at(-1)[0]);assert.equal(p.gsdCm,1.5);assert.ok(flightKml(p).includes("Trajeto estimado"));});
+test("limits and tiny area",()=>{assert.throws(()=>flightPlan({...input,front:100}));assert.throws(()=>flightPlan({...input,lat:90}));assert.equal(flightPlan({...input,length:1,width:1}).photos,1);});
