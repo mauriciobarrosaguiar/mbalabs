@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect,useState } from "react";
+import {REPORT_TRANSFER_KEY,readTransfer,resultText} from "./report-transfer";
 import { buildReport, PRODUCTS, type ReportInput } from "./report";
 import { generateReportPdf, type ReportMap } from "./report-pdf";
 const initial: ReportInput = {project:"",client:"",operator:"",location:"",flightDate:"",equipment:"",purpose:"",crs:"",photos:"",gsd:"",methodology:"",limitations:"",property:"",area:"",perimeter:"",results:"",products:[]};
@@ -17,6 +18,10 @@ export function GeoMapWorkspace() {
   const [busy,setBusy]=useState(false);
   const [mapFile,setMapFile]=useState<File|null>(null);
   const [fileInputVersion,setFileInputVersion]=useState(0);
+  const [incoming,setIncoming]=useState("");
+  const [acceptResult,setAcceptResult]=useState(false);
+  useEffect(()=>{try{const raw=sessionStorage.getItem(REPORT_TRANSFER_KEY);if(!raw)return;sessionStorage.removeItem(REPORT_TRANSFER_KEY);setIncoming(resultText(readTransfer(raw)));}catch(e){setMessage(e instanceof Error?e.message:"Não foi possível recuperar resultado");}},[]);
+  function applyResult(){if(!acceptResult||!incoming)return;const text=[data.results?.trim(),incoming].filter(Boolean).join("\n\n");if(text.length>3000){setMessage("Limite de 3000 caracteres nos resultados; reduza o texto antes de inserir.");return;}setData(old=>({...old,results:text}));setIncoming("");setAcceptResult(false);setMessage("Resultados inseridos como rascunho. Confira projeto, origem, unidade e limitações.");}
   function download() {
     try {
       const html=buildReport(data);
@@ -49,6 +54,7 @@ export function GeoMapWorkspace() {
       <header className="mb-8 border-b border-slate-700 pb-5"><p className="text-sm font-semibold text-cyan-300">MBA LABS / USO ADMINISTRATIVO</p><h1 className="mt-2 text-4xl font-bold">MBA GeoMap</h1><p className="mt-2 text-slate-300">Fotogrametria, análise e documentação geoespacial.</p></header>
       <section className="mb-6 rounded-xl border border-slate-700 bg-slate-900 p-5"><h2 className="text-xl font-semibold">Beta privada — documentação local</h2><p className="mt-2 text-slate-300">O processamento local de ortomosaicos foi testado. O gerador funciona neste navegador, sem upload. O servidor remoto e as notificações ainda não estão disponíveis.</p><a className="mt-3 inline-block rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white hover:bg-cyan-600" href="https://github.com/mauriciobarrosaguiar/mbalabs/actions/runs/46135088554">Consultar teste público 003</a><p className="mt-3 text-sm text-slate-300">Política do produto: arquivos disponíveis por 168 horas após conclusão, sem prorrogação. A exclusão automática de produção ainda será implementada.</p></section>
       <section className="rounded-xl border border-slate-700 bg-slate-900 p-5 md:p-7"><h2 className="text-2xl font-semibold">Gerador de relatório — PDF e HTML</h2><p className="mt-2 text-slate-300">Preencha os dados reais do levantamento. A geração ocorre no navegador, sem upload ou salvamento automático. Campos não preenchidos serão indicados como não informados.</p>
+        {incoming&&<section className="mt-4 rounded-lg border border-cyan-700 p-4"><h3 className="font-semibold">Resultado recebido da análise local</h3><pre className="mt-2 whitespace-pre-wrap break-words text-sm">{incoming}</pre><label className="flex gap-2 mt-3 text-sm"><input type="checkbox" checked={acceptResult} onChange={e=>setAcceptResult(e.target.checked)}/>Confirmo que o resultado corresponde ao projeto que vou documentar e foi revisado.</label><div className="flex flex-wrap gap-2 mt-3"><button type="button" disabled={!acceptResult} onClick={applyResult} className="rounded bg-cyan-700 px-3 py-2 text-white disabled:opacity-50">Inserir nos resultados</button><button type="button" onClick={()=>{setIncoming("");setAcceptResult(false);}} className="rounded border px-3 py-2">Descartar</button></div></section>}
         <form className="mt-6 grid gap-4 md:grid-cols-2" onSubmit={event=>{event.preventDefault();void downloadPdf();}}>
           {fields.map(field=><label key={field.key} className={field.long?"grid gap-2 md:col-span-2":"grid gap-2"}><span className="text-sm font-medium">{field.label}{field.required?" *":""}</span>{field.long?<textarea className="min-h-24 rounded-lg border border-slate-600 bg-slate-950 p-3 text-white" required={field.required} maxLength={3000} value={data[field.key]??""} onChange={e=>setData(old=>({...old,[field.key]:e.target.value}))}/>:<input className="rounded-lg border border-slate-600 bg-slate-950 p-3 text-white" required={field.required} type={field.key==="flightDate"?"date":"text"} maxLength={250} value={data[field.key]??""} onChange={e=>setData(old=>({...old,[field.key]:e.target.value}))}/>}</label>)}
           <fieldset className="grid gap-2 rounded-lg border border-slate-700 p-4 md:col-span-2"><legend className="px-2 font-medium">Produtos efetivamente gerados (declaração manual)</legend>{PRODUCTS.map(product=><label key={product} className="flex items-center gap-3"><input type="checkbox" checked={data.products.includes(product)} onChange={e=>setData(old=>({...old,products:e.target.checked?[...old.products,product]:old.products.filter(p=>p!==product)}))}/>{product}</label>)}</fieldset>
