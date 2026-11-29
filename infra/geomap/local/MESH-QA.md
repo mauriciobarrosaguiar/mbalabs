@@ -1,0 +1,3 @@
+# Malha de terreno texturizada — candidato
+
+Preparação GDAL local comprovada com MDT e ortomosaico existentes: 178×187, 15910 cotas válidas, 15855 com cor, espaçamento ~1,497×1,498 m. Arquivos privados permanecem no notebook. Rota /apps/geomap/visualizador-3d/malha, WebGL, triangulação regular, textura RGBA alinhada e controles de vista. Limite 192×192, JSON até 8 MiB. Não é reconstrução 3D densa; não representa fachadas ou superfícies verticais. Codex: conferir alinhamento textura/cotas com QGIS, testar nodata, rotação, exagero, WebGL indisponível, desempenho e responsividade no notebook/celular, perda de contexto e regressão do visualizador XYZ. Preparador ainda separado do agente HTTP. Não promover Beta antes de aprovação.

@@ -1,4 +1,5 @@
 "use client";
+import { MeshPage } from "./routes/mesh";
 import { SurfacePage } from "./routes/surfaces";
 import { TerrainAnalysis,Geo3DPage,AgriculturePage } from "./routes/analysis";
 import { TerrainPage } from "./routes/terrain";
@@ -19,7 +20,7 @@ export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{se
  const [section,project]=segments;
  if(!section)return <RealDashboard data={data}/>;
  if(section==="topografia")return project==="superficies"?<SurfacePage/>:project==="analise"?<TerrainAnalysis/>:<TerrainPage/>;
- if(section==="visualizador-3d")return <Geo3DPage/>;
+ if(section==="visualizador-3d")return project==="malha"?<MeshPage/>:<Geo3DPage/>;
  if(section==="agricultura")return <AgriculturePage/>;
  if(section==="geostudio")return <GeoStudioPage/>;
  if(section==="servidores")return <ServerPlanPage/>;
