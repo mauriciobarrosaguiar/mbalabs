@@ -1,0 +1,169 @@
+"""Single-user local automatic processing. The worker owns submission and postprocessing."""
+import datetime, hashlib, http.client, json, os, re, shutil, struct, subprocess, threading, time, uuid, zipfile
+from pathlib import Path
+
+ROOT=Path(__file__).resolve().parent
+MAX_BYTES=500*1024**2
+PROFILE=[{"name":"fast-orthophoto","value":False},{"name":"max-concurrency","value":1},{"name":"auto-boundary","value":True},{"name":"dsm","value":True},{"name":"dtm","value":True},{"name":"skip-3dmodel","value":False},{"name":"skip-report","value":False},{"name":"feature-quality","value":"medium"},{"name":"pc-quality","value":"low"},{"name":"mesh-size","value":50000},{"name":"mesh-octree-depth","value":8},{"name":"orthophoto-resolution","value":10},{"name":"dem-resolution","value":15}]
+ASSETS={"Ortomosaico.tif":"odm_orthophoto/odm_orthophoto.tif","MDT.tif":"odm_dem/dtm.tif","MDS.tif":"odm_dem/dsm.tif","Nuvem.laz":"odm_georeferencing/odm_georeferenced_model.laz","Modelo-3D.glb":"odm_texturing/odm_textured_model_geo.glb","Relatorio-original.pdf":"odm_report/report.pdf","Estatisticas-motor.json":"odm_report/stats.json","Limite-reconstrucao.geojson":"odm_georeferencing/odm_georeferenced_model.bounds.geojson"}
+ACTIVE={"receiving","checking","submitting","processing","collecting","reporting"}
+def root():return Path.home()/"Documents"/"MBA-GeoMap-Local"/"Resultados"/"Automatico"
+def job_dir(job):
+    if not re.fullmatch(r"[0-9a-f]{32}",job):raise ValueError("Identificador inválido")
+    p=root()/job
+    if p.is_symlink() or p.resolve().parent!=root().resolve():raise ValueError("Diretório inválido")
+    return p
+def update(folder,state,**fields):
+    path=folder/"estado.json";data=json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    data.update(state=state,updatedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),**fields)
+    temp=folder/"estado.tmp";temp.write_text(json.dumps(data,ensure_ascii=False),encoding="utf-8");temp.replace(path)
+    return data
+def get(job):
+    p=job_dir(job)/"estado.json"
+    if not p.is_file() or p.is_symlink():raise FileNotFoundError()
+    return json.loads(p.read_text(encoding="utf-8"))
+def list_jobs(projects):
+    rows=[]
+    if not root().exists():return rows
+    for f in root().iterdir():
+        if not re.fullmatch(r"[0-9a-f]{32}",f.name) or f.is_symlink():continue
+        try:
+            data=get(f.name)
+            if data.get("project") in projects:rows.append(data)
+        except (OSError,ValueError):continue
+    return sorted(rows,key=lambda r:r.get("updatedAt",""),reverse=True)[:100]
+def exact(stream,n):
+    b=stream.read(n)
+    if len(b)!=n:raise ValueError("Envio incompleto")
+    return b
+def receive(stream,length,project):
+    if not 8<=length<=MAX_BYTES+65540:raise ValueError("Envio acima do limite")
+    n=struct.unpack(">I",exact(stream,4))[0]
+    if not 2<=n<=65536 or n+4>length:raise ValueError("Manifesto inválido")
+    sizes=json.loads(exact(stream,n))
+    if not isinstance(sizes,list) or not 5<=len(sizes)<=30 or any(type(s) is not int or not 4<=s<=64*1024**2 for s in sizes) or sum(sizes)!=length-n-4 or sum(sizes)>MAX_BYTES:raise ValueError("Selecione de 5 a 30 JPEGs, até 500 MiB")
+    if shutil.disk_usage(Path.home()).free<8*1024**3+sum(sizes):raise RuntimeError("Espaço insuficiente")
+    job=uuid.uuid4().hex;folder=job_dir(job);folder.mkdir(parents=True,exist_ok=False)
+    incoming=folder/"fotos";incoming.mkdir();seen=set()
+    update(folder,"receiving",job=job,project=project,photos=len(sizes),products=[],progress=None,profile=PROFILE)
+    try:
+        for index,size in enumerate(sizes):
+            header=exact(stream,3)
+            if header!=b"\xff\xd8\xff":raise ValueError("Arquivo não é JPEG")
+            sha=hashlib.sha256(header);remaining=size-3
+            with (incoming/f"{index+1:03d}.jpg").open("xb") as f:
+                f.write(header)
+                while remaining:
+                    block=exact(stream,min(65536,remaining));f.write(block);sha.update(block);remaining-=len(block)
+            if sha.hexdigest() in seen:raise ValueError("Fotografias duplicadas")
+            seen.add(sha.hexdigest())
+        update(folder,"checking")
+    except Exception:
+        update(folder,"failed",message="Envio inválido, duplicado ou interrompido; nenhum processamento enviado.")
+        raise
+    return job
+class WebODM:
+    def __init__(self,port,cookie,csrf):self.port=port;self.cookie=cookie;self.csrf=csrf
+    def request(self,path,method="GET",parts=None):
+        c=http.client.HTTPConnection("127.0.0.1",self.port,timeout=180)
+        try:
+            headers={"Cookie":self.cookie,"Host":"127.0.0.1:8000","Origin":"http://127.0.0.1:8000","X-CSRFToken":self.csrf,"Referer":"http://127.0.0.1:8000/"}
+            if parts is None:c.request(method,path,headers=headers)
+            else:
+                boundary="geomap-"+uuid.uuid4().hex
+                chunks=[]
+                for name,value in [("name",parts[0]),("options",json.dumps(PROFILE)),("auto_processing_node","true")]:
+                    chunks.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n").encode())
+                for f in parts[1]:
+                    chunks.extend([(f"--{boundary}\r\nContent-Disposition: form-data; name=\"images\"; filename=\"{f.name}\"\r\nContent-Type: image/jpeg\r\n\r\n").encode(),f,b"\r\n"])
+                chunks.append(f"--{boundary}--\r\n".encode())
+                headers.update({"Content-Type":"multipart/form-data; boundary="+boundary,"Content-Length":str(sum(x.stat().st_size if isinstance(x,Path) else len(x) for x in chunks))})
+                c.putrequest(method,path,skip_host=True,skip_accept_encoding=True)
+                for k,v in headers.items():c.putheader(k,v)
+                c.endheaders()
+                for x in chunks:
+                    if isinstance(x,Path):
+                        with x.open("rb") as f:
+                            while b:=f.read(65536):c.send(b)
+                    else:c.send(x)
+            response=c.getresponse();body=response.read(4*1024**2)
+            if response.status not in (200,201,202):raise RuntimeError("WebODM recusou a operação (HTTP "+str(response.status)+")")
+            return json.loads(body)
+        finally:c.close()
+def qgis(args,log,timeout):
+    exe=Path(os.environ.get("ProgramFiles",r"C:\Program Files"))/"QGIS 3.44.15"/"bin"/"python-qgis-ltr.bat"
+    if os.name!="nt" or not exe.is_file():raise RuntimeError("QGIS local indisponível")
+    with log.open("ab") as f:
+        p=subprocess.run([str(exe),str(ROOT/"automatic_products.py"),*map(str,args)],stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,timeout=timeout,env=dict(os.environ,GDAL_PAM_ENABLED="NO",GDAL_CACHEMAX="128"))
+    if p.returncode:raise RuntimeError("Verificação ou geração local falhou; consulte o log no notebook")
+def collect(project,task,folder):
+    if type(project) is not int or project<1 or str(uuid.UUID(task))!=task:raise ValueError("Tarefa inválida")
+    source=folder/"motor";source.mkdir(exist_ok=False);total=0
+    prefix=f"/webodm/app/media/project/{project}/task/{task}/assets/"
+    for name,rel in ASSETS.items():
+        remote=prefix+rel
+        p=subprocess.run(["docker","exec","webapp","stat","-c","%s",remote],capture_output=True,text=True,timeout=15)
+        if p.returncode:continue
+        size=int(p.stdout.strip());total+=size
+        if not 0<size<=1024**3 or total>2*1024**3 or shutil.disk_usage(Path.home()).free<8*1024**3+size:raise RuntimeError("Limite de armazenamento de produtos")
+        dst=source/name
+        subprocess.run(["docker","cp","webapp:"+remote,str(dst)],capture_output=True,check=True,timeout=180)
+        if not dst.is_file() or dst.stat().st_size!=size:raise RuntimeError("Cópia de produto incompleta")
+    return source
+def package(folder):
+    files=[]
+    for key in ("motor","produtos"):
+        for f in sorted((folder/key).rglob("*")):
+            if f.is_file() and not f.is_symlink() and f.stat().st_size>0 and f.resolve().is_relative_to(folder.resolve()):
+                files.append(f)
+    total=sum(f.stat().st_size for f in files)
+    if not files or total>3*1024**3 or shutil.disk_usage(Path.home()).free<8*1024**3+total:raise RuntimeError("Espaço insuficiente para pacote")
+    bundle=folder/"Resultados-GeoMap.zip"
+    with zipfile.ZipFile(bundle,"x",compression=zipfile.ZIP_STORED,allowZip64=True) as z:
+        for f in files:z.write(f,f.relative_to(folder).as_posix())
+    files.append(bundle)
+    return [{"path":f.relative_to(folder).as_posix(),"bytes":f.stat().st_size} for f in files]
+def product(job,relative):
+    folder=job_dir(job);data=get(job)
+    if relative not in [p["path"] for p in data.get("products",[])]:raise FileNotFoundError()
+    f=folder/relative
+    if f.is_symlink() or not f.is_file() or not f.resolve().is_relative_to(folder.resolve()):raise FileNotFoundError()
+    return f
+def run(job,client,lock):
+    folder=job_dir(job);data=get(job);project=data["project"]
+    try:
+        qgis(["--preflight",folder/"fotos"],folder/"execucao.log",120)
+        options=client.request("/api/processingnodes/options/")
+        if not isinstance(options,list) or any(not any(x.get("name")==p["name"] for x in options) for p in PROFILE):raise RuntimeError("Perfil completo não confirmado pelo motor")
+        update(folder,"submitting",message="Enviando ao motor local")
+        response=client.request(f"/api/projects/{project}/tasks/","POST",(f"MBA GeoMap {job}",sorted((folder/"fotos").glob("*.jpg"))))
+        task=str(uuid.UUID(str(response["id"])))
+        update(folder,"processing",task=task,message="Fotogrametria em execução",progress=None)
+        deadline=time.monotonic()+8*3600
+        while time.monotonic()<deadline:
+            t=client.request(f"/api/projects/{project}/tasks/{task}/")
+            status=t.get("status");p=t.get("running_progress");progress=p*100 if isinstance(p,(int,float)) and 0<=p<=1 else None
+            update(folder,"processing",progress=progress,engineStatus=status)
+            if status==40:break
+            if status in (30,50):raise RuntimeError("Motor informou falha ou cancelamento; não será reenviado automaticamente")
+            time.sleep(10)
+        else:raise RuntimeError("Tempo limite de acompanhamento atingido; confira a tarefa existente")
+        update(folder,"collecting",progress=None,message="Reunindo produtos reais")
+        source=collect(project,task,folder)
+        update(folder,"reporting",message="Gerando derivados e relatórios em português")
+        out=folder/"produtos"
+        qgis(["--source",source,"--output",out,"--photos",data["photos"]],folder/"execucao.log",900)
+        manifest=json.loads((out/"manifesto.json").read_text(encoding="utf-8"))
+        products=package(folder)
+        update(folder,manifest["state"],products=products,issues=manifest["issues"],message="Resultados disponíveis" if manifest["state"]=="completed" else "Resultados parciais disponíveis; confira as pendências",progress=None)
+    except Exception as exc:
+        update(folder,"failed",message=str(exc)[:240] if isinstance(exc,RuntimeError) else "Falha local; confira o log e a tarefa existente. Não reenvie automaticamente.",progress=None)
+    finally:lock.release()
+def interrupt_previous():
+    if not root().exists():return
+    for f in root().iterdir():
+        try:
+            if f.is_symlink() or not re.fullmatch(r"[0-9a-f]{32}",f.name):continue
+            data=get(f.name)
+            if data.get("state") in ACTIVE:update(f,"interrupted",message="Agente reiniciado; confira a tarefa existente antes de repetir.",progress=None)
+        except (OSError,ValueError):continue
