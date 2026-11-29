@@ -97,4 +97,17 @@ class Integration(unittest.TestCase):
             finally: Upstream.active=False
         self.assertEqual(self.request(path+'a'*32+'/agent.py',Cookie='sessionid=test')[0],404)
 
+    def test_automatic_requires_auth_and_project(self):
+        self.assertEqual(self.request('/geomap-local/auto')[0],401)
+        self.assertEqual(self.request('/geomap-local/auto',Cookie='sessionid=test',Origin='https://evil.example')[0],403)
+        with patch.object(agent.automatic_jobs,'list_jobs',return_value=[]) as get:
+            self.assertEqual(self.request('/geomap-local/auto',Cookie='sessionid=test')[0],200)
+            self.assertEqual(get.call_args.args[0],{1})
+        headers={'Origin':agent.ORIGIN,'Content-Type':'application/octet-stream','Cookie':'sessionid=test'}
+        self.assertEqual(self.request('/geomap-local/auto/99','POST',b'12345678',**headers)[0],404)
+        self.assertEqual(self.request('/geomap-local/auto/1','POST',b'x',**headers)[0],413)
+        agent.ADMISSION.acquire()
+        try:self.assertEqual(self.request('/geomap-local/auto/1','POST',b'12345678',**headers)[0],409)
+        finally:agent.ADMISSION.release()
+
 if __name__=='__main__': unittest.main(verbosity=2)

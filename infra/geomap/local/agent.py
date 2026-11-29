@@ -5,6 +5,7 @@ stored here. Uploads and downloads are streamed to the fixed loopback upstream.
 """
 from operational import device_identity, operational_snapshot
 import terrain_jobs
+import automatic_jobs
 import http.client
 import json
 import os
@@ -15,9 +16,9 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, unquote
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 PORT = 8765
 UPSTREAM_PORT = 8000
 ORIGIN = f"http://127.0.0.1:{PORT}"
@@ -170,6 +171,51 @@ class Handler(BaseHTTPRequestHandler):
             return
         return self.reply(405,{"error":"Método não permitido"})
 
+    def automatic(self,path):
+        projects=self.upstream_json("/api/projects/")
+        if isinstance(projects,dict):
+            if projects.get("next"):return self.reply(409,{"error":"Lista de projetos incompleta"})
+            projects=projects["results"]
+        allowed={int(p["id"]) for p in projects}
+        if path=="/geomap-local/auto" and self.command=="GET":
+            return self.reply(200,automatic_jobs.list_jobs(allowed))
+        parts=path.split("/")
+        if len(parts)==4 and self.command=="POST" and parts[3].isdigit():
+            project=int(parts[3])
+            if project not in allowed:return self.reply(404,{"error":"Projeto indisponível"})
+            if self.headers.get("Transfer-Encoding") or self.headers.get("Content-Type")!="application/octet-stream":
+                return self.reply(400,{"error":"Envio binário obrigatório"})
+            try:length=int(self.headers.get("Content-Length","0"))
+            except ValueError:return self.reply(400,{"error":"Comprimento inválido"})
+            if not 8<=length<=automatic_jobs.MAX_BYTES+65540:return self.reply(413,{"error":"Limite de 500 MiB"})
+            if not ADMISSION.acquire(blocking=False):return self.reply(409,{"error":"Outro levantamento está em andamento"})
+            started=False
+            try:
+                if not self.ensure_idle() or snapshot()["node"].get("taskQueueCount")!=0:return self.reply(409,{"error":"Aguarde o motor ficar disponível"})
+                try:job=automatic_jobs.receive(self.rfile,length,project)
+                except ValueError:return self.reply(400,{"error":"Envio inválido, duplicado ou incompleto"})
+                client=automatic_jobs.WebODM(UPSTREAM_PORT,self.headers.get("Cookie",""),self.headers.get("X-CSRFToken",""))
+                threading.Thread(target=automatic_jobs.run,args=(job,client,ADMISSION),daemon=True).start()
+                started=True
+                return self.reply(202,automatic_jobs.get(job))
+            finally:
+                if not started:ADMISSION.release()
+        if len(parts)>=4 and self.command=="GET":
+            try:data=automatic_jobs.get(parts[3])
+            except (ValueError,FileNotFoundError):return self.reply(404,{"error":"Resultado não encontrado"})
+            if data.get("project") not in allowed:return self.reply(404,{"error":"Resultado não encontrado"})
+            if len(parts)==4:return self.reply(200,data)
+            if len(parts)>=6 and parts[4]=="download":
+                try:f=automatic_jobs.product(parts[3],unquote("/".join(parts[5:])))
+                except (ValueError,FileNotFoundError):return self.reply(404,{"error":"Produto não encontrado"})
+                with f.open("rb") as file:
+                    self.send_response(200);self.send_header("Content-Type","application/octet-stream")
+                    self.send_header("Content-Disposition",f'attachment; filename="{f.name.encode("ascii","replace").decode("ascii")}"')
+                    self.send_header("Content-Length",str(f.stat().st_size));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.send_header("Connection","close");self.end_headers()
+                    shutil.copyfileobj(file,self.wfile,65536);self.close_connection=True
+                return
+        return self.reply(405,{"error":"Operação não permitida"})
+
     def dispatch(self):
         if not self.trusted():
             return self.reply(403, {"error": "Origem local não autorizada"})
@@ -178,6 +224,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(400, {"error": "Caminho inválido"})
         path = parsed.path
         try:
+            if path=="/geomap-local/auto" or path.startswith("/geomap-local/auto/"):
+                return self.automatic(path)
             if path == "/geomap-local/terrain" or path.startswith("/geomap-local/terrain/") or path.startswith("/geomap-local/prepare/"):
                 return self.terrain(path)
             if path.startswith("/geomap-local"):
@@ -287,5 +335,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    automatic_jobs.interrupt_previous()
     print(f"MBA GeoMap Local {VERSION}: {ORIGIN}/geomap-local/", flush=True)
     server.serve_forever()

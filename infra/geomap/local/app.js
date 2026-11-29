@@ -96,3 +96,40 @@ $("prepare-form").onsubmit=async e=>{
  }catch(err){$("prepare-status").textContent=err.message;}
  finally{busy=false;$("prepare-start").disabled=false;$("terrain-start").disabled=false;$("start").disabled=false;}
 };
+
+const autoStates={receiving:"Recebendo fotografias",checking:"Conferindo JPEG e GPS",submitting:"Enviando ao motor",processing:"Fotogrametria em execução",collecting:"Organizando produtos",reporting:"Gerando relatórios em português",completed:"Concluído",partial:"Concluído com pendências",failed:"Falhou",interrupted:"Interrompido; conferir tarefa existente"};
+let autoLoading=false;
+async function autoRefresh(){
+ if(autoLoading)return;autoLoading=true;
+ try{
+ const rows=await api("/geomap-local/auto");if(!Array.isArray(rows))throw Error("Resposta inválida");$("auto-jobs").replaceChildren();
+ for(const job of rows){
+  if(!/^[a-f0-9]{32}$/.test(job.job))continue;const article=document.createElement("article"),title=document.createElement("h3"),status=document.createElement("p");
+  title.textContent="Levantamento "+job.job.slice(0,8)+" · "+job.photos+" fotos";status.textContent=(autoStates[job.state]||job.state)+(typeof job.progress==="number"?" · "+job.progress.toFixed(1)+"% (motor)":"")+(job.message?" · "+job.message:"");article.append(title,status);
+  if(job.updatedAt){const p=document.createElement("p");p.textContent="Atualizado em "+new Date(job.updatedAt).toLocaleString("pt-BR");article.append(p);}
+  for(const issue of job.issues||[]){const p=document.createElement("p");p.textContent="Pendente: "+issue.produto+" — "+issue.motivo;article.append(p);}
+  for(const item of [...(job.products||[])].sort((a,b)=>Number(b.path==="Resultados-GeoMap.zip")-Number(a.path==="Resultados-GeoMap.zip"))){const p=document.createElement("p"),a=document.createElement("a");a.href="/geomap-local/auto/"+job.job+"/download/"+item.path.split("/").map(encodeURIComponent).join("/");a.download=item.path.split("/").at(-1);a.textContent=item.path+" · "+(item.bytes/1048576).toFixed(2)+" MiB";p.append(a);article.append(p);}
+  $("auto-jobs").append(article);
+ }
+ $("auto-state").textContent=rows.length?"Resultados e estados reais do agente local.":"Nenhum levantamento automático enviado.";
+ }catch(e){$("auto-state").textContent=e.message;}finally{autoLoading=false;}
+}
+$("auto-photos").onchange=()=>{const f=[...$("auto-photos").files];$("auto-selection").textContent=f.length+" fotos · "+(f.reduce((n,p)=>n+p.size,0)/1048576).toFixed(1)+" MiB";};
+$("auto-form").onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const photos=[...$("auto-photos").files],total=photos.reduce((s,f)=>s+f.size,0);
+ if(photos.length<5||photos.length>30||total>500*1048576||photos.some(f=>!(/\.jpe?g$/i.test(f.name))||f.size>64*1048576)){$("auto-message").textContent="Selecione 5 a 30 JPEGs originais, até 500 MiB e 64 MiB por foto.";return;}
+ busy=true;$("auto-start").disabled=true;
+ try{
+ const form=new FormData();form.append("name",$("auto-name").value.trim()||"Levantamento GeoMap "+new Date().toLocaleString("pt-BR"));
+ $("auto-message").textContent="Criando levantamento e enviando fotos ao notebook…";
+ const project=await api("/api/projects/",{method:"POST",body:form});
+ if(!Number.isInteger(project.id)||project.id<1)throw Error("Projeto local não confirmado");
+ const header=new TextEncoder().encode(JSON.stringify(photos.map(f=>f.size))),prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,header.length);
+ const job=await api("/geomap-local/auto/"+project.id,{method:"POST",body:new Blob([prefix,header,...photos]),headers:{"Content-Type":"application/octet-stream"}});
+ $("auto-message").textContent="Levantamento recebido. Você pode fechar esta aba; mantenha o notebook e o agente em execução. Consulte os resultados aqui.";
+ $("auto-photos").value="";$("auto-selection").textContent="";await autoRefresh();
+ }catch(e){$("auto-message").textContent=e.message+" Confira a lista de tarefas antes de repetir um envio.";}finally{busy=false;$("auto-start").disabled=false;}
+};
+$("auto-refresh").onclick=autoRefresh;autoRefresh();
+const autoTimer=setInterval(()=>{if(!document.hidden)autoRefresh();},10000);window.addEventListener("pagehide",()=>clearInterval(autoTimer));
