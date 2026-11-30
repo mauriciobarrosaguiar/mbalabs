@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
 import { canAdministerDroneCompany, isDroneSystemAdministrator } from "@/lib/dronegestor-company-access";
@@ -6,6 +7,7 @@ import { financeToday, nextFinanceState, validateFinanceInput, type FinanceEntry
 
 export const dynamic="force-dynamic";
 const TABLE="agrovoo_finance_entries";
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields="id,kind,description,category,amount_cents,due_date,status,settled_date,competence_date,os_id,cost_center,counterparty,os_label,updated_at";
 const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
 async function access(){
@@ -42,11 +44,23 @@ export async function GET(){
 export async function POST(request:NextRequest){
   try{
     const a=await access();if(a.response)return a.response;
-    const c=a.context!;let data;try{data=validateFinanceInput(await request.json());}catch(e){return reply({ok:false,error:e instanceof Error?e.message:"Lançamento inválido."},400);}
+    const c=a.context!;let data,body;try{body=await request.json();data=validateFinanceInput(body);}catch(e){return reply({ok:false,error:e instanceof Error?e.message:"Lançamento inválido."},400);}
+    const requestId=body?.request_id;
+    if(typeof requestId!=="string"||!uuid.test(requestId))return reply({ok:false,error:"Identificador de envio inválido."},400);
     const db=createSupabaseAdminClient() as any;
+    const fingerprint=createHash("sha256").update(JSON.stringify(data)).digest("hex");
+    const replay=async()=>{
+      const {data:prior,error}=await scope(db.from(TABLE).select(fields+",request_hash"),c).eq("request_id",requestId).maybeSingle();
+      if(error)throw error;
+      if(!prior)return null;
+      if(prior.request_hash!==fingerprint)return reply({ok:false,error:"Este envio já foi usado para outro lançamento. Feche e abra um novo formulário."},409);
+      const {request_hash: _hash,...item}=prior;
+      return reply({ok:true,item,replayed:true});
+    };
+    const existing=await replay();if(existing)return existing;
     const linked=await withOrder(db,c,data);if(!linked)return reply({ok:false,error:"OS não encontrada neste cadastro."},404);
-    const {data:row,error}=await db.from(TABLE).insert({...linked,competence_date:data.competence_date||data.due_date,scope_kind:c.scope_kind,scope_id:c.scope_id,created_by:c.user,status:"pendente",settled_date:null}).select(fields).single();
-    if(error)return unavailable();
+    const {data:row,error}=await db.from(TABLE).insert({...linked,competence_date:data.competence_date||data.due_date,scope_kind:c.scope_kind,scope_id:c.scope_id,created_by:c.user,status:"pendente",settled_date:null,request_id:requestId,request_hash:fingerprint}).select(fields).single();
+    if(error){if(error.code==="23505"){const again=await replay();if(again)return again;}return unavailable();}
     return reply({ok:true,item:row},201);
   }catch{return unavailable();}
 }
