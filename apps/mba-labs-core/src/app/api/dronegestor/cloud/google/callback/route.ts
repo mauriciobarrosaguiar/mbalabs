@@ -32,14 +32,26 @@ export async function GET(request:NextRequest){
     });
     if(!me.ok)throw new Error("Não foi possível identificar a conta autorizada.");
     const account=await me.json() as {email?:string;sub?:string};
-    const root=await ensureDriveFolder(context,String(tokens.access_token),"root","MBA AgroDoc",undefined,account.sub||"");
+    if(!account.sub)throw new Error("Identidade da conta Google ausente.");
     const now=new Date().toISOString();
     const existing=await cloudDb().from("agrodoc_cloud_connections").select("refresh_token_encrypted,account_subject")
       .eq("owner_type",context.owner_type).eq("owner_id",context.owner_id).eq("provider","google_drive").maybeSingle();
     if(existing.error)throw existing.error;
+    const {data:used,error:usedError}=await cloudDb().from("agrodoc_cloud_connections")
+      .select("owner_type,owner_id").eq("provider","google_drive").eq("account_subject",account.sub);
+    if(usedError)throw usedError;
+    if((used||[]).some((row:{owner_type:string;owner_id:string})=>row.owner_type!==context.owner_type||row.owner_id!==context.owner_id))
+      throw new Error("Esta conta Google já está vinculada a outro cadastro. Selecione uma conta exclusiva.");
+    if(existing.data?.account_subject!==account.sub){
+      const {data:files,error:filesError}=await cloudDb().from("agrodoc_cloud_files").select("id")
+        .eq("owner_type",context.owner_type).eq("owner_id",context.owner_id).in("status",["pending","synced"]).limit(1);
+      if(filesError)throw filesError;
+      if(files?.length)throw new Error("Há arquivos vinculados à conta anterior. Reconecte a conta original para preservar o histórico.");
+    }
     const refresh=tokens.refresh_token?encryptCloud(String(tokens.refresh_token)):
       (existing.data?.account_subject===account.sub?existing.data?.refresh_token_encrypted:null);
     if(!refresh)throw new Error("Google não devolveu autorização de longo prazo. Reconecte e autorize novamente.");
+    const root=await ensureDriveFolder(context,String(tokens.access_token),"root","MBA AgroDoc",undefined,account.sub);
     const {error}=await cloudDb().from("agrodoc_cloud_connections").upsert({
       owner_type:context.owner_type,owner_id:context.owner_id,provider:"google_drive",
       account_email:account.email||null,account_subject:account.sub||null,
