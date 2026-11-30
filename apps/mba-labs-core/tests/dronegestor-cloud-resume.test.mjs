@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {uploadAgroDocToDrive} from "../src/lib/agrodoc-cloud-upload-client.ts";
+import {createHash} from "node:crypto";
+import {uploadAgroDocToDrive,sha256File} from "../src/lib/agrodoc-cloud-upload-client.ts";
 
 test("Drive retoma arquivo pendente pela API autenticada sem repetir bloco confirmado",async()=>{
  const original=globalThis.fetch;
@@ -96,4 +97,46 @@ test("documentos da OS usam endpoint autenticado e não entregam URL assinada",(
  assert.ok(file.includes('"Cache-Control": "private, no-store"'));
  assert.ok(file.includes('"X-Content-Type-Options": "nosniff"'));
  assert.ok(file.includes('"Content-Disposition"'));
+});
+
+
+test("SHA-256 incremental confere com Node para tamanhos e bordas de blocos",async()=>{
+ for(const size of [0,1,55,56,63,64,65,127,128,129,1025,1048577]){
+   const bytes=Uint8Array.from({length:size},(_,i)=>(i*37+13)%256);
+   const expected=createHash("sha256").update(bytes).digest("hex");
+   assert.equal(await sha256File(new Blob([bytes]),1024),expected,"size="+size);
+ }
+});
+test("proteção de arquivos de mapa e piloto exige escopo antes de download",()=>{
+ for(const [route,authorize] of [["mapa","requireDroneOsAccess"],["piloto-documentos","authorizePilot"]]){
+   const source=readFileSync(new URL("../src/app/api/dronegestor/"+route+"/route.ts",import.meta.url),"utf8");
+   assert.doesNotMatch(source,/createSignedUrl|signedUrl/);
+   const get=source.slice(source.indexOf("export async function GET"),source.indexOf("export async function POST"));
+   assert.ok(get.indexOf("await "+authorize)<get.indexOf(".download(path)"));
+   assert.ok(get.includes('private, no-store'));
+   assert.ok(get.includes('nosniff'));
+   assert.ok(get.includes('fileId'));
+ }
+});
+test("Drive exige hash e valida geometria antes de confirmar",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/cloud/upload/route.ts",import.meta.url),"utf8");
+ assert.ok(source.includes('Hash SHA-256 obrigatório'));
+ assert.ok(source.includes('validateMapEvidenceFile(String(doc.original_name),bytes)'));
+ assert.ok(source.indexOf('validateMapEvidenceFile(String(doc.original_name),bytes)')<source.indexOf('const {data:confirmed,error}'));
+ assert.ok(source.includes('const connection=await cloudConnection(c)'));
+ const file=readFileSync(new URL("../src/app/api/dronegestor/cloud/file/route.ts",import.meta.url),"utf8");
+ assert.ok(file.includes('provider.appProperties?.agrodocOwnerId!==c.owner_id'));
+ assert.ok(file.includes('provider.sha256Checksum'));
+});
+test("OAuth preserva histórico e impede conta Google já vinculada",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/cloud/google/callback/route.ts",import.meta.url),"utf8");
+ assert.ok(source.includes('row.owner_type!==context.owner_type||row.owner_id!==context.owner_id'));
+ assert.ok(source.includes('existing.data?.account_subject!==account.sub'));
+ assert.ok(source.indexOf('if(files?.length)')<source.indexOf('const root=await ensureDriveFolder'));
+});
+test("financeiro de preview usa allowlist de empresas sem habilitar produção",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/financeiro/route.ts",import.meta.url),"utf8");
+ assert.ok(source.includes('AGROVOO_FINANCE_HOMOLOGATION_COMPANY_IDS'));
+ assert.ok(source.includes('process.env.VERCEL_ENV==="preview" ? !previewOnly : process.env.AGROVOO_FINANCE_ENABLED!=="true"'));
+ assert.ok(source.includes('.includes(s.profile.empresa_id!)'));
 });
