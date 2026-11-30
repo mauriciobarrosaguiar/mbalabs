@@ -6,11 +6,12 @@ const MIME:Record<string,string>={
   mp4:"video/mp4",mov:"video/quicktime",zip:"application/zip",
   kml:"application/vnd.google-earth.kml+xml",kmz:"application/vnd.google-earth.kmz"
 };
-type UploadResult={ok:boolean;id?:string;status?:string;sessionUrl?:string;duplicate?:boolean;error?:string};
+type UploadResult={ok:boolean;id?:string;status?:string;duplicate?:boolean;error?:string};
 async function request(body:Record<string,unknown>):Promise<UploadResult>{
-  const r=await fetch("/api/dronegestor/cloud/upload",{
+  let r:Response;
+  try{r=await fetch("/api/dronegestor/cloud/upload",{
     method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
-  });
+  });}catch{throw new Error("Não foi possível comunicar com o AgroVoo. Tente novamente.");}
   const p=await r.json().catch(()=>({})) as UploadResult;
   if(!r.ok||!p.ok)throw new Error(p.error||"Erro de upload.");
   return p;
@@ -29,26 +30,24 @@ export async function uploadAgroDocToDrive(input:{
     .map(x=>x.toString(16).padStart(2,"0")).join("");
   const start=await request({action:"start",osId,category,name:file.name,mimeType,size:file.size,sha256:hash,fingerprint});
   if(start.status==="synced"){onProgress?.(100);return start;}
-  if(!start.sessionUrl||!start.id)throw new Error("Sessão de upload não disponível.");
-  const url=start.sessionUrl;
+  if(!start.id)throw new Error("Sessão de upload não disponível.");
+  const documentId=start.id;
+  const url="/api/dronegestor/cloud/upload";
   let position=0;
-  const chunk=4*1024*1024;
-  const transient=(status:number)=>[408,429,500,502,503,504].includes(status);
+  const chunk=1024*1024;
   const delay=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
+  async function transfer(range:string,body?:Blob):Promise<{position?:number;expired?:boolean}>{
+    const response=await fetch(url,{method:"PUT",headers:{"Content-Range":range,"X-Agrodoc-Document-Id":documentId},body,cache:"no-store"});
+    const p=await response.json().catch(()=>({}));
+    if(!response.ok||!p.ok)throw new Error(p.error||"Falha de comunicação no envio (HTTP "+response.status+").");
+    return p;
+  }
   async function probe():Promise<number>{
-    const status=await fetch(url,{method:"PUT",headers:{"Content-Range":"bytes */"+file.size}});
-    if(status.status===308){
-      const range=status.headers.get("range");
-      if(!range)return 0;
-      const match=/^bytes=0-(\d+)$/.exec(range);
-      if(!match)throw new Error("Faixa inválida.");
-      const next=Number(match[1])+1;
-      if(!Number.isSafeInteger(next)||next>file.size)throw new Error("Faixa inválida.");
-      return next;
-    }
-    if(status.ok)return file.size;
-    if([404,410].includes(status.status))return -1;
-    throw new Error("Não foi possível consultar a sessão (HTTP "+status.status+").");
+    const status=await transfer("bytes */"+file.size);
+    if(status.expired)return -1;
+    const next=status.position;
+    if(typeof next!=="number"||!Number.isSafeInteger(next)||next<0||next>file.size)throw new Error("Posição inválida.");
+    return next;
   }
   async function recover():Promise<number>{
     for(let attempt=0;attempt<4;attempt++){
@@ -66,6 +65,7 @@ export async function uploadAgroDocToDrive(input:{
     return uploadAgroDocToDrive(input,true);
   }
   if(start.duplicate){
+    try{const done=await request({action:"complete",documentId});onProgress?.(100);return done;}catch{}
     position=await recover();
     if(position===-1)return restart();
     onProgress?.(Math.min(99,Math.round(position/file.size*100)));
@@ -73,31 +73,18 @@ export async function uploadAgroDocToDrive(input:{
   let failures=0;
   while(position<file.size){
     const end=Math.min(position+chunk,file.size);
-    let response:Response|null=null;
-    try{
-      response=await fetch(url,{
-        method:"PUT",
-        headers:{"Content-Range":"bytes "+position+"-"+(end-1)+"/"+file.size},
-        body:file.slice(position,end)
-      });
-    }catch{ /* resposta perdida: consultar o Drive antes de reenviar */ }
-    if(response&&[404,410].includes(response.status))return restart();
     let next:number;
-    if(!response||transient(response.status)){
-      // A sessão pode já ter sido concluída mesmo sem resposta no navegador.
-      try{const done=await request({action:"complete",documentId:start.id});onProgress?.(100);return done;}catch{}
+    try{
+      const response=await transfer("bytes "+position+"-"+(end-1)+"/"+file.size,file.slice(position,end));
+      if(response.expired)return restart();
+      if(typeof response.position!=="number")throw new Error("Posição não confirmada.");
+      next=response.position;
+    }catch{
+      try{const done=await request({action:"complete",documentId});onProgress?.(100);return done;}catch{}
       await delay(600);
       next=await recover();
       if(next===-1)return restart();
-    }else if(response.status===308){
-      const range=response.headers.get("range");
-      const match=range&&/^bytes=0-(\d+)$/.exec(range);
-      next=match?Number(match[1])+1:await recover();
-      if(next===-1)return restart();
-    }else if(response.ok){
-      if(end!==file.size)throw new Error("Drive confirmou um envio incompleto.");
-      next=file.size;
-    }else throw new Error("Drive recusou envio HTTP "+response.status);
+    }
     if(!Number.isSafeInteger(next)||next<0||next>file.size)throw new Error("Faixa de upload inválida.");
     if(next<=position){if(++failures>=4)throw new Error("Envio sem avanço. Selecione o mesmo arquivo para retomar.");}else failures=0;
     position=next;
