@@ -5,14 +5,14 @@ import {Cloud,RefreshCw} from "lucide-react";
 type Snapshot={canManage:boolean;setupRequired?:boolean;oauthConfigured?:boolean;google:{status:string;account:string;lastTestedAt:string|null;error:string|null};counts:{synced:number;pending:number;failed:number;partial:boolean};
 files:Array<{id:string;original_name:string;os_id:string;status:string;created_at:string;last_error:string|null;attempts:number}>};
 export function AgroDocCloudStorage(){
- const [data,setData]=useState<Snapshot|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const [data,setData]=useState<Snapshot|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState(""),[runningAction,setRunningAction]=useState<"test"|"disconnect"|null>(null),[actionNotice,setActionNotice]=useState<{ok:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{setLoading(true);try{const r=await fetch("/api/dronegestor/cloud",{cache:"no-store"}),p=await r.json();if(!r.ok)throw new Error(p.error||"Erro ao consultar armazenamento.");setData(p);setError("");}catch(e){setError(e instanceof Error?e.message:"Falha de consulta.");}finally{setLoading(false);}},[]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const q=new URLSearchParams(location.search);if(q.has("drive_error"))setError(q.get("drive_error")||"Autorização falhou.");if(q.get("drive")==="connected")setMessage("Conta autorizada e pasta criada no Drive.");},[]);
  async function action(value:"test"|"disconnect"){
    if(value==="disconnect"&&!confirm("Desconectar o Google Drive da empresa? Arquivos e histórico serão preservados."))return;
-   setBusy(true);setError("");
-   try{const r=await fetch("/api/dronegestor/cloud",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:value})}),p=await r.json();if(!r.ok)throw new Error(p.error||"Erro.");setMessage(p.message);await load();}catch(e){setError(e instanceof Error?e.message:"Falha.");}finally{setBusy(false);}
+   setBusy(true);setRunningAction(value);setActionNotice(null);setError("");
+   try{const r=await fetch("/api/dronegestor/cloud",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:value})}),p=await r.json();if(!r.ok)throw new Error(p.error||"Erro.");setMessage("");setActionNotice({ok:true,text:p.message||"Operação concluída."});await load();}catch(e){setActionNotice({ok:false,text:e instanceof Error?e.message:"Falha."});}finally{setBusy(false);setRunningAction(null);}
  }
  return <AgroDocCard title="Armazenamento em nuvem por empresa" icon={Cloud}>
   <p>Os arquivos ficam vinculados ao ID interno da empresa e às permissões de cada operação. Operadores individuais usam um escopo separado.</p>
@@ -28,8 +28,9 @@ export function AgroDocCloudStorage(){
      <small className="block text-slate-600">Último teste: {data.google.lastTestedAt?new Date(data.google.lastTestedAt).toLocaleString("pt-BR"):"não realizado"}</small>
    </div>{data.canManage&&!data.setupRequired&&data.oauthConfigured&&<div className="col-span-2 flex min-w-0 flex-wrap gap-2 border-t border-slate-200 pt-3">
      <a className="agro-button agro-button-primary" href="/api/dronegestor/cloud/google/start" onClick={(e)=>{if(data.google.status==="connected"&&!confirm("Ao trocar a conta, os documentos da conta anterior podem ficar indisponíveis até ela ser reconectada. Deseja continuar?"))e.preventDefault();}}>{data.google.status==="connected"?"Trocar / reconectar conta":"Conectar Google Drive"}</a>
-     {data.google.status==="connected"&&<><button className="agro-button" disabled={busy} onClick={()=>void action("test")}>Testar</button><button className="agro-button" disabled={busy} onClick={()=>void action("disconnect")}>Desconectar</button></>}
-   </div>}</div>
+     {data.google.status==="connected"&&<><button className="agro-button" disabled={busy} aria-busy={runningAction==="test"} onClick={()=>void action("test")}>{runningAction==="test"?"Testando conexão...":"Testar conexão"}</button><button className="agro-button" disabled={busy} onClick={()=>void action("disconnect")}>{runningAction==="disconnect"?"Desconectando...":"Desconectar"}</button></>}
+   </div>}
+   {actionNotice&&<p role={actionNotice.ok?"status":"alert"} className={`col-span-2 min-w-0 rounded-lg border p-3 font-semibold ${actionNotice.ok?"border-emerald-200 bg-emerald-50 text-emerald-900":"border-red-200 bg-red-50 text-red-800"}`}>{actionNotice.text}</p>}</div>
    <div className="grid min-w-0 grid-cols-[24px_minmax(0,1fr)] items-start gap-3 border-b border-slate-200 py-3"><Cloud size={24} className="mt-1 shrink-0 text-emerald-800"/><div className="min-w-0 break-words"><b>Dropbox — Integração indisponível</b><small className="block text-slate-600">Conexão com Dropbox ainda não disponível.</small></div></div>
    <div className="flex min-w-0 flex-col items-start gap-3 border-b border-slate-200 py-3 sm:flex-row sm:flex-wrap sm:items-center"><div className="min-w-0 flex-1 break-words"><b>Arquivos recentes: {data.counts.synced} sincronizados · {data.counts.pending} pendentes · {data.counts.failed} falhas</b>
      <small className="block text-slate-600">{data.counts.partial?"Amostra dos 100 mais recentes":"Contagens do histórico consultado; sem estimar espaço disponível"}</small></div>
