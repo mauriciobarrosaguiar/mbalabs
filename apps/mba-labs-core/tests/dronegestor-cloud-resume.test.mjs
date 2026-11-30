@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {uploadAgroDocToDrive} from "../src/lib/agrodoc-cloud-upload-client.ts";
+
+test("Drive retoma arquivo pendente pela API autenticada sem repetir bloco confirmado",async()=>{
+ const original=globalThis.fetch;
+ const file=new File([new Uint8Array(6255115)],"Mapa_Alameda_04.png",{lastModified:1});
+ const id="11111111-1111-4111-8111-111111111111";
+ let position=4194304,completed=false,failedOnce=false;
+ const progress=[],sent=[];
+ const json=(data,status=200)=>Response.json(data,{status});
+ globalThis.fetch=async(url,opts)=>{
+   assert.equal(url,"/api/dronegestor/cloud/upload");
+   if(opts.method==="POST"){
+     const body=JSON.parse(opts.body);
+     if(body.action==="start")return json({ok:true,id,status:"pending",duplicate:true});
+     assert.equal(body.action,"complete");
+     return completed?json({ok:true,id,status:"synced"}):json({ok:false,error:"pendente"},409);
+   }
+   assert.equal(opts.method,"PUT");
+   assert.equal(opts.headers["X-Agrodoc-Document-Id"],id);
+   const range=opts.headers["Content-Range"];
+   if(range==="bytes */"+file.size)return json({ok:true,position});
+   const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(range);
+   assert.ok(m);
+   assert.equal(Number(m[1]),position);
+   assert.equal(Number(m[3]),file.size);
+   assert.ok(opts.body.size<=1024*1024);
+   sent.push(position);
+   position=Number(m[2])+1;
+   completed=position===file.size;
+   if(!failedOnce){failedOnce=true;throw new TypeError("Failed to fetch");}
+   return json({ok:true,position});
+ };
+ try{
+   const result=await uploadAgroDocToDrive({file,osId:"test-os",category:"outro",onProgress:p=>progress.push(p)});
+   assert.equal(result.status,"synced");
+   assert.equal(progress.at(-1),100);
+   assert.equal(sent[0],4194304);
+   assert.equal(sent.length,new Set(sent).size);
+   assert.ok(completed);
+ }finally{globalThis.fetch=original;}
+});
+test("Proxy limita blocos, preserva escopo e não segue redirecionamentos",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/cloud/upload/route.ts",import.meta.url),"utf8");
+ const put=source.slice(source.indexOf("export async function PUT"));
+ assert.ok(put.includes("await checkUploadPermission(c)"));
+ assert.ok(put.includes("await fetchRecord(c,documentId)"));
+ assert.ok(put.includes("await checkOs(c,doc.os_id)"));
+ assert.ok(put.includes("length>1024*1024"));
+ assert.ok(put.includes('redirect:"manual"'));
+ assert.ok(put.includes('url.origin!=="https://www.googleapis.com"'));
+});
