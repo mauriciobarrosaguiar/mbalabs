@@ -52,3 +52,10 @@ test("Proxy limita blocos, preserva escopo e não segue redirecionamentos",()=>{
  assert.ok(put.includes('redirect:"manual"'));
  assert.ok(put.includes('url.origin!=="https://www.googleapis.com"'));
 });
+
+test("início, retomada e listagem não devolvem credenciais de upload do Drive", () => {
+  const source = readFileSync(new URL("../src/app/api/dronegestor/cloud/upload/route.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /sessionUrl\s*:|status:"pending",sessionUrl/);
+  assert.match(source, /upload_session_encrypted:encryptCloud\(sessionUrl\)/);
+  assert.match(source, /decryptCloud\(doc\.upload_session_encrypted\)/);
+});

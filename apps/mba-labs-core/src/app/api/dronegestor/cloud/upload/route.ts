@@ -22,7 +22,7 @@ const TYPES: Record<string,string> = {
 type Input={action?:string;osId?:string;documentId?:string;category?:string;name?:string;mimeType?:string;size?:number;sha256?:string;fingerprint?:string};
 function responseError(error:unknown) {
   const osError=droneOsErrorResponse(error);
-  return NextResponse.json({ok:false,error:osError?.message||(error instanceof Error ? error.message:"Falha no envio.")},
+  return NextResponse.json({ok:false,error:osError?.message||(error instanceof CloudError ? error.message:"Não foi possível concluir o envio. Tente novamente.")},
     {status:osError?.status||(error instanceof CloudError?error.status:500)});
 }
 async function checkOs(context:Awaited<ReturnType<typeof cloudContext>>,osId:string) {
@@ -55,13 +55,12 @@ export async function GET(request:NextRequest){
     await checkOs(c,osId);
     await checkUploadPermission(c);
     const {data,error}=await cloudScope(cloudDb().from("agrodoc_cloud_files")
-      .select("id,os_id,original_name,size_bytes,mime_type,sha256,status,upload_session_encrypted,created_at"),c)
+      .select("id,os_id,original_name,size_bytes,mime_type,sha256,status,created_at"),c)
       .eq("os_id",osId).eq("status","pending").order("created_at",{ascending:false}).limit(20);
     if(error)throw error;
     return NextResponse.json({ok:true,pending:(data||[]).map((item:any)=>({
       id:item.id,osId:item.os_id,name:item.original_name,size:item.size_bytes,
-      mimeType:item.mime_type,sha256:item.sha256,createdAt:item.created_at,
-      sessionUrl:item.upload_session_encrypted?decryptCloud(item.upload_session_encrypted):null
+      mimeType:item.mime_type,sha256:item.sha256,createdAt:item.created_at
     }))});
   }catch(error){return responseError(error);}
 }
@@ -120,14 +119,13 @@ export async function POST(request:NextRequest) {
     const db=cloudDb();
     // A mesma OS, categoria e hash não deve criar duplicatas por repetição de envio.
     if(sha||fingerprint){
-      const {data:duplicates,error:e}=await cloudScope(db.from("agrodoc_cloud_files").select("id,status,upload_session_encrypted"),c)
+      const {data:duplicates,error:e}=await cloudScope(db.from("agrodoc_cloud_files").select("id,status"),c)
                 .eq("os_id",osId).eq("category",category)
         .eq(sha?"sha256":"client_fingerprint",sha||fingerprint)
         .in("status",["pending","synced"]).limit(1);
       if(e)throw e;
       if(duplicates?.length)return NextResponse.json({
-        ok:true,duplicate:true,id:duplicates[0].id,status:duplicates[0].status,
-        sessionUrl:duplicates[0].upload_session_encrypted?decryptCloud(duplicates[0].upload_session_encrypted):null
+        ok:true,duplicate:true,id:duplicates[0].id,status:duplicates[0].status
       });
     }
     const {token,connection}=await googleAccessToken(c);
@@ -166,7 +164,7 @@ export async function POST(request:NextRequest) {
       }),c).eq("id",docId);
       if(saveError)throw saveError;
       await cloudEvent(c,"upload_started",docId,{category,bytes:size});
-      return NextResponse.json({ok:true,id:docId,status:"pending",sessionUrl});
+      return NextResponse.json({ok:true,id:docId,status:"pending"});
     }catch(error){
       await cloudScope(db.from("agrodoc_cloud_files").update({
         status:"failed",last_error:"Falha ao iniciar upload resumable",updated_at:new Date().toISOString()

@@ -65,7 +65,7 @@ async function context(): Promise<{ current: Context | null; response: NextRespo
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao AgroVoo não liberado." },
         { status: 403 },
       ),
     };
@@ -114,15 +114,19 @@ function detect(bytes: Buffer) {
   return null;
 }
 
-async function signed(admin: any, row: any) {
+async function signed(admin: any, row: any, downloadId = "") {
   const d = row?.detalhes ?? {};
   const path = text(d.storagePath, 600);
   if (!path) return null;
-  const url = await admin.storage.from(BUCKET).createSignedUrl(path, 15 * 60);
+  const name = text(d.nome, 240);
+  const download = String(row.id) === downloadId;
+  const url = await admin.storage.from(BUCKET).createSignedUrl(path, download ? 60 : 15 * 60,
+    download ? { download: name || true } : undefined);
   return {
     id: String(row.id),
     tipo: text(d.tipo, 60),
-    nome: text(d.nome, 240),
+    nome: name,
+    sizeBytes: Number.isSafeInteger(d.bytes) ? d.bytes : null,
     numero: text(d.numero, 120),
     validade: text(d.validade, 40),
     observacao: text(d.observacao, 600),
@@ -149,6 +153,7 @@ export async function GET(request: NextRequest) {
 
     const authorizedOs = await requireDroneOsAccess(admin, current, osId);
     const osNumero = text(authorizedOs.data.numero, 120);
+    const downloadId = text(request.nextUrl.searchParams.get("downloadId"), 120);
 
     let query = admin
       .from("core_logs")
@@ -161,28 +166,40 @@ export async function GET(request: NextRequest) {
     query = scopeDroneOsQuery(query, current);
     const { data, error } = await query;
     if (error) throw error;
-    const items = (await Promise.all((data ?? []).map((row: any) => signed(admin, row)))).filter(Boolean);
+    const items = (await Promise.all((data ?? []).map((row: any) => signed(admin, row, downloadId)))).filter(Boolean);
     let cloudQuery = admin.from("agrodoc_cloud_files")
-      .select("id,category,original_name,created_at,os_id,status")
+      .select("id,category,original_name,created_at,os_id,status,size_bytes,uploaded_by")
       .eq("os_id",osId).eq("status","synced").order("created_at",{ascending:false}).limit(200);
     cloudQuery = current.empresaId
       ? cloudQuery.eq("owner_type","empresa").eq("owner_id",current.empresaId)
       : cloudQuery.eq("owner_type","usuario").eq("owner_id",current.userId);
     const cloud=await cloudQuery;
     if(cloud.error && !["42P01","PGRST205"].includes(String(cloud.error.code)))throw cloud.error;
+    const uploaders = new Map<string, string>();
+    const uploaderIds = [...new Set<string>((cloud.data ?? [])
+      .map((row: { uploaded_by?: string }) => row.uploaded_by)
+      .filter((id: unknown): id is string => typeof id === "string" && Boolean(id)))];
+    if (uploaderIds.length) {
+      let users = admin.from("core_usuarios").select("id,nome").in("id", uploaderIds);
+      users = current.empresaId ? users.eq("empresa_id", current.empresaId) : users.eq("id", current.userId);
+      const { data: scopedUsers, error: usersError } = await users;
+      if (usersError) throw usersError;
+      for (const user of scopedUsers ?? []) uploaders.set(user.id, user.nome);
+    }
     const cloudItems=(cloud.data||[]).map((row:any)=>({
       id:row.id,tipo:row.category,nome:row.original_name,numero:"",validade:"",observacao:"",
       ordemServicoId:row.os_id,ordemServicoNumero:osNumero,
-      uploadedAt:row.created_at,uploadedBy:"Usuário autorizado",
-      url:"/api/dronegestor/cloud/file?id="+encodeURIComponent(row.id)
+      uploadedAt:row.created_at,uploadedBy:uploaders.get(row.uploaded_by) || "",
+      sizeBytes:row.size_bytes,
+      url:"/api/dronegestor/cloud/file?id="+encodeURIComponent(row.id)+(row.id === downloadId ? "&download=1" : "")
     }));
-    return NextResponse.json({ok:true,items:[...cloudItems,...items]});
+    return NextResponse.json({ok:true,items:[...cloudItems,...items]}, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     const accessError = droneOsErrorResponse(error);
     if (accessError)
       return NextResponse.json({ ok: false, error: accessError.message }, { status: accessError.status });
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Falha ao carregar documentos." },
+      { ok: false, error: "Não foi possível carregar os documentos desta OS. Tente novamente." },
       { status: 500 },
     );
   }
@@ -293,7 +310,7 @@ export async function POST(request: NextRequest) {
     if (accessError)
       return NextResponse.json({ ok: false, error: accessError.message }, { status: accessError.status });
     return NextResponse.json(
-      { ok: false, error: error instanceof Error ? error.message : "Falha ao salvar documento." },
+      { ok: false, error: "Não foi possível salvar o documento nesta OS. Tente novamente." },
       { status: 500 },
     );
   }

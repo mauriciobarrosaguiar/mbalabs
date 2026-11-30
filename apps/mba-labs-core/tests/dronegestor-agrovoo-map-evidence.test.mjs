@@ -2,7 +2,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
-import { validateMapEvidenceFile } from "../src/lib/agrovoo-map-evidence.ts";
+import { readMapEvidenceKml, validateMapEvidenceFile } from "../src/lib/agrovoo-map-evidence.ts";
 
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark>
@@ -96,4 +96,14 @@ test("AgroVoo: extensão do arquivo no formulário admite mapas reais e restring
 test("AgroVoo: KML em UTF-8 inválido é recusado sem exceção",async()=>{
  const bytes=Buffer.concat([Buffer.from(xml),Buffer.from([0xff,0xfe])]);
  assert.equal(await validateMapEvidenceFile("mapa.kml",bytes),null);
+});
+
+test("prévia recebe somente o KML principal do KMZ, mesmo quando há outros anexos", async () => {
+  const zip = new JSZip();
+  zip.file("outro.kml", "<kml><Point><coordinates>0,0</coordinates></Point></kml>");
+  zip.file("doc.kml", xml);
+  zip.file("imagens/legenda.png", new Uint8Array([1, 2, 3]));
+  const bytes = await zip.generateAsync({ type: "uint8array" });
+  assert.equal(await readMapEvidenceKml("Voo.KMZ", bytes), xml);
+  assert.equal(await readMapEvidenceKml("Voo.KML", Buffer.from(xml)), xml);
 });

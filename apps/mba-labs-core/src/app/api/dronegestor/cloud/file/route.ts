@@ -16,18 +16,29 @@ export async function GET(request:NextRequest){
       userId:c.user_id,empresaId:c.owner_type==="empresa"?c.owner_id:null,canManage:c.can_manage
     },String(data.os_id));
     const {token}=await googleAccessToken(c);
-    const file=await driveCall(token,"files/"+encodeURIComponent(data.provider_file_id)+"?alt=media");
-    return new NextResponse(file.body,{
-      headers:{
-        "Content-Type":data.mime_type,
-        "Content-Disposition":"inline; filename*=UTF-8''"+encodeURIComponent(String(data.original_name)),
-        "Cache-Control":"private, no-store",
-        "X-Content-Type-Options":"nosniff"
-      }
+    const range = request.headers.get("range");
+    if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) {
+      return new NextResponse(null, { status: 416, headers: { "Content-Range": `bytes */${data.size_bytes}` } });
+    }
+    const path = "files/" + encodeURIComponent(data.provider_file_id) + "?alt=media";
+    const file = await driveCall(token, path, range ? { headers: { Range: range } } : {}, [416]);
+    const disposition = request.nextUrl.searchParams.get("download") === "1" ? "attachment" : "inline";
+    const encodedName = encodeURIComponent(String(data.original_name)).replace(/['()*]/g, char =>
+      "%" + char.charCodeAt(0).toString(16).toUpperCase());
+    const headers = new Headers({
+      "Content-Type": data.mime_type,
+      "Content-Disposition": `${disposition}; filename*=UTF-8''${encodedName}`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
     });
+    for (const name of ["Accept-Ranges", "Content-Range", "Content-Length"]) {
+      const value = file.headers.get(name);
+      if (value) headers.set(name, value);
+    }
+    return new NextResponse(file.body, { status: file.status, headers });
   }catch(error){
     const os=droneOsErrorResponse(error);
-    return NextResponse.json({ok:false,error:os?.message||(error instanceof Error?error.message:"Falha no download.")},
+    return NextResponse.json({ok:false,error:os?.message||(error instanceof CloudError?error.message:"Não foi possível abrir este arquivo. Tente novamente.")},
       {status:os?.status||(error instanceof CloudError?error.status:500)});
   }
 }

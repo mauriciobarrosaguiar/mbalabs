@@ -102,13 +102,13 @@ export async function googleAccessToken(context: CloudContext) {
   if (error) throw error;
   return { token: String(refreshed.access_token), connection };
 }
-export async function driveCall(token: string, path: string, init: RequestInit = {}) {
+export async function driveCall(token: string, path: string, init: RequestInit = {}, allowedStatuses: number[] = []) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", "Bearer " + token);
   const response = await fetch("https://www.googleapis.com/drive/v3/" + path, {
     ...init, headers, cache: "no-store"
   });
-  if (!response.ok) throw new CloudError("Google Drive respondeu com erro HTTP " + response.status + ".", response.status === 401 ? 401 : 502);
+  if (!response.ok && !allowedStatuses.includes(response.status)) throw new CloudError("Google Drive respondeu com erro HTTP " + response.status + ".", response.status === 401 ? 401 : 502);
   return response;
 }
 function encodeDriveQuery(value: string) { return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
