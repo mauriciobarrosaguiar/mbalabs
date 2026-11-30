@@ -1,3 +1,4 @@
+import { agroVooPdfHeaders } from "@/lib/agrovoo-file-security";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudContext, cloudDb, cloudScope, CloudError, driveCall, googleAccessToken } from "@/lib/agrodoc-cloud";
 import { requireDroneOsAccess,droneOsErrorResponse } from "@/lib/dronegestor-os-access";
@@ -37,6 +38,7 @@ export async function GET(request:NextRequest){
       "Content-Disposition": `${disposition}; filename*=UTF-8''${encodedName}`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
+      ...agroVooPdfHeaders(data.mime_type),
     });
     for (const name of ["Accept-Ranges", "Content-Range", "Content-Length"]) {
       const value = file.headers.get(name);

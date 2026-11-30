@@ -1,3 +1,4 @@
+import { agroVooPdfHeaders } from "@/lib/agrovoo-file-security";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
@@ -30,7 +31,7 @@ if(!path.startsWith(owner+"/pilotos/"+safe(pilotId)+"/")||path.split("/").some(p
 const stored=await admin.storage.from(BUCKET).download(path);if(stored.error||!stored.data)return notFound();
 const type=detect(Buffer.from(await stored.data.arrayBuffer()));if(!type)return notFound();
 const name=encodeURIComponent(text(d.nome,240)||"documento").replace(/['()*]/g,char=>"%"+char.charCodeAt(0).toString(16).toUpperCase());
-return new NextResponse(stored.data.stream(),{headers:{"Content-Type":type.mime,"Content-Disposition":"inline; filename*=UTF-8''"+name,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox","Content-Length":String(stored.data.size)}});
+return new NextResponse(stored.data.stream(),{headers:{"Content-Type":type.mime,"Content-Disposition":"inline; filename*=UTF-8''"+name,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox",...agroVooPdfHeaders(type.mime),"Content-Length":String(stored.data.size)}});
 }
 const items=rows.map((r:any)=>documentItem(r)).filter(Boolean);return NextResponse.json({ok:true,items,canManage:c.canManage},{headers:{"Cache-Control":"private, no-store"}})}catch(error){return NextResponse.json({ok:false,error:error instanceof Error?error.message:"Falha ao carregar documentos do piloto."},{status:500})}}
 

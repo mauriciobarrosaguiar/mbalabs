@@ -417,7 +417,7 @@ export function AgroDocDocuments() {
                 </button>
               </div>
               <p style={{ fontSize: 11, marginTop: 12 }}>
-                Acesso temporário e privado. O destinatário deve ter acesso à
+                Acesso autenticado e privado. O destinatário deve ter acesso à
                 OS.
               </p>
               <button
@@ -568,8 +568,8 @@ export function AgroDocFilePreview({ document: d }: { document: Doc }) {
   if (extension === "pdf")
     return (
       <div>
-        <p className="mb-3 text-sm">Se o navegador bloquear a prévia, <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">abra o PDF em outra aba</a> ou use o download autorizado. O link pode expirar; recarregue os documentos se necessário.</p>
-        <iframe className="agro-doc-preview" src={d.url} title={`Prévia de ${d.nome}`} sandbox="allow-same-origin" />
+        <p className="mb-3 text-sm">Se o navegador bloquear a prévia, <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">abra o PDF em outra aba</a> ou use o download autorizado. É necessário manter a sessão autenticada para acessar o arquivo.</p>
+        <iframe className="agro-doc-preview" src={d.url} title={`Prévia de ${d.nome}`} />
       </div>
     );
   return (

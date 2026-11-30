@@ -8,6 +8,7 @@ const STATUS_KEY = "dronegestor:missionStatus:v4";
 const ACTIVE_KEY = "dronegestor:activeMissionContext:v1";
 const OWNER_KEY = "dronegestor:deviceOwner:v1";
 const BACKUP_PREFIX = "dronegestor:userBackup:v1:";
+const SESSION_EVENT_KEY = "dronegestor:sessionInvalidation:v1";
 
 function backupKey(owner: string) {
   return `${BACKUP_PREFIX}${encodeURIComponent(owner)}`;
@@ -17,7 +18,7 @@ function operationalKeys() {
   const keys: string[] = [];
   for (let index = 0; index < localStorage.length; index += 1) {
     const key = localStorage.key(index);
-    if (key?.startsWith("dronegestor:") && key !== OWNER_KEY && !key.startsWith(BACKUP_PREFIX)) keys.push(key);
+    if (key?.startsWith("dronegestor:") && key !== OWNER_KEY && key !== SESSION_EVENT_KEY && !key.startsWith(BACKUP_PREFIX)) keys.push(key);
   }
   return keys;
 }
@@ -35,7 +36,7 @@ function clearOperationalState() {
 function restoreOwnerState(owner: string) {
   const restored = readJson<Record<string, string | null>>(backupKey(owner), {});
   Object.entries(restored).forEach(([key, value]) => {
-    if (key.startsWith("dronegestor:") && key !== OWNER_KEY && !key.startsWith(BACKUP_PREFIX) && typeof value === "string") localStorage.setItem(key, value);
+    if (key.startsWith("dronegestor:") && key !== OWNER_KEY && key !== SESSION_EVENT_KEY && !key.startsWith(BACKUP_PREFIX) && typeof value === "string") localStorage.setItem(key, value);
   });
 }
 
@@ -109,6 +110,7 @@ export function DroneActiveOperationBridge({
   useLayoutEffect(() => {
     let active = true;
     let ownsDevice = false;
+    let sessionEvent: string | null = null;
     const stop = (reason: "changed" | "unavailable") => {
       if (!active) return;
       active = false;
@@ -118,6 +120,7 @@ export function DroneActiveOperationBridge({
     const initialize = () => {
       if (!active || ownsDevice) return;
       try {
+        sessionEvent = localStorage.getItem(SESSION_EVENT_KEY);
         switchOwner(deviceOwner);
         syncActiveContext();
         saveOwnerState(deviceOwner);
@@ -130,7 +133,7 @@ export function DroneActiveOperationBridge({
     const persist = () => {
       if (!active || !ownsDevice) return;
       try {
-        if (localStorage.getItem(OWNER_KEY) !== deviceOwner) {
+        if (localStorage.getItem(OWNER_KEY) !== deviceOwner || localStorage.getItem(SESSION_EVENT_KEY) !== sessionEvent) {
           stop("changed");
           return;
         }
@@ -173,13 +176,29 @@ export function DroneActiveOperationBridge({
       }).catch(() => {});
     };
     const onStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && event.key === SESSION_EVENT_KEY) {
+        stop("changed");
+        return;
+      }
       if (event.storageArea === localStorage && (event.key === OWNER_KEY || event.key === null)) persist();
+    };
+    // Server-side cookie removal does not emit Supabase's browser SIGNED_OUT event.
+    // Broadcast intent before submitting any logout form within the AgroVoo page.
+    const onSubmit = (event: Event) => {
+      const form = event.target as HTMLFormElement | null;
+      if (typeof form?.getAttribute !== "function" || form.getAttribute("action") !== "/sair") return;
+      try {
+        localStorage.setItem(SESSION_EVENT_KEY, `${Date.now()}:${Math.random()}`);
+      } catch {
+        // Never prevent the server logout when browser storage is unavailable.
+      }
     };
     const timer = window.setInterval(persist, 700);
     window.addEventListener("focus", onFocus);
     window.addEventListener("pageshow", onFocus);
     window.addEventListener("online", onFocus);
     window.addEventListener("storage", onStorage);
+    window.addEventListener("submit", onSubmit, true);
     return () => {
       active = false;
       subscription.unsubscribe();
@@ -188,6 +207,7 @@ export function DroneActiveOperationBridge({
       window.removeEventListener("pageshow", onFocus);
       window.removeEventListener("online", onFocus);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("submit", onSubmit, true);
     };
   }, [authUserId, deviceOwner]);
 

@@ -166,3 +166,16 @@ Registros fictícios preservados para comparação A/B:
 - Despesa cancelada: 67f05d3f-da11-4765-812e-741800a3593f.
 
 Não excluir estes registros durante os testes; limpeza futura deve manter auditoria e usar fluxo autorizado. Novos testes automatizados: 386 casos, 385 aprovados, 0 reprovados, 1 ignorado (modelo MAPA original). TypeScript e build passaram. Segurança HTTP integral, documentos históricos, OAuth simultâneo, Android e oito fases operacionais não foram homologados por esta etapa. Produção continua sem recomendação de promoção.
+
+
+## Comparação P63 e correções de sessão/prévia
+
+- HOMOLOGADA pela interface: após login real da P63, financeiro retornou 0 lançamentos e totais zerados, sem os três registros P64. A aba antiga da P64 exibiu somente o aviso A sessão do AgroVoo mudou, com o conteúdo desmontado. Isso comprova a direção P64 para P63 na listagem financeira; não equivale ao teste HTTP de mutação por ID externo.
+- HOMOLOGADA com confirmação SQL: receita fictícia P63 de R$ 56,78, ID d9ffe170-6524-4dbc-8f81-52bd19e918ce, pendente. Competência e vencimento efetivamente gravados em 30/11/2026; a tentativa automatizada de alterar datas no formulário não persistiu, portanto datas alternativas/vencidos não foram aprovados nesta rodada.
+- REPROVADA na versão anterior: logout no servidor não comunica imediatamente às outras abas. Correção transmite um marcador sem credenciais antes do POST /sair; a guarda oculta o conteúdo no evento storage ou na próxima verificação de 700 ms. Marcador fica fora dos backups e restaurações operacionais; não apaga hectares ou missão. Dois testes comportamentais cobrem evento e recuperação pelo timer. Teste de logout na interface da versão corrigida PENDENTE.
+- REPROVADA na versão anterior: iframe de PDF histórico bloqueado. Cabeçalhos globais X-Frame-Options DENY e sandbox impedem o visualizador. Correção autoriza SAMEORIGIN somente em respostas application/pdf de três endpoints autenticados; CSP conserva default-src none, frame-ancestors self, object-src none e base-uri none. Remove sandbox do iframe PDF. Nenhuma política global foi alterada. Reteste funcional no Preview PENDENTE.
+- BLOQUEADA: prévia/download do Drive no Preview responde Google Drive não configurado. Metadados Vercel confirmam CLIENT_ID, CLIENT_SECRET e REDIRECT_URI apenas em production, enquanto a chave de criptografia cobre preview e production. Consulta de uma variável sensível retornou apenas metadados, sem valor; não houve exposição ou cópia de segredo. É necessário configurar os três valores diretamente no Vercel para esta branch e revisar redirect URI autorizado antes de testar OAuth P64. Não revogar conexão P63.
+- A imagem Mapa_Alameda_04.png apareceu quebrada (naturalWidth=0) por essa falta de configuração; não foi homologada. Cinco arquivos históricos foram listados na OS fictícia P63, mas listagem não comprova download.
+- Validação após correções: 390 testes, 389 aprovados, 0 reprovados, 1 ignorado; TypeScript e build aprovados. PDF financeiro continua pendente de download real, embora sua geração esteja aprovada em testes automatizados.
+
+Sem migrations, exclusão de arquivos, mudanças em clientes reais ou promoção produtiva. Isolamento inverso P63 para P64, APIs de escrita com IDs externos e homologação operacional continuam pendentes.

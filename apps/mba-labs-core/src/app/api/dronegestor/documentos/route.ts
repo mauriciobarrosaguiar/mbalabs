@@ -1,3 +1,4 @@
+import { agroVooPdfHeaders } from "@/lib/agrovoo-file-security";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { validateMapEvidenceFile } from "@/lib/agrovoo-map-evidence";
@@ -186,7 +187,7 @@ export async function GET(request: NextRequest) {
         "%" + char.charCodeAt(0).toString(16).toUpperCase());
       return new NextResponse(stored.data.stream(), { headers: {
         ...headers, "Content-Type": mime, "Content-Disposition": disposition + "; filename*=UTF-8''" + name,
-        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Security-Policy": "default-src 'none'; sandbox", ...agroVooPdfHeaders(mime),
         "Content-Length": String(stored.data.size),
       } });
     }

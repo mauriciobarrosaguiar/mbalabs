@@ -62,6 +62,8 @@ function mount(memory, authUserId, deviceOwner, online = true) {
     tick: () => tick(),
     auth(event, userId) { authEvent(event, userId ? { user: { id: userId } } : null); },
     ownerChanged() { listeners.get("storage")({ storageArea: localStorage, key: ownerKey }); },
+    logout() { listeners.get("submit")({ target: { getAttribute: () => "/sair" } }); },
+    logoutChanged() { listeners.get("storage")({ storageArea: localStorage, key: "dronegestor:sessionInvalidation:v1" }); },
   };
 }
 
@@ -102,4 +104,27 @@ test("offline access can resume for the same local owner", () => {
   assert.equal(offlineTab.render(), "conteúdo privado");
   offlineTab.auth("SIGNED_OUT");
   assert.equal(offlineTab.render().props.role, "alertdialog");
+});
+
+test("server logout invalidates another tab without an auth event or owner change", () => {
+  const memory = new Map();
+  const oldTab = mount(memory, "auth-a", "empresa-a:usuario-a");
+  oldTab.auth("INITIAL_SESSION", "auth-a");
+  const logoutTab = mount(memory, "auth-a", "empresa-a:usuario-a");
+  logoutTab.auth("INITIAL_SESSION", "auth-a");
+  memory.set(missionKey, JSON.stringify({ ordemServicoId: "os-a", hectares: 2 }));
+  logoutTab.logout();
+  oldTab.logoutChanged();
+  assert.equal(oldTab.render().props.role, "alertdialog");
+  assert.equal(memory.get(ownerKey), "empresa-a:usuario-a");
+  assert.equal(JSON.parse(memory.get(missionKey)).hectares, 2);
+});
+
+test("timer catches logout even when the storage event was missed", () => {
+  const memory = new Map();
+  const oldTab = mount(memory, "auth-a", "empresa-a:usuario-a");
+  oldTab.auth("INITIAL_SESSION", "auth-a");
+  oldTab.logout();
+  oldTab.tick();
+  assert.equal(oldTab.render().props.role, "alertdialog");
 });
