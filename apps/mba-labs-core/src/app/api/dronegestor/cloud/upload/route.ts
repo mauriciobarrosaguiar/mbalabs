@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { validateMapEvidenceFile } from "@/lib/agrovoo-map-evidence";
+import { createHash } from "node:crypto";
 import { cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, driveOperationFolder, encryptCloud, googleAccessToken, safeCloudName } from "@/lib/agrodoc-cloud";
 import { requireDroneOsWriteAccess, droneOsErrorResponse } from "@/lib/dronegestor-os-access";
 
@@ -88,6 +90,7 @@ export async function POST(request:NextRequest) {
       await checkOs(c,doc.os_id);
       if(doc.status==="synced")return NextResponse.json({ok:true,id:doc.id,status:"synced",duplicate:true});
       if(doc.status!=="pending")throw new CloudError("Somente envios pendentes podem ser confirmados.",409);
+      if(!/^[a-f0-9]{64}$/i.test(String(doc.sha256||"")))throw new CloudError("Envio antigo sem SHA-256. Reinicie com o arquivo original.",409);
       const {token}=await googleAccessToken(c);
       const expectedId=doc.id;
       // Busca por appProperties para impedir que um ID de arquivo de outro usuário seja confirmado.
@@ -100,6 +103,16 @@ export async function POST(request:NextRequest) {
       if(!file)throw new CloudError("Arquivo ainda não foi confirmado no Drive, ou seus metadados não conferem.",409);
       if(doc.sha256 && String(file.sha256Checksum||"").toLowerCase()!==String(doc.sha256).toLowerCase())
         throw new CloudError("O conteúdo recebido no Drive não confere com o SHA-256 do arquivo original.",409);
+      const geometry=/\.(kml|kmz)$/i.test(String(doc.original_name)) || ["application/vnd.google-earth.kml+xml","application/vnd.google-earth.kmz"].includes(doc.mime_type);
+      if(geometry){
+        if(doc.category!=="mapa_aplicacao"||Number(doc.size_bytes)>10*1024*1024)throw new CloudError("Mapa KML/KMZ inválido.",422);
+        const response=await driveCall(token,"files/"+encodeURIComponent(file.id)+"?alt=media");
+        const bytes=Buffer.from(await response.arrayBuffer());
+        if(bytes.length!==Number(doc.size_bytes)||createHash("sha256").update(bytes).digest("hex")!==String(doc.sha256).toLowerCase())
+          throw new CloudError("Conteúdo do mapa divergente.",409);
+        const valid=await validateMapEvidenceFile(String(doc.original_name),bytes).catch(()=>null);
+        if(!valid)throw new CloudError("Geometria KML/KMZ inválida.",422);
+      }
       const {data:confirmed,error}=await cloudScope(cloudDb().from("agrodoc_cloud_files").update({
         provider_file_id:file.id,provider_md5:file.md5Checksum||null,status:"synced",
         upload_session_encrypted:null,last_error:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()
@@ -119,15 +132,17 @@ export async function POST(request:NextRequest) {
     const fingerprint=String(body.fingerprint||"").toLowerCase();
     if(!osId||!TYPES[category]||!name||name.length>240||!MIME[mimeType])throw new CloudError("OS, categoria ou formato de arquivo inválido.");
     if(!Number.isSafeInteger(size)||size<1||size>2*1024*1024*1024)throw new CloudError("Arquivo excede o limite de 2 GB por envio.");
-    if(sha && !/^[a-f0-9]{64}$/.test(sha))throw new CloudError("Hash SHA-256 inválido.");
+    if(!/^[a-f0-9]{64}$/.test(sha))throw new CloudError("Hash SHA-256 obrigatório e inválido.");
+    const geometry=/\.(kml|kmz)$/i.test(name)||["application/vnd.google-earth.kml+xml","application/vnd.google-earth.kmz"].includes(mimeType);
+    if(geometry && (category!=="mapa_aplicacao"||size>10*1024*1024))throw new CloudError("KML/KMZ exige categoria Mapa e arquivo de até 10 MB.");
     if(fingerprint && !/^[a-f0-9]{64}$/.test(fingerprint))throw new CloudError("Identificador de tentativa inválido.");
     const os=await checkOs(c,osId);
     const db=cloudDb();
     // A mesma OS, categoria e hash não deve criar duplicatas por repetição de envio.
-    if(sha||fingerprint){
+    if(sha){
       const {data:duplicates,error:e}=await cloudScope(db.from("agrodoc_cloud_files").select("id,status"),c)
                 .eq("os_id",osId).eq("category",category)
-        .eq(sha?"sha256":"client_fingerprint",sha||fingerprint)
+        .eq("sha256",sha)
         .in("status",["pending","synced"]).limit(1);
       if(e)throw e;
       if(duplicates?.length)return NextResponse.json({
