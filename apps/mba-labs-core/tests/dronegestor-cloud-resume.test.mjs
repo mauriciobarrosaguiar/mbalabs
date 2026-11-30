@@ -77,3 +77,23 @@ test("reinício não informa sucesso quando outra requisição alterou o estado"
  assert.ok(restart.includes('.eq("status","pending").select("id").maybeSingle()'));
  assert.ok(restart.indexOf('if(!restarted)')<restart.indexOf('await cloudEvent(c,"upload_session_restarted"'));
 });
+
+
+test("documentos da OS usam endpoint autenticado e não entregam URL assinada",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/documentos/route.ts",import.meta.url),"utf8");
+ assert.doesNotMatch(source,/createSignedUrl|signedUrl/);
+ assert.ok(source.includes('"/api/dronegestor/documentos?osId="'));
+ assert.ok(source.includes('"&fileId="'));
+ const get=source.slice(source.indexOf("export async function GET"),source.indexOf("export async function POST"));
+ const file=get.slice(get.indexOf("if (fileId)"),get.indexOf("let query = admin"));
+ assert.ok(get.indexOf("await context()")<get.indexOf("if (fileId)"));
+ assert.ok(get.indexOf("await requireDroneOsAccess(admin, current, osId)")<get.indexOf("if (fileId)"));
+ assert.ok(file.includes('.eq("id", fileId)'));
+ assert.ok(file.includes('.contains("detalhes", { ordemServicoId: osId })'));
+ assert.ok(file.includes("scopeDroneOsQuery(fileQuery, current)"));
+ assert.ok(file.includes('path.startsWith(owner + "/" + safe(osId) + "/")'));
+ assert.ok(file.indexOf("scopeDroneOsQuery(fileQuery, current)")<file.indexOf(".download(path)"));
+ assert.ok(file.includes('"Cache-Control": "private, no-store"'));
+ assert.ok(file.includes('"X-Content-Type-Options": "nosniff"'));
+ assert.ok(file.includes('"Content-Disposition"'));
+});
