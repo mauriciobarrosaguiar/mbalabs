@@ -147,7 +147,8 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
 
-    await requireDroneOsAccess(admin, current, osId);
+    const authorizedOs = await requireDroneOsAccess(admin, current, osId);
+    const osNumero = text(authorizedOs.data.numero, 120);
 
     let query = admin
       .from("core_logs")
@@ -171,7 +172,7 @@ export async function GET(request: NextRequest) {
     if(cloud.error && !["42P01","PGRST205"].includes(String(cloud.error.code)))throw cloud.error;
     const cloudItems=(cloud.data||[]).map((row:any)=>({
       id:row.id,tipo:row.category,nome:row.original_name,numero:"",validade:"",observacao:"",
-      ordemServicoId:row.os_id,ordemServicoNumero:"",
+      ordemServicoId:row.os_id,ordemServicoNumero:osNumero,
       uploadedAt:row.created_at,uploadedBy:"Usuário autorizado",
       url:"/api/dronegestor/cloud/file?id="+encodeURIComponent(row.id)
     }));
