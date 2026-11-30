@@ -209,3 +209,16 @@ Consulta de índices confirmou apenas PK(id) e unicidade(owner_type, owner_id, p
 Proposta para revisão e autorização de migration: primeiro consultar duplicidades em (provider, account_subject); após resolver qualquer conflito preservando arquivos, criar índice único parcial para (provider, account_subject) WHERE account_subject IS NOT NULL. Isso acompanha a regra atual da aplicação, que recusa conta vinculada a outro escopo inclusive se desconectada. O callback deve tratar SQLSTATE 23505 como conflito de vínculo e apresentar mensagem segura. A criação de pasta antes do upsert ainda deve ser considerada no plano de falha/compensação. Nenhum índice, RPC ou migration foi criado ou aplicado nesta rodada.
 
 A recomendação continua NÃO promover produção. Pendências bloqueantes: Drive no Preview e OAuth P64; corrida OAuth; leitura/escrita HTTP A/B completa, perfis e expiração natural de sessão. Pendente também o teste inverso P63 para P64 com o registro financeiro e documento histórico agora identificados. Não há percentual geral confiável sem completar a matriz de testes da missão.
+
+
+## Isolamento inverso com sessão real P64
+
+Sessão de adm@pulveriza64.com.br confirmada pelo painel Pulveriza 64. No financeiro, a listagem completa mostrou exatamente os três registros fictícios P64 (receita liquidada R$ 234,56, despesa liquidada R$ 34,56 e despesa cancelada R$ 10,00). A pesquisa HOMOLOGACAO CODEX P63 retornou zero lançamentos, apesar da existência confirmada da receita P63 de R$ 56,78. Junto da rodada anterior, a listagem financeira está HOMOLOGADA nos dois sentidos.
+
+Com essa sessão P64, foi recarregada diretamente a URL autenticada do PDF histórico P63: /api/dronegestor/documentos?osId=45737de4-38ef-4af0-bdd1-ddd5a8ac6c6d&fileId=6e9ff652-3c63-43aa-8e31-d80d2b8a2d46. O endpoint respondeu ok=false e OS não encontrada ou inativa. Classificação: HOMOLOGADA a negação de leitura do arquivo por empresa externa. Não foi emitido link assinado. Não prova negação de todas as outras APIs nem das mutações financeiras por ID externo.
+
+A tentativa de abrir as ferramentas responsivas nativas retornou a mensagem organizacional DevTools not allowed on this page. O aviso foi fechado sem contorno da política; a verificação das seis resoluções permanece BLOQUEADA nesse navegador. Não foi usado esse resultado como evidência de falha da aplicação.
+
+A configuração OAuth continua sem alteração: as três variáveis Google só existem em production e seus valores sensíveis não são recuperáveis pelo conector. Para prosseguir com o Drive, é necessário preencher valores próprios de Preview com escopo de branch, sem modificar os valores produtivos. O callback de Preview precisa ser autorizado no cliente OAuth Google antes de nova autorização P64. A documentação Vercel consultada informa que somente variáveis de Preview podem ter gitBranch; não foi tentada alteração ambígua em variáveis produtivas.
+
+Proposta estrutural revisável em AGROVOO-OAUTH-UNIQUE-PROPOSAL.sql. Arquivo NÃO EXECUTADO; aplicar requer autorização própria e tratamento do conflito 23505 no callback, antes de considerar a corrida OAuth corrigida. A proteção da aplicação atual não é uma garantia transacional.
