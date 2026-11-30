@@ -498,7 +498,7 @@ export function AgroDocDocuments() {
               "avaliacao_risco",
               ...(cloudAvailable?["foto","video","historico_voo","relatorio_operacional"]:[]),
             ].map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{({"outro":"Outros documentos","receituario":"Receituário agronômico","mapa_aplicacao":"Mapa da aplicação","sarpas_autorizacao":"Autorização SARPAS","sisant_certidao":"Certidão SISANT","relatorio_mapa":"Relatório MAPA","registro_mapa":"Registro MAPA","seguro":"Seguro","exame_piloto_anac":"Exame do piloto (ANAC)","avaliacao_risco":"Avaliação de risco","foto":"Fotografia","video":"Vídeo","historico_voo":"Histórico de voo","relatorio_operacional":"Relatório operacional"} as Record<string,string>)[t] || t}</option>
             ))}
           </select>
           <input
