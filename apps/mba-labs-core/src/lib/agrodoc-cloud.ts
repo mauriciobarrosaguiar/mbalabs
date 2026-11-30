@@ -94,12 +94,14 @@ export async function googleAccessToken(context: CloudContext) {
     return { token: decryptCloud(connection.access_token_encrypted), connection };
   if (!connection.refresh_token_encrypted) throw new CloudError("Reconecte a conta Google para renovar a permissão.", 401);
   const refreshed = await googleTokens({ grant_type: "refresh_token", refresh_token: decryptCloud(connection.refresh_token_encrypted) });
-  const { error } = await cloudDb().from("agrodoc_cloud_connections").update({
+  const { data: saved, error } = await cloudDb().from("agrodoc_cloud_connections").update({
     access_token_encrypted: encryptCloud(String(refreshed.access_token)),
     token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString(),
     updated_at: new Date().toISOString()
-  }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id);
+  }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id)
+    .eq("status", "connected").eq("refresh_token_encrypted", connection.refresh_token_encrypted).select("id").maybeSingle();
   if (error) throw error;
+  if (!saved) throw new CloudError("A conexão mudou durante a renovação. Atualize e tente novamente.",409);
   return { token: String(refreshed.access_token), connection };
 }
 export async function driveCall(token: string, path: string, init: RequestInit = {}, allowedStatuses: number[] = []) {
