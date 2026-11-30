@@ -99,3 +99,18 @@ git grep -in -E 'dronegestor:|dronegestor-documentos|dronegestor-map-evidence' -
    leitura legada se a conferência falhar.
 6. Promover apenas o commit testado nas duas sessões, com preview aprovado,
    sem alterar o ponteiro de produção até completar a homologação.
+
+
+## Preparação adicional para homologação pelo Codex
+
+### Proteção, integridade e Drive
+- Documentos da OS, fotos do mapa e documentos dos pilotos passam por endpoints internos autenticados que revalidam a sessão, escopo e vínculo antes de servir o objeto privado; sem emitir novas URLs assinadas nesses endpoints. Links anteriormente emitidos continuam válidos até expirar; dados já baixados não podem ser revogados. Testar PDF, foto, KML/KMZ e registros legados, sem sessão e A/B.
+- O navegador calcula SHA-256 inclusive em arquivos acima de 50 MiB (implementação incremental em blocos de 1 MiB); novos uploads exigem hash. A finalização compara checksum Drive e valida bytes de KML/KMZ até 10 MiB. Testar desempenho em Android, vetores SHA-256, retomada, duplicidade, divergências e arquivos grandes reais. Uploads antigos pendentes sem hash precisam reiniciar; históricos sincronizados sem hash não têm garantia criptográfica retroativa.
+- Downloads Drive conferem metadados de proprietário, OS, upload, pasta, tamanho e checksum quando registrado. Testar documentos históricos; metadados antigos ausentes podem exigir procedimento controlado de recuperação.
+- OAuth recusa conta Google vinculada a outro escopo e impede mudança de conta com uploads pendentes/sincronizados. É uma checagem de aplicação, não uma constraint transacional; testar concorrência e propor proteção de banco se necessária, sem aplicar migrations. Renovação de token verifica estado e credencial anterior, retomada exige conexão ativa. P64 ainda requer autorização OAuth manual com conta Google distinta. Não revogar autorizações de outras contas.
+
+### Financeiro persistente — somente preview
+- A API mantém autorização por perfil e escopo de sessão. Em Vercel Preview, exige que o ID de empresa esteja na variável de servidor AGROVOO_FINANCE_HOMOLOGATION_COMPANY_IDS; a flag global não libera outros tenants no preview. Fora de preview mantém AGROVOO_FINANCE_ENABLED como antes.
+- O Codex deve configurar **apenas no ambiente Preview da branch de homologação**: AGROVOO_FINANCE_HOMOLOGATION_COMPANY_IDS=0aceb255-f391-45e0-a3cd-00563a11e818,faaae6cf-30c7-4afe-9dff-d374bc6723d7. Confirmar VERCEL_ENV=preview, confirmar que produção permanece desabilitada, e confirmar que são empresas de teste antes de gravar registros fictícios. Não habilitar flag global em produção. Não criar novo Supabase, não aplicar migrations.
+- Com sessões reais separadas, testar receita, despesa, idempotência, edição, recebimento/pagamento, cancelamento, auditoria, OS de outro tenant, acesso por ID externo e concorrência. Verificar estado persistido após reload e invisibilidade A/B. Validar fluxo de caixa e exportação. Registrar os IDs dos registros de teste e o plano de limpeza autorizado.
+- Não confundir testes estáticos, testes unitários e preview publicado com homologação funcional. Não promover produção sem aprovação.
