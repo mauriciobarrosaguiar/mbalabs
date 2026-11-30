@@ -13,6 +13,6 @@ test("rota documental reconhece extensões KML/KMZ reais e não exige barra inve
 });
 test("seleção de KML/KMZ sugere categoria correta sem remover validação",()=>{
  const ui=readFileSync(new URL("../src/app/apps/dronegestor/documentos/AgroDocDocuments.tsx",import.meta.url),"utf8");
- assert.ok(ui.includes('if (nextFile && /\.(?:kml|kmz)$/i.test(nextFile.name)) setType("mapa_aplicacao")'));
+ assert.ok(ui.includes(String.raw`if (nextFile && /\.(?:kml|kmz)$/i.test(nextFile.name)) setType("mapa_aplicacao")`));
  assert.ok(ui.includes("KML/KMZ devem ser enviados na categoria Mapa da aplicação."));
 });
