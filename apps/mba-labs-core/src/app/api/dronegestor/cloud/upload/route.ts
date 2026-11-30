@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateMapEvidenceFile } from "@/lib/agrovoo-map-evidence";
 import { createHash } from "node:crypto";
-import { cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, driveOperationFolder, encryptCloud, googleAccessToken, safeCloudName } from "@/lib/agrodoc-cloud";
+import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, driveOperationFolder, encryptCloud, googleAccessToken, safeCloudName } from "@/lib/agrodoc-cloud";
 import { requireDroneOsWriteAccess, droneOsErrorResponse } from "@/lib/dronegestor-os-access";
 
 export const dynamic="force-dynamic";
@@ -209,6 +209,8 @@ export async function PUT(request:NextRequest) {
     if(!Number.isSafeInteger(total)||total<1)throw new CloudError("Tamanho do documento inválido.");
     if(doc.status==="synced")return NextResponse.json({ok:true,position:total});
     if(doc.status!=="pending"||!doc.upload_session_encrypted)return NextResponse.json({ok:true,expired:true});
+    const connection=await cloudConnection(c);
+    if(connection?.status!=="connected"||!connection.account_subject)throw new CloudError("Google Drive desconectado. Reconecte a conta original.",409);
     const url=new URL(decryptCloud(doc.upload_session_encrypted));
     if(url.origin!=="https://www.googleapis.com"||!url.pathname.startsWith("/upload/drive/"))throw new CloudError("Sessão Drive inválida.",409);
     const range=request.headers.get("content-range")||"";
