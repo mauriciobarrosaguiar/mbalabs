@@ -73,12 +73,13 @@ export async function POST(request:NextRequest) {
       const doc=await fetchRecord(c,String(body.documentId||""));
       await checkOs(c,doc.os_id);
       if(doc.status!=="pending")throw new CloudError("Esta tentativa não está pendente.",409);
-      const {error}=await cloudScope(cloudDb().from("agrodoc_cloud_files").update({
+      const {data:restarted,error}=await cloudScope(cloudDb().from("agrodoc_cloud_files").update({
         status:"failed",upload_session_encrypted:null,
         last_error:"Sessão de envio expirada; substituída por nova tentativa.",
         updated_at:new Date().toISOString()
-      }),c).eq("id",doc.id).eq("status","pending");
+      }),c).eq("id",doc.id).eq("status","pending").select("id").maybeSingle();
       if(error)throw error;
+      if(!restarted)throw new CloudError("O estado do envio mudou. Consulte novamente.",409);
       await cloudEvent(c,"upload_session_restarted",doc.id);
       return NextResponse.json({ok:true,restarted:true});
     }
@@ -86,20 +87,25 @@ export async function POST(request:NextRequest) {
       const doc=await fetchRecord(c,String(body.documentId||""));
       await checkOs(c,doc.os_id);
       if(doc.status==="synced")return NextResponse.json({ok:true,id:doc.id,status:"synced",duplicate:true});
+      if(doc.status!=="pending")throw new CloudError("Somente envios pendentes podem ser confirmados.",409);
       const {token}=await googleAccessToken(c);
       const expectedId=doc.id;
       // Busca por appProperties para impedir que um ID de arquivo de outro usuário seja confirmado.
       const q="appProperties has { key='agrodocUploadId' and value='"+expectedId+"' } and trashed=false";
-      const r=await driveCall(token,"files?fields=files(id,name,size,parents,md5Checksum,appProperties)&q="+encodeURIComponent(q));
+      const r=await driveCall(token,"files?fields=files(id,name,size,parents,md5Checksum,sha256Checksum,appProperties)&q="+encodeURIComponent(q));
       const data=await r.json() as {files?:Array<Record<string,any>>};
       const file=(data.files||[]).find((f)=>f.appProperties?.agrodocOwnerId===c.owner_id &&
+        f.appProperties?.agrodocOsId===doc.os_id &&
         String(f.size)===String(doc.size_bytes)&&f.parents?.includes(doc.provider_folder_id));
       if(!file)throw new CloudError("Arquivo ainda não foi confirmado no Drive, ou seus metadados não conferem.",409);
-      const {error}=await cloudScope(cloudDb().from("agrodoc_cloud_files").update({
+      if(doc.sha256 && String(file.sha256Checksum||"").toLowerCase()!==String(doc.sha256).toLowerCase())
+        throw new CloudError("O conteúdo recebido no Drive não confere com o SHA-256 do arquivo original.",409);
+      const {data:confirmed,error}=await cloudScope(cloudDb().from("agrodoc_cloud_files").update({
         provider_file_id:file.id,provider_md5:file.md5Checksum||null,status:"synced",
         upload_session_encrypted:null,last_error:null,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()
-      }),c).eq("id",doc.id).eq("status","pending");
+      }),c).eq("id",doc.id).eq("status","pending").select("id").maybeSingle();
       if(error)throw error;
+      if(!confirmed)throw new CloudError("O estado do envio mudou. Consulte novamente.",409);
       await cloudEvent(c,"upload_complete",doc.id,{providerFileId:file.id,bytes:doc.size_bytes});
       return NextResponse.json({ok:true,id:doc.id,status:"synced"});
     }
