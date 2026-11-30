@@ -17,7 +17,7 @@ async function access(){
   const allowed=(s.appsLiberados??[]).some(app=>app.slug==="dronegestor"&&app.canAccess);
   if((!allowed&&!isDroneSystemAdministrator(role))||!canAdministerDroneCompany(role))return {response:reply({ok:false,error:"Financeiro restrito à administração da empresa."},403),context:null};
   const previewOnly=process.env.VERCEL_ENV==="preview" && Boolean(s.profile.empresa_id) && (process.env.AGROVOO_FINANCE_HOMOLOGATION_COMPANY_IDS||"").split(",").map(id=>id.trim()).includes(s.profile.empresa_id!);
-  if(process.env.AGROVOO_FINANCE_ENABLED!=="true"&&!previewOnly)return {response:reply({ok:false,disabled:true,error:"Financeiro real ainda não habilitado. Aguardando homologação do armazenamento isolado."},503),context:null};
+  if(process.env.VERCEL_ENV==="preview" ? !previewOnly : process.env.AGROVOO_FINANCE_ENABLED!=="true")return {response:reply({ok:false,disabled:true,error:"Financeiro real ainda não habilitado. Aguardando homologação do armazenamento isolado."},503),context:null};
   return {response:null,context:{scope_kind:s.profile.empresa_id?"empresa":"usuario",scope_id:s.profile.empresa_id||s.profile.id,user:s.profile.id}};
 }
 function scope(query:any,c:{scope_kind:string;scope_id:string}){return query.eq("scope_kind",c.scope_kind).eq("scope_id",c.scope_id);}
