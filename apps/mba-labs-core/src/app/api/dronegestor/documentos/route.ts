@@ -114,14 +114,16 @@ function detect(bytes: Buffer) {
   return null;
 }
 
-async function signed(admin: any, row: any, downloadId = "") {
+function documentItem(row: any, downloadId = "") {
   const d = row?.detalhes ?? {};
   const path = text(d.storagePath, 600);
   if (!path) return null;
   const name = text(d.nome, 240);
   const download = String(row.id) === downloadId;
-  const url = await admin.storage.from(BUCKET).createSignedUrl(path, download ? 60 : 15 * 60,
-    download ? { download: name || true } : undefined);
+  const osId = text(d.ordemServicoId, 120);
+  if (!osId) return null;
+  const url = "/api/dronegestor/documentos?osId=" + encodeURIComponent(osId) +
+    "&fileId=" + encodeURIComponent(String(row.id)) + (download ? "&download=1" : "");
   return {
     id: String(row.id),
     tipo: text(d.tipo, 60),
@@ -134,7 +136,7 @@ async function signed(admin: any, row: any, downloadId = "") {
     ordemServicoNumero: text(d.ordemServicoNumero, 120),
     uploadedAt: text(d.uploadedAt, 60) || row.created_at,
     uploadedBy: text(d.uploadedBy, 180),
-    url: url.data?.signedUrl || "",
+    url,
   };
 }
 
@@ -154,6 +156,40 @@ export async function GET(request: NextRequest) {
     const authorizedOs = await requireDroneOsAccess(admin, current, osId);
     const osNumero = text(authorizedOs.data.numero, 120);
     const downloadId = text(request.nextUrl.searchParams.get("downloadId"), 120);
+    const fileId = text(request.nextUrl.searchParams.get("fileId"), 120);
+    if (fileId) {
+      const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+      const notFound = () => NextResponse.json({ ok: false, error: "Documento não encontrado." }, { status: 404, headers });
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId)) return notFound();
+      let fileQuery = admin.from("core_logs").select("id,detalhes")
+        .eq("app_slug", "dronegestor").eq("acao", ACTION).eq("id", fileId)
+        .contains("detalhes", { ordemServicoId: osId });
+      fileQuery = scopeDroneOsQuery(fileQuery, current);
+      const { data: document, error: documentError } = await fileQuery.maybeSingle();
+      if (documentError) throw documentError;
+      if (!document) return notFound();
+      const d = document.detalhes ?? {};
+      const path = text(d.storagePath, 600);
+      const owner = current.empresaId ? "empresa-" + safe(current.empresaId) : "usuario-" + safe(current.userId);
+      if (!path.startsWith(owner + "/" + safe(osId) + "/") || path.split("/").some(part => part === ".." || part === ".")) return notFound();
+      const stored = await admin.storage.from(BUCKET).download(path);
+      if (stored.error || !stored.data) return notFound();
+      const allowedMime: Record<string, string> = {
+        pdf: "application/pdf", jpg: "image/jpeg", png: "image/png", webp: "image/webp",
+        kml: "application/vnd.google-earth.kml+xml", kmz: "application/vnd.google-earth.kmz",
+        xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      };
+      const mime = allowedMime[path.split(".").pop()?.toLowerCase() || ""] || "application/octet-stream";
+      const inline = ["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(mime);
+      const disposition = request.nextUrl.searchParams.get("download") === "1" || !inline ? "attachment" : "inline";
+      const name = encodeURIComponent(text(d.nome, 240) || "documento").replace(/['()*]/g, char =>
+        "%" + char.charCodeAt(0).toString(16).toUpperCase());
+      return new NextResponse(stored.data.stream(), { headers: {
+        ...headers, "Content-Type": mime, "Content-Disposition": disposition + "; filename*=UTF-8''" + name,
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Length": String(stored.data.size),
+      } });
+    }
 
     let query = admin
       .from("core_logs")
@@ -166,7 +202,7 @@ export async function GET(request: NextRequest) {
     query = scopeDroneOsQuery(query, current);
     const { data, error } = await query;
     if (error) throw error;
-    const items = (await Promise.all((data ?? []).map((row: any) => signed(admin, row, downloadId)))).filter(Boolean);
+    const items = (data ?? []).map((row: any) => documentItem(row, downloadId)).filter(Boolean);
     let cloudQuery = admin.from("agrodoc_cloud_files")
       .select("id,category,original_name,created_at,os_id,status,size_bytes,uploaded_by")
       .eq("os_id",osId).eq("status","synced").order("created_at",{ascending:false}).limit(200);
@@ -261,7 +297,7 @@ export async function POST(request: NextRequest) {
     const existing=await duplicates.maybeSingle();
     if(existing.error)throw existing.error;
     if(existing.data)return NextResponse.json({
-      ok:true,duplicate:true,item:await signed(admin,existing.data)
+      ok:true,duplicate:true,item:documentItem(existing.data)
     });
     const id = crypto.randomUUID();
     const owner = current.empresaId ? `empresa-${safe(current.empresaId)}` : `usuario-${safe(current.userId)}`;
@@ -304,7 +340,7 @@ export async function POST(request: NextRequest) {
       await admin.storage.from(BUCKET).remove([storagePath]);
       throw inserted.error;
     }
-    return NextResponse.json({ ok: true, item: await signed(admin, inserted.data) });
+    return NextResponse.json({ ok: true, item: documentItem(inserted.data) });
   } catch (error) {
     const accessError = droneOsErrorResponse(error);
     if (accessError)
