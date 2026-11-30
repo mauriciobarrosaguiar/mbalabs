@@ -175,3 +175,52 @@ export async function POST(request:NextRequest) {
     }
   }catch(error){return responseError(error);}
 }
+
+// Relay bounded binary chunks through the authenticated same-origin endpoint.
+// Google resumable URLs never need to be handled by the new browser client.
+export async function PUT(request:NextRequest) {
+  try {
+    const c=await cloudContext();
+    await checkUploadPermission(c);
+    const documentId=String(request.headers.get("x-agrodoc-document-id")||"");
+    if(!/^[0-9a-f-]{36}$/i.test(documentId))throw new CloudError("Identificador de envio inválido.");
+    const doc=await fetchRecord(c,documentId);
+    await checkOs(c,doc.os_id);
+    const total=Number(doc.size_bytes);
+    if(!Number.isSafeInteger(total)||total<1)throw new CloudError("Tamanho do documento inválido.");
+    if(doc.status==="synced")return NextResponse.json({ok:true,position:total});
+    if(doc.status!=="pending"||!doc.upload_session_encrypted)return NextResponse.json({ok:true,expired:true});
+    const url=new URL(decryptCloud(doc.upload_session_encrypted));
+    if(url.origin!=="https://www.googleapis.com"||!url.pathname.startsWith("/upload/drive/"))throw new CloudError("Sessão Drive inválida.",409);
+    const range=request.headers.get("content-range")||"";
+    let bytes:ArrayBuffer|undefined;
+    if(range!=="bytes */"+total){
+      const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(range);
+      if(!m)throw new CloudError("Faixa de envio inválida.");
+      const start=Number(m[1]),end=Number(m[2]),length=end-start+1;
+      if(![start,end].every(Number.isSafeInteger)||start<0||end>=total||Number(m[3])!==total||length<1||length>1024*1024||(end+1<total&&length%(256*1024)!==0))throw new CloudError("Bloco de envio inválido.");
+      const declared=request.headers.get("content-length");
+      if(declared!==null&&Number(declared)!==length)throw new CloudError("Tamanho do bloco inválido.");
+      bytes=await request.arrayBuffer();
+      if(bytes.byteLength!==length)throw new CloudError("Tamanho do bloco não confere.");
+    }else if(request.headers.get("content-length") && request.headers.get("content-length")!=="0"){
+      throw new CloudError("Consulta de posição não aceita conteúdo.");
+    }
+    const upstream=await fetch(url,{
+      method:"PUT",redirect:"manual",cache:"no-store",
+      headers:{"Content-Range":range,"Content-Length":String(bytes?.byteLength||0),...(bytes?{"Content-Type":"application/octet-stream"}:{})},
+      body:bytes,signal:AbortSignal.timeout(25000)
+    });
+    if(upstream.status===308){
+      const received=upstream.headers.get("range");
+      const m=received&&/^bytes=0-(\d+)$/.exec(received);
+      if(received&&!m)throw new CloudError("Faixa retornada pelo Drive inválida.",502);
+      const position=m?Number(m[1])+1:0;
+      if(!Number.isSafeInteger(position)||position>total)throw new CloudError("Posição retornada pelo Drive inválida.",502);
+      return NextResponse.json({ok:true,position});
+    }
+    if(upstream.ok)return NextResponse.json({ok:true,position:total});
+    if([404,410].includes(upstream.status))return NextResponse.json({ok:true,expired:true});
+    return NextResponse.json({ok:false,error:"Drive retornou HTTP "+upstream.status},{status:[408,429,500,502,503,504].includes(upstream.status)?503:422});
+  } catch(error) { return responseError(error); }
+}
