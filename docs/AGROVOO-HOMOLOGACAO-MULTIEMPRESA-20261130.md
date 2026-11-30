@@ -114,3 +114,26 @@ git grep -in -E 'dronegestor:|dronegestor-documentos|dronegestor-map-evidence' -
 - O Codex deve configurar **apenas no ambiente Preview da branch de homologação**: AGROVOO_FINANCE_HOMOLOGATION_COMPANY_IDS=0aceb255-f391-45e0-a3cd-00563a11e818,faaae6cf-30c7-4afe-9dff-d374bc6723d7. Confirmar VERCEL_ENV=preview, confirmar que produção permanece desabilitada, e confirmar que são empresas de teste antes de gravar registros fictícios. Não habilitar flag global em produção. Não criar novo Supabase, não aplicar migrations.
 - Com sessões reais separadas, testar receita, despesa, idempotência, edição, recebimento/pagamento, cancelamento, auditoria, OS de outro tenant, acesso por ID externo e concorrência. Verificar estado persistido após reload e invisibilidade A/B. Validar fluxo de caixa e exportação. Registrar os IDs dos registros de teste e o plano de limpeza autorizado.
 - Não confundir testes estáticos, testes unitários e preview publicado com homologação funcional. Não promover produção sem aprovação.
+
+
+## Retomada Codex — validação técnica do ca4f2df
+
+Branch conferida: `feat/agrovoo-homologacao-multiempresa-20261130`; nenhum commit posterior a `ca4f2dfcf26f9825545824dd4730646dec0203ae` na leitura inicial. PRs 208, 209 e 210 consultadas, incluindo discussões retornadas pelo GitHub.
+
+| Verificação desta rodada | Resultado / classificação |
+| --- | --- |
+| CI original | REPROVADA: job unitário não importava cloudConnection na fixture de OS encerrada; ensaio financeiro PostgreSQL descartável aprovado no run 46518207614. |
+| Correção da suíte | CORRIGIDA E RETESTADA: fixture exporta cloudConnection com guarda de efeitos externos; pedidos de teste usam o novo hash obrigatório. Os testes continuam exigindo 409 e zero efeitos externos para OS cancelada/concluída. |
+| npm run typecheck | APROVADA EM TESTES AUTOMATIZADOS, exit 0. |
+| npm run test:agrodoc | APROVADA EM TESTES AUTOMATIZADOS: 384 casos, 383 aprovados, 0 reprovados, 1 ignorado. |
+| Teste ignorado | Exportação com modelo MAPA original depende de DRONE_QA_ORIGINAL_XLSX; permanece PENDENTE. |
+| npm run build | APROVADA EM TESTES AUTOMATIZADOS, exit 0; prebuild executou 136 testes Cotações, todos aprovados. Não comprova homologação funcional dos outros aplicativos. |
+| SHA-256 acima de 50 MiB | APROVADA EM TESTES AUTOMATIZADOS: Blob sintético com 53.477.513 bytes, hash incremental idêntico a node:crypto SHA-256; duração local 1040 ms. Hash d6ca89104d979e975fd33b331be862d12fd846fcac001442a5ae8902c9c61486. Não mede Android ou pico de memória. |
+| Vercel ca4f2df | READY no deployment dpl_CdXEiwGnodkvtMvcsHvt5rTqCkxF, confirmado por metadados da API. |
+| Configuração financeira | Allowlist criada apenas para target preview e gitBranch desta homologação, limitada aos IDs P63/P64. Nenhuma flag global foi alterada. A nova configuração exige novo deployment para vigorar; ainda falta confirmar ambiente em execução e bloqueio produtivo antes de escrita. |
+| Interface sem sessão | HOMOLOGADA: abertura de /apps/agrovoo no Preview redirecionou para /login com next preservado. |
+| Sessões HTTP reais e OAuth P64 | BLOQUEADAS nesta rodada por autenticação manual pendente. Nenhuma escrita financeira de teste realizada. |
+
+Preview observado: https://mbalabs-git-feat-agrovoo-h-8ed671-emsgenericosto-3419s-projects.vercel.app
+
+Sem migrations, alterações em dados reais, merge ou promoção de produção. Nenhuma nova vulnerabilidade confirmada nesta etapa; concorrência OAuth, integridade completa em HTTP real, perfis, Android e ciclo operacional continuam pendentes. Não há base para percentual geral confiável: a aprovação técnica inicial não equivale à aprovação das oito prioridades. Recomendação: não promover a produção enquanto os testes autenticados e o financeiro persistente não forem concluídos.

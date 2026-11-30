@@ -15,7 +15,7 @@ beforeEach(()=>Object.assign(state,{session:{user:{id:'auth'},profile:{id:'rt-A'
 function request(name){
  const url='https://example.invalid/api/dronegestor/'+name;
  if(['documentos','mapa'].includes(name)){const form=new FormData();form.set('ordemServicoId','OS-QA');form.set('tipo','outro');return new NextRequest(url,{method:'POST',body:form});}
- const body=name==='sarpas'?{ordemServicoId:'OS-QA',status:'nao_solicitado'}:name==='mapa-geometria'?{ordemServicoId:'OS-QA',sourceFormat:'geojson',coordinates:[[-48,-10],[-48.001,-10],[-48.001,-10.001],[-48,-10]]}:{action:'start',osId:'OS-QA',category:'outro',name:'TEST-ONLY.pdf',mimeType:'application/pdf',size:10};
+ const body=name==='sarpas'?{ordemServicoId:'OS-QA',status:'nao_solicitado'}:name==='mapa-geometria'?{ordemServicoId:'OS-QA',sourceFormat:'geojson',coordinates:[[-48,-10],[-48.001,-10],[-48.001,-10.001],[-48,-10]]}:{action:'start',osId:'OS-QA',category:'outro',name:'TEST-ONLY.pdf',mimeType:'application/pdf',size:10,sha256:'a'.repeat(64)};
  return new NextRequest(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
 }
 for(const name of Object.keys(routes))for(const status of ['cancelada','concluida'])test(`${name}: ${status} rejects write before storage, database or cloud mutation`,async()=>{

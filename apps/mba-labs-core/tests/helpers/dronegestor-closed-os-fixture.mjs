@@ -5,4 +5,4 @@ export async function cloudContext(){return {user_id:'rt-A',owner_type:'empresa'
 export const cloudDb=createSupabaseAdminClient;
 export function safeCloudName(value){return value;}
 function forbidden(){state.externalCalls++;throw Error('Unexpected cloud side effect');}
-export const cloudEvent=forbidden,cloudScope=forbidden,decryptCloud=forbidden,driveCall=forbidden,driveOperationFolder=forbidden,encryptCloud=forbidden,googleAccessToken=forbidden;
+export const cloudConnection=forbidden,cloudEvent=forbidden,cloudScope=forbidden,decryptCloud=forbidden,driveCall=forbidden,driveOperationFolder=forbidden,encryptCloud=forbidden,googleAccessToken=forbidden;
