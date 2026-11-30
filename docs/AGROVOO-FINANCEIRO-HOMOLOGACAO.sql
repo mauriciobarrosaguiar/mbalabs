@@ -35,6 +35,26 @@ begin
     raise exception 'Liquidação sem data aceita';
   exception when check_violation then null;end;
 end $$;
+
+do $audit_test$
+declare n integer;
+begin
+  select count(*) into n from public.agrovoo_finance_audit where entry_id='10000000-0000-4000-8000-000000000001';
+  if n<>3 then raise exception 'Auditoria não registrou criação, edição e liquidação'; end if;
+  begin
+    update public.agrovoo_finance_entries set amount_cents=1 where id='10000000-0000-4000-8000-000000000001';
+    raise exception 'Liquidado alterado indevidamente';
+  exception when check_violation then null; end;
+  begin
+    insert into public.agrovoo_finance_entries(scope_kind,scope_id,created_by,kind,description,category,amount_cents,due_date,competence_date,request_id)
+    select scope_kind,scope_id,created_by,kind,description,category,amount_cents,due_date,competence_date,request_id
+    from public.agrovoo_finance_entries where id='10000000-0000-4000-8000-000000000002';
+    raise exception 'Reenvio duplicado aceito';
+  exception when unique_violation then null; end;
+  if has_table_privilege('service_role','public.agrovoo_finance_audit','UPDATE,DELETE') then raise exception 'Auditoria editável'; end if;
+  if has_table_privilege('authenticated','public.agrovoo_finance_audit','SELECT,INSERT,UPDATE,DELETE') then raise exception 'Auditoria exposta'; end if;
+end $audit_test$;
+
 reset role;
 set local role authenticated;
 do $$

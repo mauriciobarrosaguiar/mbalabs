@@ -26,7 +26,7 @@ export function AgroVooFinanceClient(){
   const [month,setMonth]=useState(()=>financeToday().slice(0,7)),[page,setPage]=useState(0),[size,setSize]=useState(10);
   const [orders,setOrders]=useState<{id:string;label:string}[]>([]);
   const [tab,setTab]=useState<"resumo"|"lancamentos"|"relatorios">("resumo");
-  const [form,setForm]=useState<null|{id?:string;kind:"receita"|"despesa";description:string;category:string;amount:string;due_date:string;competence_date:string;os_id:string;cost_center:string;counterparty:string}>(null);
+  const [form,setForm]=useState<null|{id?:string;request_id?:string;kind:"receita"|"despesa";description:string;category:string;amount:string;due_date:string;competence_date:string;os_id:string;cost_center:string;counterparty:string}>(null);
   const [settle,setSettle]=useState<FinanceEntry|null>(null),[settleDate,setSettleDate]=useState(financeToday),[settleAction,setSettleAction]=useState<"liquidar"|"cancelar">("liquidar");
   const dialogRef=useRef<HTMLDialogElement>(null);
   const dialogOpen=Boolean(form||settle);
@@ -55,13 +55,13 @@ export function AgroVooFinanceClient(){
     if(!r.ok||p?.ok!==true)throw new Error(p?.error||"Falha ao gravar.");
     return p.item as FinanceEntry;
   }
-  function openForm(k:"receita"|"despesa"){if(!enabled||saving)return;setMessage("");setForm({kind:k,description:"",category:"",amount:"",due_date:today,competence_date:today,os_id:"",cost_center:"",counterparty:""});setSettle(null);setError("");}
+  function openForm(k:"receita"|"despesa"){if(!enabled||saving)return;setMessage("");setForm({kind:k,request_id:crypto.randomUUID(),description:"",category:"",amount:"",due_date:today,competence_date:today,os_id:"",cost_center:"",counterparty:""});setSettle(null);setError("");}
   async function submit(e:FormEvent){e.preventDefault();if(!form||!enabled||saving)return;setSaving(true);setError("");
     try{
       const input=validateFinanceInput({...form,amount_cents:maskedFinanceCents(form.amount)});
       const demoLabel=orders.find(o=>o.id===input.os_id)?.label||"";
-      const item:FinanceEntry=form.id?(demo?{...items.find(x=>x.id===form.id)!,...input,os_label:demoLabel}:await mutate("PATCH",{id:form.id,action:"editar",data:input})):(demo?{...input,id:crypto.randomUUID(),status:"pendente",settled_date:null,os_label:demoLabel}:await mutate("POST",input));
-      setItems(old=>form.id?old.map(x=>x.id===item.id?item:x):[item,...old]);setKind(item.kind);setStatus("pendente");setQuery("");setPage(0);setForm(null);setTab("lancamentos");setMessage(form.id?"Lançamento atualizado.":"Lançamento cadastrado.");
+      const item:FinanceEntry=form.id?(demo?{...items.find(x=>x.id===form.id)!,...input,os_label:demoLabel}:await mutate("PATCH",{id:form.id,action:"editar",data:input})):(demo?{...input,id:crypto.randomUUID(),status:"pendente",settled_date:null,os_label:demoLabel}:await mutate("POST",{...input,request_id:form.request_id}));
+      setItems(old=>form.id?old.map(x=>x.id===item.id?item:x):old.some(x=>x.id===item.id)?old.map(x=>x.id===item.id?item:x):[item,...old]);setKind(item.kind);setStatus(item.status);setQuery("");setPage(0);setForm(null);setTab("lancamentos");setMessage(form.id?"Lançamento atualizado.":"Lançamento cadastrado.");
     }catch(e){setError(e instanceof Error?e.message:"Falha ao salvar.");}finally{setSaving(false);}
   }
   async function change(item:FinanceEntry,action:"liquidar"|"cancelar",date:string){

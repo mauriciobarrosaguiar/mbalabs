@@ -26,6 +26,8 @@ import {
   agroGet,
   ROOT,
 } from "../AgroDocUi";
+const documentLabels: Record<string,string> = {"outro":"Outros documentos","receituario":"Receituário agronômico","mapa_aplicacao":"Mapa da aplicação","sarpas_autorizacao":"Autorização SARPAS","sisant_certidao":"Certidão SISANT","relatorio_mapa":"Relatório MAPA","registro_mapa":"Registro MAPA","seguro":"Seguro","exame_piloto_anac":"Exame do piloto (ANAC)","avaliacao_risco":"Avaliação de risco","foto":"Fotografia","video":"Vídeo","historico_voo":"Histórico de voo","relatorio_operacional":"Relatório operacional"};
+const documentLabel = (type:string) => documentLabels[type] || type.replaceAll("_", " ");
 type Order = { entityId: string; data: { numero?: string; status?: string } };
 type Doc = {
   id: string;
@@ -146,7 +148,7 @@ export function AgroDocDocuments() {
         setCloudAvailable(status?.google?.status==="connected");
       }
       if(type==="mapa_aplicacao" && !/\.(?:jpe?g|png|webp|kml|kmz)$/i.test(file.name)) throw new Error("Mapa: envie JPG, PNG, WebP, KML ou KMZ.");
-      if(type!=="mapa_aplicacao" && /\.(?:kml|kmz)$/i.test(file.name)) throw new Error("KML/KMZ devem ser enviados na categoria mapa_aplicacao.");
+      if(type!=="mapa_aplicacao" && /\.(?:kml|kmz)$/i.test(file.name)) throw new Error("KML/KMZ devem ser enviados na categoria Mapa da aplicação.");
       if((type==="mapa_aplicacao" || status?.google?.status!=="connected") && file.size > 10*1024*1024) throw new Error("Para o mapa ou armazenamento no Supabase, o limite é 10 MB.");
       if(status?.google?.status==="connected" && type!=="mapa_aplicacao"){
         setProgress(0);
@@ -165,7 +167,7 @@ export function AgroDocDocuments() {
       setFile(null);
       setUpload(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erro no upload");
+      setError(e instanceof TypeError && /fetch|network|load failed/i.test(e.message) ? "Não foi possível comunicar com o AgroVoo. Confira a conexão e tente enviar o mesmo arquivo novamente." : e instanceof Error ? e.message : "Erro no upload");
     } finally {
       sendingRef.current = false;
       setBusy(false);
@@ -377,7 +379,7 @@ export function AgroDocDocuments() {
               <div className="agro-facts">
                 <div>
                   <span>Tipo</span>
-                  <b>{selected.tipo.replaceAll("_", " ")}</b>
+                  <b>{documentLabel(selected.tipo)}</b>
                 </div>
                 <div>
                   <span>OS vinculada</span>
@@ -498,7 +500,7 @@ export function AgroDocDocuments() {
               "avaliacao_risco",
               ...(cloudAvailable?["foto","video","historico_voo","relatorio_operacional"]:[]),
             ].map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{documentLabel(t)}</option>
             ))}
           </select>
           <input
@@ -506,7 +508,7 @@ export function AgroDocDocuments() {
             disabled={busy}
             type="file"
             accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.mp4,.mov,.zip,.kml,.kmz"
-            onChange={(e) => { if (sendingRef.current) return; fileOsRef.current = os; setFile(e.target.files?.[0] || null); }}
+            onChange={(e) => { if (sendingRef.current) return; fileOsRef.current = os; const nextFile = e.target.files?.[0] || null; setFile(nextFile); setError(""); if (nextFile && /\.(?:kml|kmz)$/i.test(nextFile.name)) setType("mapa_aplicacao"); }}
           />
           {file && <p>{file.name}</p>}
           {!cloudAvailable && <p className="agro-form-note">Sem Drive conectado, anexos são armazenados no Supabase (até 10 MB).</p>}

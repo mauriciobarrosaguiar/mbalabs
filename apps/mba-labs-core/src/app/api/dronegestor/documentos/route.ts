@@ -147,7 +147,8 @@ export async function GET(request: NextRequest) {
         { status: 400 },
       );
 
-    await requireDroneOsAccess(admin, current, osId);
+    const authorizedOs = await requireDroneOsAccess(admin, current, osId);
+    const osNumero = text(authorizedOs.data.numero, 120);
 
     let query = admin
       .from("core_logs")
@@ -171,7 +172,7 @@ export async function GET(request: NextRequest) {
     if(cloud.error && !["42P01","PGRST205"].includes(String(cloud.error.code)))throw cloud.error;
     const cloudItems=(cloud.data||[]).map((row:any)=>({
       id:row.id,tipo:row.category,nome:row.original_name,numero:"",validade:"",observacao:"",
-      ordemServicoId:row.os_id,ordemServicoNumero:"",
+      ordemServicoId:row.os_id,ordemServicoNumero:osNumero,
       uploadedAt:row.created_at,uploadedBy:"Usuário autorizado",
       url:"/api/dronegestor/cloud/file?id="+encodeURIComponent(row.id)
     }));
@@ -221,7 +222,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "Arquivo maior que 10 MB." }, { status: 400 });
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    const mapGeometryFile = /\\.(?:kml|kmz)$/i.test(file.name);
+    const mapGeometryFile = /\.(?:kml|kmz)$/i.test(file.name);
     const detected = tipo === "mapa_aplicacao" && mapGeometryFile
       ? await validateMapEvidenceFile(file.name, bytes).catch(() => null)
       : detect(bytes);
