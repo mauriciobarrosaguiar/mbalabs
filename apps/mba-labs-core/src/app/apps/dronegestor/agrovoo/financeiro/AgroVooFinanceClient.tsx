@@ -61,7 +61,7 @@ export function AgroVooFinanceClient(){
       const input=validateFinanceInput({...form,amount_cents:maskedFinanceCents(form.amount)});
       const demoLabel=orders.find(o=>o.id===input.os_id)?.label||"";
       const item:FinanceEntry=form.id?(demo?{...items.find(x=>x.id===form.id)!,...input,os_label:demoLabel}:await mutate("PATCH",{id:form.id,action:"editar",data:input})):(demo?{...input,id:crypto.randomUUID(),status:"pendente",settled_date:null,os_label:demoLabel}:await mutate("POST",{...input,request_id:form.request_id}));
-      setItems(old=>form.id?old.map(x=>x.id===item.id?item:x):old.some(x=>x.id===item.id)?old.map(x=>x.id===item.id?item:x):[item,...old]);setKind(item.kind);setStatus("pendente");setQuery("");setPage(0);setForm(null);setTab("lancamentos");setMessage(form.id?"Lançamento atualizado.":"Lançamento cadastrado.");
+      setItems(old=>form.id?old.map(x=>x.id===item.id?item:x):old.some(x=>x.id===item.id)?old.map(x=>x.id===item.id?item:x):[item,...old]);setKind(item.kind);setStatus(item.status);setQuery("");setPage(0);setForm(null);setTab("lancamentos");setMessage(form.id?"Lançamento atualizado.":"Lançamento cadastrado.");
     }catch(e){setError(e instanceof Error?e.message:"Falha ao salvar.");}finally{setSaving(false);}
   }
   async function change(item:FinanceEntry,action:"liquidar"|"cancelar",date:string){
