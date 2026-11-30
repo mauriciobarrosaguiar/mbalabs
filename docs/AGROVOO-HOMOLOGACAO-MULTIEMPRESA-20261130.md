@@ -179,3 +179,33 @@ Não excluir estes registros durante os testes; limpeza futura deve manter audit
 - Validação após correções: 390 testes, 389 aprovados, 0 reprovados, 1 ignorado; TypeScript e build aprovados. PDF financeiro continua pendente de download real, embora sua geração esteja aprovada em testes automatizados.
 
 Sem migrations, exclusão de arquivos, mudanças em clientes reais ou promoção produtiva. Isolamento inverso P63 para P64, APIs de escrita com IDs externos e homologação operacional continuam pendentes.
+
+
+## Retestes publicados do c21077bc
+
+GitHub Actions run 46521872515 aprovado e Vercel dpl_4mP3LfdQkPicD4wLyY9w2HF8aXjC READY. Sem promoção produtiva.
+
+| Funcionalidade | Evidência real | Classificação |
+| --- | --- | --- |
+| Exportação PDF financeira | Download pela interface P63; pdftotext confirmou receita HOMOLOGACAO CODEX P63 RECEITA 20261130 e R$ 56,78 | HOMOLOGADA |
+| Exportação Excel financeira | Download real, aberto com ExcelJS: abas Lançamentos e Resumo, linha P63 com valor numérico 56.78 | HOMOLOGADA |
+| Exportação CSV financeira | Download real, descrição P63 e 56,78 presentes | HOMOLOGADA |
+| Isolamento das três exportações | Nenhum dos arquivos contém HOMOLOGACAO CODEX P64; regime Previsão de vencimentos incluiu somente receita pendente P63 | HOMOLOGADA na direção P64 para P63 |
+| OS externa por URL direta | Sessão P63 tentou abrir a6c3349c-d741-4028-a3e3-fbb548de6474 (P64); interface respondeu OS não encontrada ou inativa | HOMOLOGADA na direção P64 para P63 |
+| Prévia PDF histórica Supabase | Documento HOMOLOGACAO-PR206-ANEXO-SEM-VALIDADE.pdf renderizou dentro da página; conteúdo fictício legível em screenshot observado | CORRIGIDA E RETESTADA |
+| Download PDF histórico | Arquivo baixado e texto extraído: SEM VALIDADE OFICIAL - NAO ENVIAR e OS-20261123-45737 | HOMOLOGADA |
+| Logout entre abas | Sair na aba financeira P63 levou ao login; a aba de documentos exibiu somente A sessão do AgroVoo mudou, removendo conteúdo/PDF | CORRIGIDA E RETESTADA |
+| Nova consulta ao PDF após logout | URL interna de documento respondeu Autenticação necessária | HOMOLOGADA sem sessão após saída explícita; não simula expiração natural |
+
+Hashes SHA-256 dos exports reais, todos fictícios:
+- PDF, 1624 bytes: 85c14f2220fba104f075a3436165e475e19d3f3a80a9b3d919889c681d3112b0.
+- XLSX, 8295 bytes: dad6b3a92aa9dcabd154d0be9361d11d577ceb0d818224d2ac8b29a0b78a7ee7.
+- CSV, 268 bytes: 013c2ebad3ee8f522519b23e5ad96bba44c4468d5f1943186d6703fc8a40b9f2.
+
+### Proposta estrutural OAuth — NÃO EXECUTADA
+
+Consulta de índices confirmou apenas PK(id) e unicidade(owner_type, owner_id, provider) em agrodoc_cloud_connections. Não existe unicidade da identidade Google entre empresas; duas autorizações simultâneas podem passar pela consulta de aplicação antes de qualquer gravação. Não houve ensaio OAuth real por ausência de configuração no Preview. A publicação comercial deve aguardar proteção transacional e respectivo teste.
+
+Proposta para revisão e autorização de migration: primeiro consultar duplicidades em (provider, account_subject); após resolver qualquer conflito preservando arquivos, criar índice único parcial para (provider, account_subject) WHERE account_subject IS NOT NULL. Isso acompanha a regra atual da aplicação, que recusa conta vinculada a outro escopo inclusive se desconectada. O callback deve tratar SQLSTATE 23505 como conflito de vínculo e apresentar mensagem segura. A criação de pasta antes do upsert ainda deve ser considerada no plano de falha/compensação. Nenhum índice, RPC ou migration foi criado ou aplicado nesta rodada.
+
+A recomendação continua NÃO promover produção. Pendências bloqueantes: Drive no Preview e OAuth P64; corrida OAuth; leitura/escrita HTTP A/B completa, perfis e expiração natural de sessão. Pendente também o teste inverso P63 para P64 com o registro financeiro e documento histórico agora identificados. Não há percentual geral confiável sem completar a matriz de testes da missão.
