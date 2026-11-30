@@ -222,7 +222,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: "Arquivo maior que 10 MB." }, { status: 400 });
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    const mapGeometryFile = /\\.(?:kml|kmz)$/i.test(file.name);
+    const mapGeometryFile = /\.(?:kml|kmz)$/i.test(file.name);
     const detected = tipo === "mapa_aplicacao" && mapGeometryFile
       ? await validateMapEvidenceFile(file.name, bytes).catch(() => null)
       : detect(bytes);
