@@ -28,6 +28,16 @@ export function AgroVooFinanceReports({entries,today,demo}:{entries:FinanceEntry
      const link=document.createElement("a");link.href=url;link.download=(demo?"SIMULACAO-":"")+"agrovoo-"+basis+"-"+start+"-"+end+".xlsx";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
    }catch{setExportError("Não foi possível gerar o Excel. Tente novamente ou use CSV.");}finally{setExporting(false);}
  }
+ async function downloadPdf(){
+   if(!valid||exporting)return;
+   setExporting(true);setExportError("");
+   try{
+     const {financePdf}=await import("@/lib/agrovoo-finance-pdf");
+     const bytes=await financePdf(selected,{start,end,basis,group,demo});
+     const url=URL.createObjectURL(new Blob([new Uint8Array(bytes)],{type:"application/pdf"}));
+     const link=document.createElement("a");link.href=url;link.download=(demo?"SIMULACAO-":"")+"agrovoo-"+basis+"-"+start+"-"+end+".pdf";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+   }catch{setExportError("Não foi possível gerar o PDF. Tente novamente.");}finally{setExporting(false);}
+ }
  return <section className="grid min-w-0 gap-3 sm:gap-4">
    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
      <h2 className="text-base font-bold">Relatórios financeiros</h2>
@@ -38,7 +48,8 @@ export function AgroVooFinanceReports({entries,today,demo}:{entries:FinanceEntry
        <label className="grid gap-1 text-sm font-semibold">Agrupar por<select className={input} value={group} onChange={e=>setGroup(e.target.value as typeof group)}><option value="category">Categoria</option><option value="cost_center">Centro de custo</option><option value="os_id">Ordem de serviço</option><option value="counterparty">Cliente / fornecedor</option></select></label>
      </div>
      <button disabled={!valid} type="button" onClick={downloadCsv} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#185a47] px-4 text-sm font-semibold text-white disabled:opacity-40"><Download size={16}/> Exportar CSV</button>
-     <button disabled={!valid||exporting} type="button" onClick={()=>void downloadXlsx()} className="mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#185a47] px-4 text-sm font-semibold text-white disabled:opacity-40"><Download size={16}/> {exporting?"Gerando Excel...":"Exportar Excel (.xlsx)"}</button>
+     <button disabled={!valid||exporting} type="button" onClick={()=>void downloadXlsx()} className="mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#185a47] px-4 text-sm font-semibold text-white disabled:opacity-40"><Download size={16}/> {exporting?"Gerando arquivo...":"Exportar Excel (.xlsx)"}</button>
+     <button disabled={!valid||exporting} type="button" onClick={()=>void downloadPdf()} className="mt-3 mr-2 inline-flex min-h-11 items-center gap-2 rounded-md bg-[#185a47] px-4 text-sm font-semibold text-white disabled:opacity-40"><Download size={16}/> Exportar PDF</button>
      {exportError&&<p role="alert" className="mt-2 text-sm text-red-700">{exportError}</p>}
      {!valid&&<p role="alert" className="mt-2 text-sm text-red-700">Informe um período válido.</p>}
    </div>

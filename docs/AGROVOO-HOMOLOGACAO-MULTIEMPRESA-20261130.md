@@ -137,3 +137,32 @@ Branch conferida: `feat/agrovoo-homologacao-multiempresa-20261130`; nenhum commi
 Preview observado: https://mbalabs-git-feat-agrovoo-h-8ed671-emsgenericosto-3419s-projects.vercel.app
 
 Sem migrations, alterações em dados reais, merge ou promoção de produção. Nenhuma nova vulnerabilidade confirmada nesta etapa; concorrência OAuth, integridade completa em HTTP real, perfis, Android e ciclo operacional continuam pendentes. Não há base para percentual geral confiável: a aprovação técnica inicial não equivale à aprovação das oito prioridades. Recomendação: não promover a produção enquanto os testes autenticados e o financeiro persistente não forem concluídos.
+
+
+## Sessão real P64 — financeiro persistente
+
+Commit publicado de referência: `992f9b9d942ecfd962a4572928b7839f9a53a9aa`. GitHub Actions run 46519277052 aprovado; Vercel deployment dpl_FifFgW7HJf97neMuU8yMiaE8VcjQ READY. A allowlist de branch está restrita a preview; não foi encontrada variável AGROVOO_FINANCE_ENABLED na listagem de configuração do projeto. O comportamento financeiro habilitado desta revisão decorre do ramo VERCEL_ENV=preview na API; não foi executada escrita na URL de produção.
+
+| Teste real P64 | Evidência | Classificação |
+| --- | --- | --- |
+| Criação de receita e vínculo de OS | R$ 123,45, OS a6c3349c-d741-4028-a3e3-fbb548de6474 | HOMOLOGADA |
+| Persistência após reload | Resumo retornou R$ 123,45 após recarga completa | HOMOLOGADA |
+| Edição | Receita passou a R$ 234,56 e centro HOMOLOGACAO FICTICIA | HOMOLOGADA |
+| Recebimento | Receita liquidada em 30/11/2026, somente consulta após liquidação | HOMOLOGADA |
+| Despesa e pagamento | R$ 34,56 liquidada, somente consulta | HOMOLOGADA |
+| Cancelamento | Despesa R$ 10,00 cancelada, preservada no histórico | HOMOLOGADA |
+| Filtros | Situação Cancelado e pesquisa CANCELAR retornaram uma linha | HOMOLOGADA |
+| Caixa e relatório | Receitas 234,56, despesas 34,56, resultado 200,00; cancelado excluído | HOMOLOGADA |
+| Competência e agrupamento OS | Receita na OS e despesa em Sem OS vinculada | HOMOLOGADA |
+| Auditoria persistente | Leitura administrativa confirmou sete eventos e os estados anteriores/novos | HOMOLOGADA (interface mais conferência SQL de leitura) |
+| PDF financeiro | Ausente na interface original; implementado nesta rodada, testes de arquivo vazio, paginação e Unicode aprovados, extração independente por pdftotext conferiu R$ 234,56 e descrição acentuada | APROVADA EM TESTES AUTOMATIZADOS; download pela interface PENDENTE |
+| Drive P64 | Formulário de anexo informa Sem Drive conectado; OS não tem documentos | BLOQUEADA para ensaio Drive até OAuth distinto |
+| Excel / CSV reais | Controles disponíveis; downloads ainda não validados | PENDENTE |
+| Isolamento A/B financeiro, concorrência e perfis | Necessita sessão P63 e demais perfis | PENDENTE |
+
+Registros fictícios preservados para comparação A/B:
+- Receita: abefc28e-3e5a-48c1-b2c3-871833b134a7.
+- Despesa liquidada: 5a6b048b-9329-4890-b7cc-93785b97770d.
+- Despesa cancelada: 67f05d3f-da11-4765-812e-741800a3593f.
+
+Não excluir estes registros durante os testes; limpeza futura deve manter auditoria e usar fluxo autorizado. Novos testes automatizados: 386 casos, 385 aprovados, 0 reprovados, 1 ignorado (modelo MAPA original). TypeScript e build passaram. Segurança HTTP integral, documentos históricos, OAuth simultâneo, Android e oito fases operacionais não foram homologados por esta etapa. Produção continua sem recomendação de promoção.
