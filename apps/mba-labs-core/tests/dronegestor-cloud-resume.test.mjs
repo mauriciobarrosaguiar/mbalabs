@@ -59,3 +59,21 @@ test("início, retomada e listagem não devolvem credenciais de upload do Drive"
   assert.match(source, /upload_session_encrypted:encryptCloud\(sessionUrl\)/);
   assert.match(source, /decryptCloud\(doc\.upload_session_encrypted\)/);
 });
+
+
+test("finalização Drive exige estado pendente, vínculo da OS e checksum quando informado",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/cloud/upload/route.ts",import.meta.url),"utf8");
+ const complete=source.slice(source.indexOf('if(body.action==="complete")'),source.indexOf('if(body.action!=="start")'));
+ assert.ok(complete.includes('if(doc.status!=="pending")'));
+ assert.ok(complete.includes('sha256Checksum'));
+ assert.ok(complete.includes('f.appProperties?.agrodocOsId===doc.os_id'));
+ assert.ok(complete.includes('String(file.sha256Checksum||"").toLowerCase()!==String(doc.sha256).toLowerCase()'));
+ assert.ok(complete.includes('.eq("status","pending").select("id").maybeSingle()'));
+ assert.ok(complete.indexOf('if(!confirmed)')<complete.indexOf('await cloudEvent(c,"upload_complete"'));
+});
+test("reinício não informa sucesso quando outra requisição alterou o estado",()=>{
+ const source=readFileSync(new URL("../src/app/api/dronegestor/cloud/upload/route.ts",import.meta.url),"utf8");
+ const restart=source.slice(source.indexOf('if(body.action==="restart")'),source.indexOf('if(body.action==="complete")'));
+ assert.ok(restart.includes('.eq("status","pending").select("id").maybeSingle()'));
+ assert.ok(restart.indexOf('if(!restarted)')<restart.indexOf('await cloudEvent(c,"upload_session_restarted"'));
+});
