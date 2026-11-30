@@ -133,3 +133,20 @@ test("Financeiro: máscara aplicada ao formulário e rodapé fixo opt-in",()=>{
  assert.ok(ui.includes('inputMode="numeric"'));assert.ok(ui.includes("maskedFinanceCents(form.amount)"));
  assert.ok(ui.includes("agrovoo-dialog-actions"));assert.ok(css.includes(".agrovoo-dialog-scroll"));
 });
+
+test("Persistência: identificador de envio permanece no formulário e replay é limitado ao escopo",()=>{
+ const api=readFileSync(new URL("../src/app/api/dronegestor/financeiro/route.ts",import.meta.url),"utf8");
+ const ui=readFileSync(new URL("../src/app/apps/dronegestor/agrovoo/financeiro/AgroVooFinanceClient.tsx",import.meta.url),"utf8");
+ assert.ok(api.includes('scope(db.from(TABLE).select(fields+",request_hash"),c)'));
+ assert.ok(api.includes('prior.request_hash!==fingerprint'));
+ assert.ok(api.includes('error.code==="23505"'));
+ assert.ok(ui.includes("request_id:crypto.randomUUID()"));
+ assert.ok(ui.includes("request_id:form.request_id"));
+});
+test("Drive: cada empresa recebe sua própria pasta mesmo em uma conta Google compartilhada",()=>{
+ const cloud=readFileSync(new URL("../src/lib/agrodoc-cloud.ts",import.meta.url),"utf8");
+ assert.ok(cloud.includes('context.owner_type+":"+context.owner_id'));
+ assert.ok(cloud.includes('folder.appProperties?.agrovoo_scope===scopeTag'));
+ assert.ok(cloud.includes('appProperties:{agrovoo_scope:scopeTag}'));
+ assert.ok(cloud.includes('if(!accountSubject)'));
+});
