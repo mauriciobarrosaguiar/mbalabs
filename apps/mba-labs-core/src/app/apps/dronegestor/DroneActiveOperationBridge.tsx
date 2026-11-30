@@ -100,7 +100,7 @@ export function DroneActiveOperationBridge({
   deviceOwner,
   children,
 }: {
-  authUserId: string | null;
+  authUserId: string;
   deviceOwner: string;
   children: ReactNode;
 }) {
@@ -146,7 +146,7 @@ export function DroneActiveOperationBridge({
       if (!active) return;
       if (userId && userId === authUserId) {
         initialize();
-      } else if (!userId && authUserId && !navigator.onLine) {
+      } else if (!userId && !navigator.onLine) {
         try {
           if (localStorage.getItem(OWNER_KEY) === deviceOwner) initialize();
           else stop("changed");
