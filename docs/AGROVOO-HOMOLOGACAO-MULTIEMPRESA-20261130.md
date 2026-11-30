@@ -39,6 +39,16 @@ O catálogo do Supabase confirmou RLS nas seis tabelas com prefixo `agrodoc_` ou
 
 A tela publicada de Ordens de serviço ainda exibia **MBA DroneGestor**. A configuração do acesso ao navegador interrompeu a rodada antes da troca para a P63. Não houve alterações de aplicação, migrações ou promoção de deploy.
 
+## Verificação com as duas contas
+
+Com a interface publicada no commit `d6cf297`, a Pulveriza 63 carregou seus registros após atualização da aba. As buscas na P63 não encontraram o cliente, a fazenda, o talhão, a aeronave ou o equipamento fictícios da P64. A OS fictícia da P64 também não apareceu na lista da P63. Na P63, foi criado o Cliente Teste P63. Após nova troca de sessão e atualização, a P64 exibiu seu próprio cliente e a busca pelo Cliente Teste P63 retornou zero resultados.
+
+Durante a troca da P64 para a P63, uma aba já aberta exibiu informações das duas sessões antes da atualização manual. A correção nesta PR valida a identidade do navegador antes de renderizar o AgroVoo, desmonta a interface obsoleta ao detectar mudança de sessão e impede que uma aba antiga recupere a propriedade dos dados locais. Os testes incluem troca de proprietário em duas abas, restauração de aba obsoleta e retomada offline pelo mesmo proprietário. A confirmação pela interface da versão corrigida segue pendente.
+
+O Financeiro persistente estava desabilitado na publicação. Na simulação da P64, a interface salvou uma receita fictícia de R$ 56,78 e uma despesa fictícia de R$ 12,34, apenas em memória. A validação de escrita persistente entre empresas continua pendente.
+
+A comparação em dois sentidos foi concluída para a listagem de Clientes. Para propriedade, talhão, aeronave, equipamento e OS foi verificada a direção P64 para P63. A rodada não comprova isolamento integral das APIs, dos demais módulos ou dos perfis de piloto, gestor e RT.
+
 ## Dependências do nome anterior
 
 | Superfície | Identificadores e dependências |

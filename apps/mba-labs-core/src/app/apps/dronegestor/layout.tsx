@@ -13,8 +13,9 @@ export default async function DroneGestorLayout({ children }: { children: ReactN
   const deviceOwner = session.profile ? `${session.profile.empresa_id || "solo"}:${session.profile.id}` : "sessao-sem-perfil";
   return (
     <div className="dronegestor-ui min-h-screen overflow-x-hidden bg-[#f4f8f1] text-slate-950">
-      <DroneActiveOperationBridge deviceOwner={deviceOwner} />
-      <DroneAppShell isPilot={session.profile?.status === "ativo" && isDroneGestorPilot({tipo:session.profile.tipo,permissoes:session.permissoes})} isSystemAdmin={session.profile?.status === "ativo" && isDroneSystemAdministrator({tipo:session.profile.tipo})} canAdministerCompany={session.profile?.status === "ativo" && canAdministerDroneCompany({tipo:session.profile.tipo,permissoes:session.permissoes})} canManage={canManageDroneGestor({tipo: session.profile?.tipo, permissoes: session.permissoes})} userName={session.profile?.nome || "Minha conta"}>{children}</DroneAppShell>
+      <DroneActiveOperationBridge key={deviceOwner} authUserId={session.user?.id ?? null} deviceOwner={deviceOwner}>
+        <DroneAppShell isPilot={session.profile?.status === "ativo" && isDroneGestorPilot({tipo:session.profile.tipo,permissoes:session.permissoes})} isSystemAdmin={session.profile?.status === "ativo" && isDroneSystemAdministrator({tipo:session.profile.tipo})} canAdministerCompany={session.profile?.status === "ativo" && canAdministerDroneCompany({tipo:session.profile.tipo,permissoes:session.permissoes})} canManage={canManageDroneGestor({tipo: session.profile?.tipo, permissoes: session.permissoes})} userName={session.profile?.nome || "Minha conta"}>{children}</DroneAppShell>
+      </DroneActiveOperationBridge>
       <style>{`
         .dronegestor-ui {
           width: 100%;

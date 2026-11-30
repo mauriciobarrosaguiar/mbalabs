@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { createSupabaseClient } from "@mba-labs/shared/supabase/client";
 
 const MISSION_KEY = "dronegestor:mission:v2";
 const STATUS_KEY = "dronegestor:missionStatus:v4";
@@ -92,37 +93,116 @@ function syncActiveContext() {
   localStorage.setItem("dronegestor:updatedAt:v2", new Date().toISOString());
 }
 
-export function DroneActiveOperationBridge({ deviceOwner }: { deviceOwner: string }) {
-  const [blocked, setBlocked] = useState(false);
+type BridgeStatus = "checking" | "ready" | "changed" | "unavailable";
+
+export function DroneActiveOperationBridge({
+  authUserId,
+  deviceOwner,
+  children,
+}: {
+  authUserId: string | null;
+  deviceOwner: string;
+  children: ReactNode;
+}) {
+  const [status, setStatus] = useState<BridgeStatus>("checking");
+
   useLayoutEffect(() => {
-    try {
-      switchOwner(deviceOwner);
-      syncActiveContext();
-      saveOwnerState(deviceOwner);
-    } catch {
-      setBlocked(true);
-      return;
-    }
-    const persist = () => {
+    let active = true;
+    let ownsDevice = false;
+    const stop = (reason: "changed" | "unavailable") => {
+      if (!active) return;
+      active = false;
+      setStatus(reason);
+    };
+
+    const initialize = () => {
+      if (!active || ownsDevice) return;
       try {
-        if (localStorage.getItem(OWNER_KEY) !== deviceOwner) switchOwner(deviceOwner);
+        switchOwner(deviceOwner);
+        syncActiveContext();
+        saveOwnerState(deviceOwner);
+        ownsDevice = true;
+        setStatus("ready");
+      } catch {
+        stop("unavailable");
+      }
+    };
+    const persist = () => {
+      if (!active || !ownsDevice) return;
+      try {
+        if (localStorage.getItem(OWNER_KEY) !== deviceOwner) {
+          stop("changed");
+          return;
+        }
         syncActiveContext();
         saveOwnerState(deviceOwner);
       } catch {
-        setBlocked(true);
+        stop("unavailable");
       }
     };
+
+    const { auth } = createSupabaseClient();
+    const checkSession = (userId: string | undefined) => {
+      if (!active) return;
+      if (userId && userId === authUserId) {
+        initialize();
+      } else if (!userId && authUserId && !navigator.onLine) {
+        try {
+          if (localStorage.getItem(OWNER_KEY) === deviceOwner) initialize();
+          else stop("changed");
+        } catch {
+          stop("unavailable");
+        }
+      } else {
+        stop("changed");
+      }
+    };
+    const { data: { subscription } } = auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT") {
+        stop("changed");
+        return;
+      }
+      checkSession(session?.user.id);
+    });
+
+    const onFocus = () => {
+      persist();
+      if (!active || !navigator.onLine) return;
+      void auth.getSession().then(({ data, error }) => {
+        if (!error) checkSession(data.session?.user.id);
+      }).catch(() => {});
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === OWNER_KEY || event.key === null)) persist();
+    };
     const timer = window.setInterval(persist, 700);
-    const onFocus = () => persist();
     window.addEventListener("focus", onFocus);
     window.addEventListener("pageshow", onFocus);
+    window.addEventListener("online", onFocus);
+    window.addEventListener("storage", onStorage);
     return () => {
+      active = false;
+      subscription.unsubscribe();
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("pageshow", onFocus);
+      window.removeEventListener("online", onFocus);
+      window.removeEventListener("storage", onStorage);
     };
-  }, [deviceOwner]);
+  }, [authUserId, deviceOwner]);
 
-  if (!blocked) return null;
-  return <div className="fixed inset-0 z-[9999] grid place-items-center bg-slate-950/70 p-4" role="alertdialog" aria-modal="true" aria-labelledby="drone-device-error-title"><section className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-950 shadow-2xl"><h2 id="drone-device-error-title" className="text-xl font-black">Não foi possível separar os dados deste usuário</h2><p className="mt-3 text-sm leading-6 text-slate-700">Por segurança, o DroneGestor bloqueou o uso neste aparelho. Feche outras abas do sistema e recarregue a página. Nenhuma fila offline foi apagada.</p><button type="button" onClick={()=>window.location.reload()} className="mt-5 min-h-12 w-full rounded-xl bg-emerald-700 px-4 font-black text-white">Recarregar com segurança</button></section></div>;
+  if (status === "ready") return children;
+  if (status === "checking") return <p className="p-4" role="status">Verificando sessão do AgroVoo…</p>;
+
+  return (
+    <div className="fixed inset-0 z-[9999] grid place-items-center bg-slate-950/70 p-4" role="alertdialog" aria-modal="true" aria-labelledby="drone-device-error-title">
+      <section className="w-full max-w-md rounded-3xl bg-white p-6 text-slate-950 shadow-2xl">
+        <h2 id="drone-device-error-title" className="text-xl font-black">
+          {status === "changed" ? "A sessão do AgroVoo mudou" : "Não foi possível carregar os dados locais"}
+        </h2>
+        <p className="mt-3 text-sm leading-6 text-slate-700">Recarregue a página para abrir o AgroVoo com a sessão atual.</p>
+        <button type="button" autoFocus onClick={() => window.location.reload()} className="mt-5 min-h-12 w-full rounded-xl bg-emerald-700 px-4 font-black text-white">Recarregar página</button>
+      </section>
+    </div>
+  );
 }
