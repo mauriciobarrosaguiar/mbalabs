@@ -116,20 +116,30 @@ export function safeCloudName(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._ -]/g, "-").trim().slice(0, 120) || "Sem nome";
 }
 export async function ensureDriveFolder(context: CloudContext, token: string, key: string, name: string, parentId?: string, accountSubject = "") {
-  key = "account:" + (accountSubject || "unknown") + ":" + key;
+  if(!accountSubject)throw new CloudError("Identidade da conta Google ausente. Reconecte a conta.",409);
+  const scopeTag=createHash("sha256").update(context.owner_type+":"+context.owner_id).digest("hex").slice(0,24);
+  const rootFolder=key==="root";
+  if(rootFolder)name="AgroVoo - "+scopeTag;
+  key = "account:" + accountSubject + ":scope:" + scopeTag + ":" + key;
   const q = cloudScope(cloudDb().from("agrodoc_cloud_folders").select("provider_folder_id"), context);
   const { data, error } = await q.eq("provider", "google_drive").eq("folder_key", key).maybeSingle();
   if (error) throw error;
-  if (data?.provider_folder_id) return String(data.provider_folder_id);
+  if (data?.provider_folder_id) {
+    const id=String(data.provider_folder_id);
+    const res=await driveCall(token,"files/"+encodeURIComponent(id)+"?fields=id,trashed,parents,mimeType,appProperties");
+    const folder=await res.json() as {trashed?:boolean;parents?:string[];mimeType?:string;appProperties?:Record<string,string>};
+    if(!folder.trashed&&folder.mimeType==="application/vnd.google-apps.folder"&&folder.appProperties?.agrovoo_scope===scopeTag&&(!parentId||folder.parents?.includes(parentId)))return id;
+    throw new CloudError("Pasta vinculada foi movida ou não pertence a este cadastro. Revise a conexão.",409);
+  }
   const query = "name = '" + encodeDriveQuery(name) + "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false" +
-    (parentId ? " and '" + encodeDriveQuery(parentId) + "' in parents" : " and 'root' in parents");
+    (parentId ? " and '" + encodeDriveQuery(parentId) + "' in parents" : " and 'root' in parents") + " and appProperties has { key=\'agrovoo_scope\' and value=\'"+scopeTag+"\' }";
   const list = await driveCall(token, "files?fields=files(id,name),nextPageToken&pageSize=100&q=" + encodeURIComponent(query));
   const listBody = await list.json() as { files?: Array<{id:string}> };
   let id = listBody.files?.[0]?.id;
   if (!id) {
     const created = await driveCall(token, "files?fields=id", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", ...(parentId ? {parents:[parentId]} : {}) })
+      body: JSON.stringify({ name, appProperties:{agrovoo_scope:scopeTag}, mimeType: "application/vnd.google-apps.folder", ...(parentId ? {parents:[parentId]} : {}) })
     });
     id = (await created.json() as {id:string}).id;
   }
