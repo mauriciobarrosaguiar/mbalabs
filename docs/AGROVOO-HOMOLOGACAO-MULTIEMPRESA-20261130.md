@@ -20,6 +20,25 @@ Referência de 30/11/2026. A PR #209 e a produção estavam no commit
 | Drive A/B | Pendente da segunda autorização Google pelo proprietário. |
 | KMZ | Cobertura automatizada com amostra sintética. O teste individual de interface segue adiado. |
 
+## Retomada de 30/11/2026
+
+A interface publicada estava no commit `d6cf2970bc705bc5d32773e33a5b31f59d1b8730`.
+Esta retestagem supre a pendência de acesso da Pulveriza 64 registrada na rodada anterior.
+
+| Funcionalidade | Pulveriza 63 | Pulveriza 64 | Isolamento | Evidência | Status |
+| --- | --- | --- | --- | --- | --- |
+| Clientes | Pendente | Cadastro concluído | Pendente | Lista inicial vazia, confirmação de cadastro e uma linha persistida | Homologado pela interface na P64 |
+| Propriedades e talhões | Pendente | Cadastros concluídos | Pendente | Fazenda vinculada ao cliente e talhão de 2 ha vinculado à fazenda | Homologado pela interface na P64 |
+| Aeronaves e equipamentos | Pendente | Dois cadastros concluídos | Pendente | Duas linhas no cadastro compartilhado e no banco | Homologado pela interface na P64 |
+| Ordens de serviço | Pendente | OS de teste criada e aberta | Pendente | Listagem exibiu vínculo com cliente, fazenda e talhão | Homologado pela interface na P64 |
+| Pilotos | Pendente | Formulário acessível | Pendente | O envio cria credenciais e libera uma conta; envio pendente | Pendente |
+| Financeiro e fluxo de caixa | Pendente | Pendente | Pendente | A sessão ficou indisponível antes dos lançamentos fictícios | Bloqueado nesta rodada |
+| Outros módulos, perfis, mobile e fluxo completo | Pendente | Pendente | Pendente | Etapas seguintes à validação multiempresa | Pendente |
+
+O catálogo do Supabase confirmou RLS nas seis tabelas com prefixo `agrodoc_` ou `agrovoo_`, ausência de privilégios CRUD diretos para `anon` e `authenticated` nessas tabelas e quatro políticas restritivas do AgroVoo em `core_logs`. Uma consulta administrativa de leitura confirmou seis registros fictícios da P64. A revisão estática das rotas de cadastros e financeiro encontrou filtros derivados da sessão. A eficácia desse escopo pela interface ainda requer comparação nos dois sentidos com as duas contas.
+
+A tela publicada de Ordens de serviço ainda exibia **MBA DroneGestor**. A configuração do acesso ao navegador interrompeu a rodada antes da troca para a P63. Não houve alterações de aplicação, migrações ou promoção de deploy.
+
 ## Dependências do nome anterior
 
 | Superfície | Identificadores e dependências |
