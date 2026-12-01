@@ -284,3 +284,30 @@ PENDENTE. Não classificar datas alternativas como homologadas até confirmar
 a persistência. O reenvio do PDF P64 manteve uma linha na interface e uma
 linha no catálogo (prevenção de duplicidade sequencial HOMOLOGADA; concorrência
 de uploads continua pendente).
+
+## Continuação P63 — 01/12/2026
+
+Sessão real adm@pulveriza63.com.br confirmada na interface do commit b7b2da4.
+A imagem histórica Mapa_Alameda_04.png carregou (3509x2480) e foi baixada:
+6.255.115 bytes, SHA-256
+8a3fa633c99b6ee22ee783fe797555a99ef0f5e96989c3d90fb9df061e897d4c,
+idêntico ao catálogo. Classificação: CORRIGIDA E RETESTADA após configuração
+das credenciais Preview. Não houve novo OAuth nem desconexão.
+
+| Funcionalidade | Teste | Resultado | Evidência / limites |
+| --- | --- | --- | --- |
+| Drive isolamento inverso | Sessão P63 abriu URLs diretas dos novos PDF, imagem e vídeo P64 (este com download=1) | HOMOLOGADA para esses três recursos | As três respostas foram ok=false / Arquivo não encontrado |
+| Datas financeiras alternativas | Edição de 18a40114-ddde-4d8a-b79d-1f3b202b8233 pela interface publicada b7b2da4 | CORRIGIDA E RETESTADA | SQL confirmou due_date=2026-11-15, competence_date=2026-10-31, amount_cents=123; interface mostrou Vencido |
+| Logout entre abas | Sair em nova aba para trocar de P64 a P63 | CORRIGIDA E RETESTADA | Aba financeira anterior desmontou dados e exibiu A sessão do AgroVoo mudou |
+| Índice OAuth proposto | CI run 46581693261 / job 142417570125 | APROVADA EM TESTES AUTOMATIZADOS | Espera por lock observada; um vencedor e outro 23505; índice produtivo não aplicado |
+| Drive no fluxo operacional | Revisão de pré-voo, conclusão, fechamento e pacote PDF | CORRIGIDA EM CÓDIGO; reteste funcional pendente | Esses consumidores só liam core_logs; passam a unir documentos legados com arquivos Drive synced do mesmo escopo e OS |
+| Mapas no Drive | Interface preparada para usar Drive conectado também em mapa_aplicacao | PENDENTE de publicação/reteste | Mantém fallback Supabase quando não conectado; limite de mapas 10 MB e validação de bytes no servidor; não migra históricos |
+
+A nova consulta compartilhada não transforma anexo em autorização SARPAS, não
+remove verificações oficiais e não altera a regra de fechamento. Ignora envios
+pending/failed e referências sem arquivo confirmado. Erros de banco falham
+fechados; somente ausência da tabela opcional permite continuar com legados.
+Três testes comportamentais adicionais cobrem escopo A/B, escopo pessoal,
+estados e erro do banco. Suíte: 399 casos, 398 aprovados, zero reprovados,
+um ignorado. Build/TypeScript e publicação dessa continuação devem ser
+confirmados no SHA correspondente antes de considerá-la homologada.

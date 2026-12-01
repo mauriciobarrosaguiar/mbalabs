@@ -142,8 +142,8 @@ export function AgroDocDocuments() {
     setError("");
     try {
       let status:{google?:{status?:string}}|null=null;
-      // Evidências de mapa usam a rota privada do Supabase, independentemente do Drive.
-      if(type!=="mapa_aplicacao"){
+      // Prefer the connected company Drive; legacy Supabase maps stay readable.
+      {
         const statusResponse=await fetch("/api/dronegestor/cloud",{cache:"no-store"});
         if(!statusResponse.ok)throw new Error("Não foi possível confirmar o armazenamento escolhido. Tente novamente.");
         status=await statusResponse.json();
@@ -152,7 +152,7 @@ export function AgroDocDocuments() {
       if(type==="mapa_aplicacao" && !/\.(?:jpe?g|png|webp|kml|kmz)$/i.test(file.name)) throw new Error("Mapa: envie JPG, PNG, WebP, KML ou KMZ.");
       if(type!=="mapa_aplicacao" && /\.(?:kml|kmz)$/i.test(file.name)) throw new Error("KML/KMZ devem ser enviados na categoria Mapa da aplicação.");
       if((type==="mapa_aplicacao" || status?.google?.status!=="connected") && file.size > 10*1024*1024) throw new Error("Para o mapa ou armazenamento no Supabase, o limite é 10 MB.");
-      if(status?.google?.status==="connected" && type!=="mapa_aplicacao"){
+      if(status?.google?.status==="connected"){
         setProgress(0);
         await uploadAgroDocToDrive({file,osId:os,category:type,onProgress:setProgress});
       }else{

@@ -1,3 +1,4 @@
+import { agroVooCloudDocuments } from "@/lib/agrovoo-cloud-documents";
 import {normalizeDropletMicrons,normalizeAssistantName} from "@/lib/agrovoo-field-reference";
 import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
@@ -402,9 +403,11 @@ async function validateServerPreflight(
       "A autorização SARPAS desta OS ainda não está registrada no servidor. Peça ao gestor/RT para conferir antes de concluir.",
     );
 
-  const types = new Set(
-    (docsResult.data ?? []).map((row: any) => textValue(row?.detalhes?.tipo)),
-  );
+  const cloudDocs=await agroVooCloudDocuments(admin,{empresaId:current.empresaId,userId:current.usuario.id},osId);
+  const types = new Set([
+    ...(docsResult.data ?? []).map((row: any) => textValue(row?.detalhes?.tipo)),
+    ...cloudDocs.map(doc=>doc.tipo),
+  ]);
   if (!types.has("sisant_certidao"))
     throw new Error("Falta a Certidão SISANT/ANAC vinculada a esta OS.");
   if ((tipoAtividade || "pulverizacao") === "pulverizacao" && !types.has("receituario"))

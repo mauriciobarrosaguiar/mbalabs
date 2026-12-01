@@ -73,14 +73,15 @@ test("AgroVoo: pacote aceita foto pós-voo ou documento de mapa da OS, sem alter
  const server=read("app/api/dronegestor/fechamento/route.ts");
  assert.ok(server.includes('Boolean(mapRow) || types.has("mapa_aplicacao")'));
 });
-test("AgroVoo: campo abre anexo pós-voo diretamente e mapa não depende do Drive",()=>{
+test("AgroVoo: campo abre anexo pós-voo e documentos preferem Drive conectado com fallback legado",()=>{
  const read=path=>readFileSync(new URL("../src/app/apps/dronegestor/"+path,import.meta.url),"utf8");
  const field=read("campo/DroneGuidedFieldMode.tsx");
  assert.ok(field.includes('<DroneMapEvidence fixedPurpose="pos_voo"/>'));
  assert.ok(field.includes('pacote-operacao?osId="+encodeURIComponent(payload.ordemServicoId||"")'));
  assert.ok(field.includes('if(hasPartialPending())return flash("Confirme o encerramento parcial pendente antes de concluir.")'));
  const docs=read("documentos/AgroDocDocuments.tsx");
- assert.match(docs,/if\(type!=="mapa_aplicacao"\)\{\s*const statusResponse=await fetch\("\/api\/dronegestor\/cloud"/);
+ assert.ok(docs.includes('if(status?.google?.status==="connected"){'));
+ assert.ok(!docs.includes('if(status?.google?.status==="connected" && type!=="mapa_aplicacao")'));
 });
 
 test("AgroVoo: extensão do arquivo no formulário admite mapas reais e restringe KML/KMZ à categoria correta",()=>{

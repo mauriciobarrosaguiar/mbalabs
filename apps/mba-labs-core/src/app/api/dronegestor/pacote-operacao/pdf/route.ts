@@ -1,3 +1,4 @@
+import { agroVooCloudDocuments } from "@/lib/agrovoo-cloud-documents";
 import { droneAppliedArea, droneOperationStatusLabel } from "@/lib/dronegestor-operation-summary";
 import { NextRequest, NextResponse } from "next/server";
 import { formatDroneReportDate } from "@/lib/dronegestor-report-date";
@@ -114,9 +115,10 @@ export async function GET(request: NextRequest) {
     const state = obj(details.state);
     const summary = obj(details.summary);
     const mission = obj(state.mission);
-    const docs = docRows
-      .map((r: any) => obj(r.detalhes))
-      .filter((d: any) => text(d.ordemServicoId, 120) === osId);
+    const docs = [
+      ...docRows.map((r: any) => obj(r.detalhes)).filter((d: any) => text(d.ordemServicoId, 120) === osId),
+      ...await agroVooCloudDocuments(admin,c,osId),
+    ];
     const sarpas = obj(
       sarpasRows.find((r: any) => text(r?.detalhes?.ordemServicoId, 120) === osId)?.detalhes,
     );
