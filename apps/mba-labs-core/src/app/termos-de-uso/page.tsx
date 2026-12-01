@@ -79,7 +79,17 @@ const sections = [
     paragraphs: [
       "Estes Termos são regidos pela legislação brasileira. A versão vigente estará publicada nesta página e poderá ser atualizada para refletir mudanças legais, técnicas ou operacionais."
     ]
-  }
+  },
+{
+  "title": "11. Google Drive no AgroVoo",
+  "paragraphs": [
+    "A integração com o Google Drive é opcional e depende de autorização OAuth do responsável pela conta. Ao conectá-la, o usuário autoriza o AgroVoo a identificar a conta (openid e email) e operar arquivos disponíveis ao aplicativo com o escopo drive.file, para organizar documentos e evidências das operações.",
+    "O responsável deve ter legitimidade para armazenar e disponibilizar os documentos à sua equipe. Os usuários autorizados da empresa ou do profissional poderão consultar os arquivos conforme suas permissões no AgroVoo. A autorização não transfere a propriedade dos arquivos à MBA Labs.",
+    "O usuário deve manter espaço disponível no Drive, proteger sua Conta Google e conservar cópias dos documentos necessários. Quotas, indisponibilidade, revogação, exclusão de arquivos no Drive e mudanças nas APIs podem interromper envios, visualizações e downloads. A conexão não constitui garantia de backup permanente nem de regularidade documental da operação agrícola.",
+    "A desconexão no AgroVoo remove os tokens locais e tenta revogar a autorização no Google; a revogação também pode ser feita em https://myaccount.google.com/connections. Documentos e histórico não são apagados automaticamente. A exclusão no Drive deve ser realizada pelo responsável; pedidos relativos aos dados da MBA Labs podem ser enviados a contato@mbalabs.com.br.",
+    "O tratamento dos dados Google segue a Política de Privacidade da MBA Labs e a Política de Dados do Usuário dos Serviços de API do Google, incluindo os requisitos de Uso Limitado."
+  ]
+}
 ];
 
 export default function TermsPage() {
@@ -88,7 +98,7 @@ export default function TermsPage() {
       eyebrow="Documentos legais"
       title="Termos de Uso"
       description="Regras aplicáveis ao acesso e à utilização dos sistemas, integrações e serviços disponibilizados pela MBA Labs."
-      updatedAt="29 de julho de 2026"
+      updatedAt="1 de dezembro de 2026"
       sections={sections}
     />
   );
