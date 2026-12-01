@@ -75,7 +75,19 @@ const sections = [
     paragraphs: [
       "Esta Política poderá ser atualizada para refletir mudanças legais, técnicas ou operacionais. A versão vigente estará sempre publicada nesta página com a data da última atualização."
     ]
-  }
+  },
+{
+  "title": "10. Google Drive no AgroVoo",
+  "paragraphs": [
+    "O AgroVoo é o sistema da MBA Labs para gestão de operações com drones agrícolas. Sua integração opcional com o Google Drive organiza documentos e evidências enviados pelo usuário, como PDFs, fotos e vídeos, em pastas vinculadas à empresa ou ao profissional.",
+    "Solicitamos openid e email para identificar a conta autorizada, pelo identificador Google e e-mail, e https://www.googleapis.com/auth/drive.file para criar pastas e enviar, consultar, visualizar e baixar os arquivos disponibilizados ao aplicativo. Esse escopo não concede acesso geral a todos os arquivos do Drive.",
+    "Tratamos o conteúdo dos arquivos durante transferência e visualização, além de nome original, tipo, tamanho, identificadores de arquivo e pasta, vínculo com a operação, integridade e estado do envio. Guardamos metadados e registros de operação na infraestrutura da MBA Labs; arquivos enviados pela integração ficam na conta Google Drive autorizada. Documentos históricos podem permanecer no provedor em que foram originalmente armazenados.",
+    "Tokens de acesso e renovação são armazenados criptografados para permitir as operações autorizadas e renovar o acesso enquanto a conexão estiver válida. A senha Google não é recebida pela MBA Labs. O acesso pelo AgroVoo depende das permissões de usuário e do vínculo com a empresa ou profissional.",
+    "Usamos os dados Google exclusivamente para fornecer e melhorar as funcionalidades solicitadas pelo usuário. Não os vendemos, não os usamos para publicidade e não os usamos para treinar modelos generalistas de inteligência artificial. Transferências se limitam aos fornecedores necessários à operação, às ações autorizadas pelo usuário e às hipóteses legais descritas nesta Política.",
+    "Você pode desconectar o Google Drive na central de armazenamento do AgroVoo ou revogar o acesso em https://myaccount.google.com/connections. A desconexão remove os tokens locais e tenta revogar a autorização no Google; se houver falha de rede, conclua a revogação na Conta Google. Isso interrompe novos acessos pela conexão, mas não apaga automaticamente arquivos do Drive, documentos históricos ou registros da plataforma.",
+    "Para excluir arquivos da conta Google, use o próprio Drive. Para solicitar exclusão dos dados mantidos pela MBA Labs, envie o pedido a contato@mbalabs.com.br, identificando a conta e a empresa. Dados serão eliminados quando cabível, preservando apenas o necessário a obrigações legais, segurança e exercício de direitos. A revogação não elimina cópias previamente baixadas por usuários autorizados."
+  ]
+}
 ];
 
 export default function PrivacyPolicyPage() {
@@ -84,7 +96,7 @@ export default function PrivacyPolicyPage() {
       eyebrow="Documentos legais"
       title="Política de Privacidade"
       description="Como a MBA Labs coleta, utiliza, protege e permite o controle dos dados tratados em seus sistemas e integrações."
-      updatedAt="29 de julho de 2026"
+      updatedAt="1 de dezembro de 2026"
       sections={sections}
     />
   );
