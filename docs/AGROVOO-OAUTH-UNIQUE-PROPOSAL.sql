@@ -1,6 +1,10 @@
 -- PROPOSTA PARA REVISÃO. NÃO EXECUTADA. NÃO É UMA MIGRATION APLICADA.
 -- Requer autorização do proprietário antes de executar.
--- Pré-condições: revisar conflitos existentes e preparar o callback para tratar
+-- Pré-condições: provisionar RPC de AGROVOO-OAUTH-BIND-PROPOSAL.sql com
+-- autorização separada; publicar e verificar callback compatível. Transferência
+-- autorizada limpa subject/credenciais da origem na mesma transação da associação
+-- do destino, sem mover históricos. Disconnect comum continua reservando subject.
+-- Revisar conflitos existentes e preparar o callback para tratar
 -- SQLSTATE 23505 como conta Google já vinculada, sem expor detalhes do banco.
 -- A conta Google permanece exclusiva mesmo se a conexão estiver desconectada,
 -- conforme a checagem de aplicação atual. Não apaga ou altera documentos.
