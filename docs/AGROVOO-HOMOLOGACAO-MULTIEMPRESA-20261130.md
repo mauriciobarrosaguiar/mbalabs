@@ -559,3 +559,17 @@ agrovoo-responsive-20261201 e agrovoo-responsive-before-fix-20261201 sob
 docs/evidencias. Não equivale a Preview autenticado, expiração real de token,
 cache/PWA offline, todos os módulos ou aparelho físico. Nenhum banco,
 migration, credencial, variável, conexão OAuth, merge ou produção alterados.
+
+
+## Regressão final — 01/12/2026, referência e5b2c6f
+
+TypeScript e build aprovados. Automação consolidada sem OAuth: 405 aprovados,
+zero falhas funcionais pendentes, um ignorado por ausência do modelo MAPA original.
+Prebuild: 136 testes Cotações aprovados. Corrigido somente o executor test:agrodoc
+para transform-types: strip-only não suportava a rota do teste operacional;
+reexecutado apenas esse teste (1/1 aprovado), sem repetir a suíte ampla.
+Preview da branch redirecionou para login; sessões administrador/piloto ausentes,
+logo 360/1366 px, cabeçalho, navegação e recuperação reais NÃO homologados.
+Não repetidos 80 testes visuais, 124 requisições ou OAuth. Sem alterações de banco,
+migrations, credenciais ou produção. Impedimentos comerciais e limites detalhados
+em docs/AGROVOO-REGRESSAO-FINAL-20261201.md. Sem merge/promoção.

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:cotacoes": "node --experimental-strip-types --test tests/cotacoes-*.test.mjs",
     "prebuild": "npm run test:cotacoes",
-    "test:agrodoc": "node --experimental-strip-types --test tests/dronegestor-*.test.mjs",
+    "test:agrodoc": "node --experimental-transform-types --test tests/dronegestor-*.test.mjs",
     "test:agrodoc:visual": "playwright test --config=playwright.agrodoc.config.ts"
   },
   "dependencies": {
