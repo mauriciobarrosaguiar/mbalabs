@@ -577,14 +577,19 @@ em docs/AGROVOO-REGRESSAO-FINAL-20261201.md. Sem merge/promoção.
 
 ## Homologação funcional no navegador — P63 — 01/12/2026
 
-Rodada real com login seguro de Administrador da empresa P63, base remota 082e205.
-Matriz granular em [AGROVOO-UI-P63-20261201.md](AGROVOO-UI-P63-20261201.md).
-Menus principais visitados; CRUD de cliente, criação integrada propriedade/talhão/OS,
-cancelamento da OS descartável, despesa de R$1,23 criada/editada/liquidada, downloads
-financeiros, upload/download de PDF fictício, imagem histórica, calculadoras e
-preferências Piloto Pro comprovados pela UI. Apenas rótulos antigos comprovados
-corrigidos; reteste publicado da correção ainda pendente. Mobile e fluxos sem
-operações elegíveis permanecem bloqueados; demais ações não testadas estão pendentes.
-Modelo MAPA 2026 informado pela UI: não valida o arquivo nem remove o bloqueio de
-exportar documentos oficiais com perfil fictício. Nenhum outro perfil iniciado,
-nenhuma produção, migration, OAuth, credencial, build ou suíte repetida.
+Rodada real com login seguro de Administrador da empresa P63. Base 082e205,
+Preview inicial READY e SHA exato confirmados pelo provedor. Matriz granular em
+[AGROVOO-UI-P63-20261201.md](AGROVOO-UI-P63-20261201.md).
+CRUD de cliente, criação integrada propriedade/talhão/OS, cancelamento da OS
+sem execução, despesa R$1,23 criada/editada/liquidada, relatórios e arquivos
+CSV/XLSX/PDF com conteúdo conferido; PDF fictício enviado/baixado com SHA-256
+idêntico; imagem histórica carregada; calculadoras e preferências Piloto Pro
+comprovados pela UI. Não equivale à homologação integral/comercial do perfil.
+Correções exclusivamente textuais comprovadas em Gestão/Histórico/Fichas/Ajuda,
+commit 38556b4, deployment dpl_6mWwA7zGtwivwHxfSy5XBFESm9PF READY, SHA confirmado,
+quatro telas retestadas no navegador autenticado. Mobile sem controle de viewport,
+fluxos sem operações elegíveis e demais ações não exercitadas permanecem
+bloqueados/pendentes na matriz. Modelo MAPA informado pela UI, não exportado nem
+validado como autêntico; proibição de fabricar documento oficial preservada.
+Somente P63, sem outro perfil, SQL, produção, migrations, OAuth, credenciais,
+merge ou repetição de suítes/build local; deploy automático somente do Preview.
