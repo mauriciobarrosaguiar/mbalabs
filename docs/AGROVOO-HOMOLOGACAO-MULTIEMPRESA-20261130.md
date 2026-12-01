@@ -539,3 +539,23 @@ para no bloqueio à identificação fictícia, sem trocar IDs, alterar status pa
 seguir ou substituir guardas. Continuidade completa/UI/Drive real/MAPA oficial
 permanecem não homologados. Não repetido treinamento do piloto. OAuth intacto;
 nenhuma nova conexão, RPC, variável, merge ou publicação produtiva.
+
+## Responsividade e estabilidade — 01/12/2026, continuação do 347d5ee
+
+Matriz final local automatizada: administrador/piloto, larguras 360, 390, 768,
+1024, 1366 e 1920; dois contextos Chromium reutilizados; 80 verificações,
+zero erros e zero requisições de escrita. Componentes e CSS reais, respostas
+HTTP/Next adapters de fixture, sem sessão real ou backend conectado. Testados
+encaixe/rolagem, menu móvel, formulário de cliente, modal cancelado, tabela,
+abas/seletor de OS, offline/online, reload/localStorage e 401 simulado/retomada.
+
+Falha visual comprovada e única correção: cabeçalho do piloto em 360 px
+sobrepunha Piloto e Online. Nome visual da conta oculto abaixo de 390 px,
+preservado em aria-label. Regressão da matriz com medição passou. Demais
+suítes aprovadas, operacional, financeiro e OAuth não repetidos.
+
+Detalhes e limites: docs/AGROVOO-RESPONSIVIDADE-20261201.md; evidências em
+agrovoo-responsive-20261201 e agrovoo-responsive-before-fix-20261201 sob
+docs/evidencias. Não equivale a Preview autenticado, expiração real de token,
+cache/PWA offline, todos os módulos ou aparelho físico. Nenhum banco,
+migration, credencial, variável, conexão OAuth, merge ou produção alterados.
