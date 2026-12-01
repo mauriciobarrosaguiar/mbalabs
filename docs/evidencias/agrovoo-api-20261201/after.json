@@ -1,0 +1,42 @@
+[
+  {
+    "tabela": "core_logs",
+    "linhas": 84,
+    "fingerprint": "f6f3d0715f79e1dde5fc9be66a8b59a1"
+  },
+  {
+    "tabela": "agrodoc_cloud_files",
+    "linhas": 10,
+    "fingerprint": "a6802665d161455a777dc08bc830343a"
+  },
+  {
+    "tabela": "agrodoc_cloud_folders",
+    "linhas": 14,
+    "fingerprint": "19e7b467689385bd96b8e764b55f5598"
+  },
+  {
+    "tabela": "agrodoc_cloud_events",
+    "linhas": 24,
+    "fingerprint": "be4c9159357262b46dc8873dfe582e01"
+  },
+  {
+    "tabela": "agrovoo_finance_entries",
+    "linhas": 6,
+    "fingerprint": "283c02ffd50ed9a6519c3d0f8354e7f7"
+  },
+  {
+    "tabela": "agrovoo_finance_audit",
+    "linhas": 11,
+    "fingerprint": "a2c0bccb547d7502ed3ca330b37d8b07"
+  },
+  {
+    "tabela": "core_usuarios",
+    "linhas": 6,
+    "fingerprint": "74f34d148e7226a3fbf534bebd28e379"
+  },
+  {
+    "tabela": "core_usuario_app_permissoes",
+    "linhas": 6,
+    "fingerprint": "fcc4cf169a7fbeb9fa831db27d92dff1"
+  }
+]

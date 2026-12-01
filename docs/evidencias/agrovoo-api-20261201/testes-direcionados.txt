@@ -1,0 +1,46 @@
+(node:12) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/agrovoo-preflight-rules.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ AgroVoo: falta de anexo documental não bloqueia checklist físico (1.023581ms)
+✔ AgroVoo: ausência total de conferência física não libera (0.172807ms)
+✔ AgroVoo: pendência documental permanece visível mas não impede início (0.223522ms)
+✔ AgroVoo: autorização SARPAS e GPS continuam requisitos operacionais (0.167889ms)
+✔ AgroVoo: transição real da OS usa a mesma regra documental do pré-voo (0.718538ms)
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/cadastros/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ fazenda: vínculo externo responde 404 sem escrita (7.56744ms)
+✔ talhao: vínculo externo responde 404 sem escrita (0.879257ms)
+✔ os: vínculo externo responde 404 sem escrita (0.935421ms)
+✔ partial API reuses requestId and never counts an acknowledgement twice (1.837061ms)
+✔ finalization validates the cumulative checkpoint before closing the field (0.67945ms)
+✔ OS lifecycle retains campo_concluido and blocks changes to hectares after beginning (0.555556ms)
+✔ pilot OS cards display only confirmed partial totals from server (0.972876ms)
+✔ lost acknowledgement freezes exact partial payload and prevents stale edits (1.683453ms)
+✔ new field completion is tied to a started OS and idempotent operation ID (0.709645ms)
+✔ conflict resolution must not overwrite pending partial checkpoint (1.637084ms)
+(node:15) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/cadastros/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ pilot cliente listing includes only relations of assigned OS and omits private fields (7.928457ms)
+✔ pilot fazenda listing includes only relations of assigned OS and omits private fields (1.04276ms)
+✔ pilot talhao listing includes only relations of assigned OS and omits private fields (0.724577ms)
+✔ pilot with no assigned OS receives empty related registries; manager keeps company registries (1.172553ms)
+✔ OS listing still includes only assigned OS and POST is rejected for pilot before write (1.818934ms)
+(node:21) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/agrovoo-qa-negative-cases.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ executor é inacessível em produção, sem sessão, sem app ou fora dos tenants fictícios (2.240272ms)
+✔ matriz é fechada em endpoints internos e sem OAuth (1.390579ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 498.522057

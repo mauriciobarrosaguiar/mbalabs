@@ -360,3 +360,62 @@ Próxima pendência de permissões: ensaio HTTP real de mutações negativas, co
 captura de status e ausência de efeitos, se for solicitado escopo adicional.
 As pendências históricas fora desta matriz continuam como registradas.
 Não avançar automaticamente para outra fase.
+
+
+## Segurança HTTP negativa — 01/12/2026
+
+Continuação exclusiva da PR #210, sem auditoria geral. Reteste da administração
+no Preview 423ef54 confirmou Administração do AgroVoo, Voltar ao AgroVoo,
+Cadastrar empresa no AgroVoo, Acesso ao AgroVoo e, após selecionar P64,
+Salvar acesso ao AgroVoo e Cadastrar administrador no AgroVoo. Nenhum formulário
+administrativo foi enviado e nenhum nome cadastrado de empresa foi modificado.
+
+Foi adicionado executor parametrizado em /apps/agrovoo/qa-api, fechado no servidor
+para VERCEL_ENV=preview, sessão ativa, app liberado e IDs fictícios P63/P64.
+Não contém credenciais, proxy privilegiado ou desvio de autorização: o navegador
+faz fetch same-origin nas APIs originais, com a sessão real. Só envia fixtures
+fixas; interrompe se receber status menor que 400. Produção recebe notFound.
+Os testes cobrem essa guarda; não houve visita a produção para ensaiar mutação.
+
+| Conta / direção | Requisições reais | Resultado |
+| --- | --- | --- |
+| P63 para P64, caef0d0 | 19 | Todas recusadas; 17 com status esperado, duas criações externas responderam 500 |
+| P63 para P64, a3c1fa2 | 2 retestes, somente falhas | Criações de fazenda/OS externas passaram a 404 |
+| P64 para P63, a3c1fa2 | 19 | Todas com status esperado |
+| Gestor P63, a3c1fa2 | 25 | Todas com status esperado, incluindo financeiro e criação/edição de funcionários proibidos |
+| RT P63, a3c1fa2 | 25 | Todas com status esperado |
+| Piloto Pedro P63, a3c1fa2 | 34 | Todas com status esperado, incluindo cadastros/OS administrativos, regularização, encerramento e anexo em OS de outro responsável |
+
+124 requisições HTTP reais no total; nenhuma aceita. Os dois erros de classificação
+500 foram corrigidos e retestados, sem relaxar o escopo. RegistryRelationNotFound
+faz vínculos ausentes/inativos/externos retornarem 404; erros inesperados de
+banco continuam 500. Nenhum acesso cruzado de escrita foi confirmado.
+Preview corrigido: a3c1fa2ae391b8c5065d8e97bf33d759b71f3b7a,
+deployment dpl_3g9ZeSGCzMh8s7c5RVTzQ9PbwFrV READY, sem promoção produtiva.
+
+Cobertura: criação com relacionamento externo, edição/inativação de cliente e
+OS, dados complementares de OS, POST multipart de documento, início/reinício/
+confirmação/chunk de upload externo, criação financeira com OS externa, edição
+e cancelamento financeiro por ID externo; restrições adicionais de papéis.
+PATCH/DELETE de documentos e DELETE físico financeiro/arquivo Drive retornaram
+405 porque esses métodos não estão implementados. Isso é método indisponível,
+não prova de uma regra de autorização por perfil. O cancelamento lógico
+financeiro foi testado por PATCH. Não se declara cobertura de todo endpoint,
+concorrência, acesso direto a bytes no provedor ou exclusão física implementada.
+
+Antes, após o primeiro lote e depois de todos os lotes: contagens e MD5 do
+conteúdo JSONB integral das oito tabelas do escopo P63/P64 permaneceram iguais:
+core_logs 84, cloud_files 10, cloud_folders 14, cloud_events 24,
+finance_entries 6, finance_audit 11, core_usuarios 6, permissões 6.
+Isso confirma ausência de alterações persistidas nessas tabelas durante as
+tentativas; não é inspeção independente dos bytes no Google Drive/Supabase.
+
+Evidências em docs/evidencias/agrovoo-api-20261201/: http-results.json registra
+conta, SHA, caso, status e resposta HTTP real; before.json e after.json guardam
+contagens/hashes; snapshot.sql reproduz a consulta somente de leitura.
+A definição de cada requisição está em src/lib/agrovoo-qa-negative-cases.ts.
+Validação local: 22 testes direcionados aprovados, zero falhas/ignorados;
+TypeScript aprovado. Não repetido build local completo; Vercel compilou apenas
+os Previews necessários ao executor e à correção. Etapa encerrada. Não avançar
+para OAuth. Sem migrations, novo Supabase, credenciais novas, mudança em dados
+reais, desconexão Drive, merge ou publicação produtiva.
