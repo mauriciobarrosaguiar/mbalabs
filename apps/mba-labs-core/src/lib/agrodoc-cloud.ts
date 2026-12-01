@@ -83,7 +83,11 @@ export async function googleTokens(values: Record<string,string>) {
     body: new URLSearchParams({ ...values, client_id: config.clientId, client_secret: config.clientSecret })
   });
   const result = await response.json().catch(() => ({})) as Record<string,any>;
-  if (!response.ok || !result.access_token) throw new CloudError("Autorização Google não concluída. Revise consentimento e credenciais.", 502);
+  if (!response.ok || !result.access_token) {
+    if (values.grant_type === "refresh_token" && result.error === "invalid_grant")
+      throw new CloudError("A autorização Google expirou ou foi revogada. Reconecte a conta original para renovar a permissão.", 401);
+    throw new CloudError("Autorização Google não concluída. Revise consentimento e credenciais.", 502);
+  }
   return result;
 }
 export async function googleAccessToken(context: CloudContext) {
@@ -96,6 +100,8 @@ export async function googleAccessToken(context: CloudContext) {
   const refreshed = await googleTokens({ grant_type: "refresh_token", refresh_token: decryptCloud(connection.refresh_token_encrypted) });
   const { data: saved, error } = await cloudDb().from("agrodoc_cloud_connections").update({
     access_token_encrypted: encryptCloud(String(refreshed.access_token)),
+    ...(typeof refreshed.refresh_token === "string" && refreshed.refresh_token.trim()
+      ? { refresh_token_encrypted: encryptCloud(refreshed.refresh_token) } : {}),
     token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString(),
     updated_at: new Date().toISOString()
   }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id)
