@@ -1,5 +1,7 @@
 """Run only against the disposable CI database; never a Supabase project."""
 import os
+import sys
+import runpy
 import subprocess
 import time
 from pathlib import Path
@@ -10,6 +12,14 @@ if os.environ.get("PGDATABASE") != "agrovoo_oauth_ci":
 def query(sql, check=True):
     return subprocess.run(["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-c", sql],
                           text=True, capture_output=True, check=check)
+
+# Opt-in: reuse the same disposable DB, psql processes and query helper.
+# Does not execute the previous index-only test or the 15 approved unit tests.
+if sys.argv[1:] == ["--transactional"]:
+    if os.environ.get("PGHOST") not in ("127.0.0.1", "localhost"):
+        raise SystemExit("Transactional tests require a loopback disposable server")
+    runpy.run_path("scripts/qa/agrovoo-oauth-transactional.py", init_globals={"query": query})
+    raise SystemExit(0)
 
 # Minimal fixture, not a productive schema migration.
 query("""CREATE TABLE public.agrodoc_cloud_connections (

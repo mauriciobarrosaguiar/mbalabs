@@ -1,0 +1,75 @@
+{
+  "tested_commit": "e3a93f292bc80341ea5df6b6399385551b5d44f0",
+  "server_version": "16.11",
+  "client_version": "psql 17.12",
+  "environment": "disposable loopback PostgreSQL; no production access",
+  "command": "python3 scripts/qa/agrovoo-oauth-concurrency.py --transactional",
+  "approved_15_tests_repeated": false,
+  "cases": [
+    {
+      "case": "exclusive_bind",
+      "phase": "without_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "loser_sqlstate": "23505"
+    },
+    {
+      "case": "same_grant_concurrent_replay",
+      "phase": "without_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "single_transfer": true
+    },
+    {
+      "case": "rollback_releases_grant_to_waiter",
+      "phase": "without_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "no_rolled_back_events": true
+    },
+    {
+      "case": "write_failure_atomic_rollback",
+      "phase": "without_index",
+      "result": "PASS",
+      "sqlstate": "22P02",
+      "source_history_and_events_unchanged": true,
+      "grant_reusable_after_rollback": true
+    },
+    {
+      "case": "exclusive_bind",
+      "phase": "with_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "loser_sqlstate": "23505"
+    },
+    {
+      "case": "same_grant_concurrent_replay",
+      "phase": "with_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "single_transfer": true
+    },
+    {
+      "case": "rollback_releases_grant_to_waiter",
+      "phase": "with_index",
+      "result": "PASS",
+      "independent_backends": true,
+      "advisory_wait": true,
+      "no_rolled_back_events": true
+    },
+    {
+      "case": "write_failure_atomic_rollback",
+      "phase": "with_index",
+      "result": "PASS",
+      "sqlstate": "22P02",
+      "source_history_and_events_unchanged": true,
+      "grant_reusable_after_rollback": true
+    }
+  ],
+  "cleanup": "fixture tables/function dropped and disposable server stopped"
+}
