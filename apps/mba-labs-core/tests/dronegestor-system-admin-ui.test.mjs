@@ -13,8 +13,8 @@ test('administração renderiza navegação interna sem links para /admin da MBA
  code=code.replace(/from "react\/jsx-runtime"/g,`from ${JSON.stringify(jsxUrl)}`).replace(/from "react"/g,`from ${JSON.stringify(reactUrl)}`).replace(/from "next\/link"/g,`from ${JSON.stringify(linkModule)}`);
  const {DroneSystemAdministration}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
  const html=renderToStaticMarkup(React.createElement(DroneSystemAdministration));
- assert.match(html,/Administração do DroneGestor/);assert.match(html,/Cadastrar empresa no DroneGestor/);
+ assert.match(html,/Administração do AgroVoo/);assert.match(html,/Cadastrar empresa no AgroVoo/);
  const links=[...html.matchAll(/href="([^"]+)"/g)].map(match=>match[1]);
- assert.ok(links.length>0);assert.ok(links.every(href=>href.startsWith('/apps/dronegestor')));
+ assert.ok(links.length>0);assert.ok(links.every(href=>href.startsWith('/apps/agrovoo')));
  assert.doesNotMatch(html,/href="\/admin\//);
 });

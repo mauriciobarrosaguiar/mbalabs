@@ -311,3 +311,52 @@ Três testes comportamentais adicionais cobrem escopo A/B, escopo pessoal,
 estados e erro do banco. Suíte: 399 casos, 398 aprovados, zero reprovados,
 um ignorado. Build/TypeScript e publicação dessa continuação devem ser
 confirmados no SHA correspondente antes de considerá-la homologada.
+
+
+## Perfis restantes — 01/12/2026, modo econômico
+
+Escopo encerrado nesta rodada: gestor operacional, responsável técnico e
+administrador global. Piloto Pedro, treinamento, Drive A/B, mapas e financeiro
+funcional anteriores não foram repetidos. Referência da interface:
+`39f2aa2a3bcc023349783667d044de5aec11c8a8`, Preview
+`dpl_F2JTqUg32P8mrYDQeyEuZodj1VgD`, READY confirmado por metadados Vercel.
+URL: https://mbalabs-git-feat-agrovoo-h-8ed671-emsgenericosto-3419s-projects.vercel.app
+
+| Perfil existente | Interface e acesso autorizado observado | Bloqueios observados na sessão real |
+| --- | --- | --- |
+| Gestor: e2e.gestor.dronegestor@example.invalid | Identidade HOMOLOGAÇÃO P63 - Gestor operacional; painel com 3 OS, 3 clientes, 2 propriedades e 2 talhões; grupos de menus expandidos; conferência acessível; equipe e pilotos carregados, Pedro/João listados e vínculo de piloto à OS disponível | Financeiro e administração global ausentes do menu; URL financeira redirecionou ao painel; URL administrativa redirecionou para fora da área; GET /api/dronegestor/financeiro retornou Financeiro restrito à administração da empresa; GET /api/dronegestor/administracao retornou Esta área é exclusiva do gestor do sistema |
+| RT: e2e.rt.dronegestor@example.invalid | Identidade E2E RT DroneGestor; painel e menus de gestão; conferência carregada, sem operações finalizadas em dezembro; relatório MAPA abriu com 0 operações aprovadas; configurações carregadas | Páginas financeira e global redirecionaram ao painel; mesmas negações nas duas APIs; GET /api/dronegestor/empresa/usuarios recusou cadastro de funcionários |
+| Global: mauriciobarrosaguiar@gmail.com | Login confirmou Admin Master; menus Financeiro e Administração do sistema presentes; tela administrativa listou empresas; seleção da P64 carregou vínculo e administrador já existente; GET /api/dronegestor/administracao retornou ok=true | Financeiro retornou disabled=true fora da allowlist Preview; API de funcionários recusou empresa ativa sem liberação do app; OS P63 45737de4-38ef-4af0-bdd1-ddd5a8ac6c6d e seu PDF histórico foram recusados por escopo, inclusive no GET de documentos |
+
+As contas gestor/RT mantêm tipo global usuario e perfil específico do aplicativo,
+confirmados por consulta administrativa somente de leitura. Login das três contas
+feito pelo formulário seguro, sem criar credenciais nem alterar permissões.
+A conta global Hotmail bloqueada não foi usada ou desbloqueada.
+
+Correção limitada ao achado da tela administrativa: textos exibidos passam de
+DroneGestor para AgroVoo e retorno aponta para /apps/agrovoo. Endpoints, catálogo,
+papéis e registros existentes preservados. Renderização corrigida validada em
+automação; o reteste visual da correção no novo Preview fica separado dos
+resultados funcionais acima, obtidos no SHA de referência.
+
+Validação direcionada: TypeScript aprovado (npm run typecheck, exit 0);
+96 testes aprovados, zero falhas/ignorados, em nove
+arquivos de testes de papéis, páginas, empresa, administração, MAPA, inatividade
+e financeiro. Os três novos testes executam handlers reais com sessão/banco
+simulados: GET/POST/PATCH financeiro recusados para gestor e RT com perfil do app;
+sessão ausente/inativa recusada; super_admin não contorna allowlist Preview.
+POST/PATCH e efeitos de escrita são aprovação automatizada, não ensaio HTTP
+real de mutação. As APIs GET acima foram observadas no navegador autenticado;
+seus códigos HTTP não foram capturados, portanto as mensagens não são usadas
+como prova independente de status numérico. Evidência da execução em
+`docs/evidencias/agrovoo-perfis-20261201/testes-direcionados.txt`.
+
+Não houve escrita de operações, novos usuários, mudanças de acesso/contrato,
+migrations, desconexão Drive, merge ou publicação produtiva. Build completo
+não repetido: alteração de aplicação limitada a textos e link; teste de
+renderização direcionado executado. Não se declara nova homologação de CRUD,
+relatório oficial, OAuth, mobile ou de todos os endpoints por esta matriz.
+Próxima pendência de permissões: ensaio HTTP real de mutações negativas, com
+captura de status e ausência de efeitos, se for solicitado escopo adicional.
+As pendências históricas fora desta matriz continuam como registradas.
+Não avançar automaticamente para outra fase.
