@@ -140,3 +140,33 @@ test("financeiro de preview usa allowlist de empresas sem habilitar produção",
  assert.ok(source.includes('process.env.VERCEL_ENV==="preview" ? !previewOnly : process.env.AGROVOO_FINANCE_ENABLED!=="true"'));
  assert.ok(source.includes('.includes(s.profile.empresa_id!)'));
 });
+
+for(const status of [401,403,404,422]){
+ test(`Drive interrompe HTTP ${status} preservando erro e envio em cada fase`,async()=>{
+  const original=globalThis.fetch;
+  const file=new File([new Uint8Array(128)],"evidencia.pdf",{lastModified:1});
+  for(const phase of ["chunk","probe","duplicate","complete","restart"]){
+   const calls=[];
+   const message=`Recusa ${status} em ${phase}`;
+   globalThis.fetch=async(_url,opts)=>{
+    const body=opts.method==="POST"?JSON.parse(opts.body):null;
+    const action=body?.action||(opts.headers["Content-Range"].startsWith("bytes */")?"probe":"chunk");
+    calls.push(action);
+    if(action==="start")return Response.json({ok:true,id:"11111111-1111-4111-8111-111111111111",status:"pending",duplicate:["probe","duplicate","restart"].includes(phase)});
+    if(action==="complete" && ["probe","restart"].includes(phase) && calls.filter(x=>x==="complete").length===1)
+     return Response.json({ok:false,error:"Ainda pendente"},{status:409});
+    if(action==="probe" && phase==="restart")return Response.json({ok:true,expired:true});
+    if((action==="chunk" && phase==="chunk") || (action==="probe" && phase==="probe") ||
+       (action==="complete" && ["duplicate","complete","restart"].includes(phase)))
+     return Response.json({ok:false,error:message},{status});
+    if(action==="chunk")return Response.json({ok:true,position:file.size});
+    assert.fail(`Requisição inesperada após recusa: ${phase}/${action}`);
+   };
+   try{
+    await assert.rejects(uploadAgroDocToDrive({file,osId:"test-os",category:"outro"}),e=>e.message===message);
+    const expected={chunk:["start","chunk"],probe:["start","complete","probe"],duplicate:["start","complete"],complete:["start","chunk","complete"],restart:["start","complete","probe","complete"]};
+    assert.deepEqual(calls,expected[phase],phase);
+   }finally{globalThis.fetch=original;}
+  }
+ });
+}

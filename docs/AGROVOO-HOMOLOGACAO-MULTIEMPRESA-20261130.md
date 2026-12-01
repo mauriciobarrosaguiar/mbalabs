@@ -419,3 +419,43 @@ TypeScript aprovado. Não repetido build local completo; Vercel compilou apenas
 os Previews necessários ao executor e à correção. Etapa encerrada. Não avançar
 para OAuth. Sem migrations, novo Supabase, credenciais novas, mudança em dados
 reais, desconexão Drive, merge ou publicação produtiva.
+
+## Retomada — uploads interrompidos, 01/12/2026
+
+Estado inicial conferido no GitHub e no checkout limpo: PR #210 aberta, draft,
+sem merge; branch feat/agrovoo-homologacao-multiempresa-20261130,
+HEAD 348be32fc2aad44d766e8b5b5501392397bac137. O último commit já tratava
+invalid_grant e preservação de refresh token rotacionado, mas ainda não tinha
+checkpoint nesta matriz. Não foram repetidas as 124 requisições reais anteriores.
+Nenhum AGENTS.md encontrado no caminho da aplicação; o AGENTS.md de Cotações
+está fora do escopo alterado.
+
+Achado reproduzível em código: o cliente de upload descartava o status HTTP
+nos erros e capturava recusas permanentes como falha de transporte. Em particular,
+401/403/404/422 durante bloco, consulta de posição ou confirmação podiam disparar
+novas confirmações/consultas e ocultar a mensagem original. A correção preserva o
+status e interrompe tentativas para erros 4xx, exceto 408/409/429. Estes últimos
+continuam no fluxo limitado existente para timeout, estado ainda pendente e
+limitação temporária. Nenhum arquivo, vínculo, token ou registro é excluído.
+
+| Camada | Resultado desta retomada |
+| --- | --- |
+| Automação do cliente | 15 testes aprovados; quatro novos casos percorrem cinco fases cada (20 combinações de 401/403/404/422 em bloco, consulta, duplicado, confirmação e sessão expirada); verificam mensagem original e sequência exata sem reinício posterior |
+| Retomada de rede | Teste existente aprovado: resposta perdida após bloco recebido consulta posição e não repete bloco confirmado |
+| Renovação de token do HEAD anterior | Seis testes direcionados aprovados, incluindo invalid_grant, indisponibilidade temporária, compare-and-set e rotação; provedor e banco simulados |
+| TypeScript | npm run typecheck aprovado, exit 0 |
+| Interface desta correção | PENDENTE; Preview abriu /login?next=%2Fapps%2Fagrovoo, sem sessão nesta execução |
+| Produção e banco | Nenhuma migration, DML, novo Supabase, autorização Google, mudança de permissões, merge ou promoção produtiva |
+
+Total direcionado: 21 testes, zero falhas, zero ignorados. Build completo e
+suíte geral não repetidos. Os resultados automatizados não homologam perda
+real de conexão, troca de aparelho, Android ou bytes no provedor.
+
+Próxima ação exata: confirmar o deployment Preview do commit que contém esta
+seção; autenticar adm@pulveriza63.com.br no Preview e usar somente uma OS fictícia
+já registrada para retestar upload interrompido/retomada. Não provocar revogação
+Google ou alterar permissões para produzir um erro. Continuar pelos ensaios
+independentes de interface disponíveis, preservando históricos. Fluxo persistente
+continua bloqueado nas exigências reais documentadas; não fabricar registro de
+aeronave, GPS, inspeção física ou autorização SARPAS. OAuth transacional permanece
+sem índice aplicado e fora do escopo desta correção. Homologação geral aberta.
