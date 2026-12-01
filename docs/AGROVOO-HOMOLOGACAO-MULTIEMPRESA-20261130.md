@@ -518,3 +518,24 @@ de modo de publicação/configuração OAuth no Google. Nenhuma dessas ações f
 executada. Sem migrations, desconexão/reautorização, novos usuários, mudanças
 em dados operacionais, merge ou promoção produtiva. Etapa encerrada com esses
 bloqueios explícitos; não declarar OAuth comercial integralmente homologado.
+
+## Fluxo operacional persistente — 01/12/2026, continuação do ce3a622
+
+Ensaio novo de integração com handlers reais e PGlite em disco, sessão/transporte
+injetados, sem rede, migrations ou produção. Referência e evidências sanitizadas
+em `docs/AGROVOO-OPERACIONAL-20261201.md` e
+`docs/evidencias/agrovoo-operational-20261201/`.
+
+Falha comprovada: preflight recusava identificação fictícia, mas PATCH de início
+aceitava o mesmo drone/registro. Corrigida somente essa divergência: início agora
+reaproveita a validação existente e retorna 409 sem alterar OS. Teste integrado
+novo aprovado e TypeScript aprovado; nenhuma suíte anterior foi repetida.
+
+OS, plano, rascunho e parâmetros recuperados após reabrir a base; consumidores
+Drive leram metadados isolados. No ensaio pré-correção, parcial 12/20, retomada,
+complementação de 8 ha, 20 ha/200 L e fechamento/pacote PDF persistiram, mas esse
+resultado é reprodução, não aprovação do início indevido. Após correção, ensaio
+para no bloqueio à identificação fictícia, sem trocar IDs, alterar status para
+seguir ou substituir guardas. Continuidade completa/UI/Drive real/MAPA oficial
+permanecem não homologados. Não repetido treinamento do piloto. OAuth intacto;
+nenhuma nova conexão, RPC, variável, merge ou publicação produtiva.

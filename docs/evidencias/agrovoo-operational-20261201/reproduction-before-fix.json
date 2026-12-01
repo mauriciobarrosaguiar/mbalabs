@@ -1,0 +1,107 @@
+{
+  "source": "ce3a622",
+  "environment": "disposable on-disk PGlite; real handlers; injected session/SQL transport; no network",
+  "events": [
+    {
+      "stage": 1,
+      "name": "OS",
+      "result": "created",
+      "status": "aberta"
+    },
+    {
+      "stage": 2,
+      "name": "Planejamento",
+      "result": "saved and reloaded from disk"
+    },
+    {
+      "stage": 3,
+      "name": "Documentacao",
+      "result": "Drive metadata; attachment does not authorize SARPAS",
+      "response": {
+        "ok": true,
+        "ready": false,
+        "nextId": "drone",
+        "nextView": "nova",
+        "items": [
+          {
+            "id": "pilot",
+            "label": "Piloto",
+            "ok": true,
+            "detail": "Respons\u00e1vel: Pedro QA"
+          },
+          {
+            "id": "drone",
+            "label": "Drone",
+            "ok": false,
+            "detail": "Selecione um drone cadastrado e informe sua identifica\u00e7\u00e3o ANAC real. Dados fict\u00edcios de homologa\u00e7\u00e3o n\u00e3o liberam o pr\u00e9-voo.",
+            "nextView": "nova"
+          },
+          {
+            "id": "mission",
+            "label": "Miss\u00e3o",
+            "ok": true,
+            "detail": "Dados t\u00e9cnicos e produtos completos.",
+            "nextView": "nova"
+          },
+          {
+            "id": "safety",
+            "label": "Seguran\u00e7a",
+            "ok": false,
+            "detail": "Conclua clima, \u00e1rea de risco e confirma\u00e7\u00e3o de seguran\u00e7a.",
+            "nextView": "seguranca"
+          },
+          {
+            "id": "documents",
+            "label": "Documentos",
+            "ok": true,
+            "detail": "SISANT/ANAC e receitu\u00e1rio conferidos."
+          },
+          {
+            "id": "sarpas",
+            "label": "SARPAS",
+            "ok": false,
+            "detail": "A autoriza\u00e7\u00e3o SARPAS ainda n\u00e3o est\u00e1 registrada como autorizada."
+          },
+          {
+            "id": "gps",
+            "label": "GPS",
+            "ok": false,
+            "detail": "Capture o GPS no local da opera\u00e7\u00e3o.",
+            "nextView": "seguranca"
+          }
+        ],
+        "osStatus": "aberta",
+        "pilotName": "Pedro QA"
+      }
+    },
+    {
+      "stage": 4,
+      "name": "Seguranca",
+      "result": "simulated measurements saved"
+    },
+    {
+      "stage": 5,
+      "name": "Equipamento e calibracao",
+      "result": "saved"
+    },
+    {
+      "stage": 6,
+      "name": "Preparo da calda",
+      "result": "10 L/ha; capacity 40 L; 20 ha"
+    },
+    {
+      "stage": 7,
+      "name": "Aplicacao",
+      "result": "12/20 partial; 8 ha continuation; 20 ha and 200 L cumulative"
+    },
+    {
+      "stage": 8,
+      "name": "Pos-operacao",
+      "result": "RT closure persisted and real package PDF generated",
+      "pdfPages": 2,
+      "bytes": 6835
+    }
+  ],
+  "classification": "PRE-FIX reproduction only; not approval of continuous operation: preflight rejects placeholder while start accepted it.",
+  "application_failure": "cadastros PATCH allowed em_execucao with the same placeholder drone/ANAC rejected by preflight"
+}
