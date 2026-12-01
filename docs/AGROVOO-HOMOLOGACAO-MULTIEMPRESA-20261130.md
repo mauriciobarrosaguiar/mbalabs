@@ -222,3 +222,65 @@ A tentativa de abrir as ferramentas responsivas nativas retornou a mensagem orga
 A configuração OAuth continua sem alteração: as três variáveis Google só existem em production e seus valores sensíveis não são recuperáveis pelo conector. Para prosseguir com o Drive, é necessário preencher valores próprios de Preview com escopo de branch, sem modificar os valores produtivos. O callback de Preview precisa ser autorizado no cliente OAuth Google antes de nova autorização P64. A documentação Vercel consultada informa que somente variáveis de Preview podem ter gitBranch; não foi tentada alteração ambígua em variáveis produtivas.
 
 Proposta estrutural revisável em AGROVOO-OAUTH-UNIQUE-PROPOSAL.sql. Arquivo NÃO EXECUTADO; aplicar requer autorização própria e tratamento do conflito 23505 no callback, antes de considerar a corrida OAuth corrigida. A proteção da aplicação atual não é uma garantia transacional.
+
+## Retomada de 01/12/2026 — sessão real P64, sem novo OAuth
+
+Referência publicada testada: ff48653b0664480754bfff7f7ab165d615c860ef,
+deployment dpl_EZzKSEtHTofprbRZuYrFeDMasahV (READY). Login
+adm@pulveriza64.com.br confirmado pelo painel "Conectado como Pulveriza 64".
+As evidências abaixo são novas; os resultados anteriores permanecem históricos.
+
+| Módulo / funcionalidade | Teste realizado | Resultado | Evidência | Correção / reteste | Pendência / risco |
+| --- | --- | --- | --- | --- | --- |
+| Drive / identidades | Leitura administrativa sem tokens | HOMOLOGADA no catálogo | Duas conexões connected, duas identidades distintas, duas raízes distintas; zero grupos duplicados em todo catálogo | Sem alteração | Não substitui teste HTTP A/B |
+| Drive / PDF P64 | Upload pela interface, prévia renderizada e download | HOMOLOGADA | ID 689f2773-131a-4a36-bd17-f47eb1e6ff1f; 1390 bytes; SHA-256 94c3728361a353048913cd20f1119f24da537511f0fdc1286073db1250ab2e3f igual no original, banco e download | Sem alteração | Escopo cruzado deste novo arquivo pendente |
+| Drive / fotografia P64 | Upload e imagem renderizada | HOMOLOGADA | ID dcabc795-4c79-4754-98eb-a82fd11ebdd7; naturalWidth 800, naturalHeight 450; status synced | Sem alteração | Download da imagem e imagens antigas P63 pendentes |
+| Drive / vídeo acima de 50 MiB | Upload real em blocos, reprodutor e download | HOMOLOGADA | ID f814da82-edfc-4081-ba6a-6397ff2094e8; 53.477.376 bytes; vídeo readyState 4, 320x180, duração 1s, sem erro; SHA-256 09c49610aedddc72c90a53e9256c3e39689a7cb307bba2cb1f6f4be3749225a2 idêntico no original, banco e download | Sem alteração | Não mede Android; retomada após interrupção real pendente. Amostra MP4 válida com átomo free de preenchimento |
+| Mapas / KML e KMZ | Upload pela interface e geometria KMZ; download KMZ idêntico | HOMOLOGADA no Supabase | Dois mapas listados; KMZ 363 bytes, SHA-256 7b8a1a6a26b8a33e65d8f7da39a83c217017f3b7523ddacb2bb312530877ef3c; figura "Geometria do anexo, sem mapa base" | Sem alteração | NÃO homologado no Drive: send() exclui mapa_aplicacao do caminho Drive, usando armazenamento legado. Conectar esse caminho requer preservar consumo no fechamento e relatórios |
+| Mapas / KML inválido | Arquivo de texto inválido na categoria Mapa | HOMOLOGADA no Supabase | Mensagem "Mapa inválido. Envie uma foto JPG/PNG/WebP do controle ou um arquivo KML/KMZ válido"; contagem permaneceu 4 | Sem alteração | Rejeição na finalização Drive e KMZ corrompido ainda pendentes |
+| OAuth / conflito SQLSTATE 23505 | Callback real importado com provedores e banco simulados | CORRIGIDA E RETESTADA em automação | Seis testes: conflito, erro inesperado, conta externa, troca com histórico, troca de sessão e reconexão | Mensagem segura; sem detalhes SQL e sem evento de sucesso quando gravação falha | Índice produtivo NÃO aplicado; corrida produtiva continua aberta |
+| OAuth / índice proposto | Ensaio de duas conexões PostgreSQL independentes preparado para CI | PENDENTE de resultado CI | scripts/qa/agrovoo-oauth-concurrency.py exige PGDATABASE=agrovoo_oauth_ci; verifica espera por lock e apenas um vencedor | Executa proposta SQL apenas em banco descartável | Não confundir resultado do índice proposto com proteção já ativa em produção |
+| Vercel / redundância Client ID | Metadados e tentativa reversível de arquivamento por renomeação | BLOQUEADA pelo endpoint | API 400: chave de variável Sensitive não pode ser alterada; configuração permaneceu intacta | Nenhuma variável modificada | Remover somente entrada Preview geral wS8CSGqCq4u0QMo3 por ferramenta com DELETE, preservando branch BbQPfQDDtQK95Xwq, produção e criptografia |
+| Validação técnica local | Suíte, TypeScript e build | APROVADA EM TESTES AUTOMATIZADOS | 396 testes, 395 aprovados, zero reprovados, um ignorado; TypeScript exit 0 e build exit 0; prebuild 136 testes Cotações | Seis casos novos OAuth | Build não equivale a homologação funcional |
+| Modelo MAPA original | Busca de arquivos versionados | PENDENTE | Encontrada apenas HOMOLOGACAO_MAPA_GERADOR_REAL_MODELO_SINTETICO.xlsx; não usar como oficial | Sem substituição | Localizar arquivo original fora do repositório antes de solicitar ao usuário |
+
+Todos os novos arquivos são fictícios, associados à OS
+a6c3349c-d741-4028-a3e3-fbb548de6474. Não excluir históricos nem os registros
+fictícios anteriores. Não houve migration, novo Supabase, desconexão Google,
+merge ou promoção produtiva.
+
+### Limites e continuidade
+
+A missão geral NÃO está concluída. Continuam pendentes: Drive na P63 e documentos
+históricos, acesso cruzado HTTP de todos os recursos e mutações, corrupção genérica,
+retomada real, matriz de perfis, oito fases completas, financeiro adicional,
+seis resoluções e modelo oficial MAPA. Não recomendar prontidão comercial enquanto
+essas verificações e a garantia transacional OAuth estiverem abertas.
+
+Rollback da correção de aplicação: reverter o commit desta rodada e publicar
+somente Preview da branch; a proposta de índice permanece sem execução.
+Eventuais pastas criadas antes de uma disputa OAuth não devem ser apagadas
+automaticamente: podem conter históricos ou ser compartilhadas com tentativa
+válida. Conflito não grava conexão nem evento de sucesso. Revisão/limpeza de
+pastas órfãs exige procedimento separado com verificação de vínculos.
+
+Publicação definitiva: concluir matriz e retestes no SHA exato, obter autorização
+específica do índice e validar novamente o catálogo, revisar configuração OAuth
+externa/validade dos refresh tokens, obter autorização de merge/promoção e manter
+deployment produtivo anterior como retorno. A configuração financeira permanece
+restrita ao Preview de P63/P64.
+
+### Financeiro — datas alternativas reproduzidas nesta sessão
+
+A interface mostrou vencimento 15/11/2026 e competência 31/10/2026 antes do
+envio. Ao clicar Salvar, os controles voltaram para 01/12/2026 e a listagem
+exibiu esse vencimento. Registro fictício de R$ 1,23:
+HOMOLOGACAO FICTICIA P64 DATAS VENCIDAS 20261201. Não excluir.
+
+Correção preparada: nomes nos controles de data, captura onInput e leitura
+de FormData antes do render de salvamento; validação de datas no servidor
+permanece obrigatória. Classificação: CORRIGIDA EM CÓDIGO, reteste de Preview
+PENDENTE. Não classificar datas alternativas como homologadas até confirmar
+a persistência. O reenvio do PDF P64 manteve uma linha na interface e uma
+linha no catálogo (prevenção de duplicidade sequencial HOMOLOGADA; concorrência
+de uploads continua pendente).

@@ -61,7 +61,10 @@ export async function GET(request:NextRequest){
       root_folder_id:root,status:"connected",last_error:null,last_tested_at:now,updated_at:now,
       created_by:context.user_id
     },{onConflict:"owner_type,owner_id,provider"});
-    if(error)throw error;
+    if(error){
+      if(String(error.code)==="23505")throw new Error("Esta conta Google já está vinculada a outro cadastro. Selecione uma conta exclusiva.");
+      throw new Error("Não foi possível salvar a conexão Google. Tente novamente.");
+    }
     await cloudEvent(context,"connection_authorized",undefined,{account:account.email||""});
     result=NextResponse.redirect(redirect("drive","connected"));
   }catch(error){
