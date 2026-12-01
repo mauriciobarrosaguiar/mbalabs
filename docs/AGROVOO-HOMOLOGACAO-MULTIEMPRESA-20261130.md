@@ -573,3 +573,18 @@ logo 360/1366 px, cabeçalho, navegação e recuperação reais NÃO homologados
 Não repetidos 80 testes visuais, 124 requisições ou OAuth. Sem alterações de banco,
 migrations, credenciais ou produção. Impedimentos comerciais e limites detalhados
 em docs/AGROVOO-REGRESSAO-FINAL-20261201.md. Sem merge/promoção.
+
+
+## Homologação funcional no navegador — P63 — 01/12/2026
+
+Rodada real com login seguro de Administrador da empresa P63, base remota 082e205.
+Matriz granular em [AGROVOO-UI-P63-20261201.md](AGROVOO-UI-P63-20261201.md).
+Menus principais visitados; CRUD de cliente, criação integrada propriedade/talhão/OS,
+cancelamento da OS descartável, despesa de R$1,23 criada/editada/liquidada, downloads
+financeiros, upload/download de PDF fictício, imagem histórica, calculadoras e
+preferências Piloto Pro comprovados pela UI. Apenas rótulos antigos comprovados
+corrigidos; reteste publicado da correção ainda pendente. Mobile e fluxos sem
+operações elegíveis permanecem bloqueados; demais ações não testadas estão pendentes.
+Modelo MAPA 2026 informado pela UI: não valida o arquivo nem remove o bloqueio de
+exportar documentos oficiais com perfil fictício. Nenhum outro perfil iniciado,
+nenhuma produção, migration, OAuth, credencial, build ou suíte repetida.

@@ -96,7 +96,7 @@ export function DroneOperationSheetsClient({ userName, companyMode }: { userName
         <header className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-3">
             <Link href="/apps/dronegestor" className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"><ArrowLeft size={20}/></Link>
-            <div><span className="text-xs font-black uppercase tracking-[.12em] text-emerald-700">DroneGestor</span><h1 className="text-2xl font-black sm:text-3xl">Fichas das operações</h1><p className="text-sm text-slate-600">{companyMode ? "Operações da empresa / RT" : `Operações de ${userName}`}</p></div>
+            <div><span className="text-xs font-black uppercase tracking-[.12em] text-emerald-700">AgroVoo</span><h1 className="text-2xl font-black sm:text-3xl">Fichas das operações</h1><p className="text-sm text-slate-600">{companyMode ? "Operações da empresa / RT" : `Operações de ${userName}`}</p></div>
           </div>
           <Link href="/apps/dronegestor/historico" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 no-underline"><History size={17}/> Histórico / CSV</Link>
         </header>

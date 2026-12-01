@@ -21,7 +21,7 @@ export default async function DroneGestorHelpPage(){
   return <main className="mx-auto max-w-5xl px-3 py-5 sm:px-6">
     <header className="rounded-2xl bg-emerald-950 p-5 text-white">
       <Link href={root} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-emerald-100"><ArrowLeft size={18}/>Voltar ao início</Link>
-      <div className="mt-2 flex items-center gap-3"><HelpCircle size={30}/><h1 className="text-2xl font-black">Como usar o MBA DroneGestor</h1></div>
+      <div className="mt-2 flex items-center gap-3"><HelpCircle size={30}/><h1 className="text-2xl font-black">Como usar o AgroVoo</h1></div>
       <p className="mt-2 text-sm text-emerald-100">Acompanhe uma ordem de serviço do planejamento ao relatório, sem perder o vínculo com a operação selecionada.</p>
     </header>
     <section aria-label="Fluxo recomendado" className="mt-4 grid gap-3">
@@ -38,7 +38,7 @@ export default async function DroneGestorHelpPage(){
     <section aria-label="Outros atalhos" className="mt-5 grid gap-3 sm:grid-cols-2">
       {[
         ...(manager?[{title:"Cadastros",detail:"Clientes, propriedades, talhões e equipamentos.",icon:MapPinned,path:"cadastros"}]:[]),
-        {title:"MBA Calda",detail:"Misturador, vazão, rendimento e custos.",icon:Sprout,path:"ferramentas"},
+        {title:"Calculadora de Calda",detail:"Misturador, vazão, rendimento e custos.",icon:Sprout,path:"ferramentas"},
         {title:"Piloto Pro",detail:"Biblioteca de aprendizagem e consulta.",icon:BookOpen,path:"piloto-pro"},
         {title:"Relatórios MAPA",detail:"Conferência de competência e exportação.",icon:FileCheck2,path:"relatorio-mensal"},
         {title:"Documentos",detail:"Arquivos vinculados às ordens de serviço.",icon:FolderOpen,path:"documentos"},
