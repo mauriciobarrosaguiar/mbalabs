@@ -1,0 +1,124 @@
+{
+  "codeCommit": "348be32fc2aad44d766e8b5b5501392397bac137",
+  "connections": {
+    "P63": {
+      "catalogStatus": "connected",
+      "liveTest": "Google Drive acessível.",
+      "lastTestedUTC": "2026-12-01T12:46:25.649Z",
+      "accessExpiresBeforeUTC": "2026-12-01T12:27:41.315Z",
+      "accessExpiresAfterUTC": "2026-12-01T13:46:24.432Z",
+      "refreshPresent": true,
+      "result": "Real renewal confirmed by expired-before/future-after timestamps and successful root metadata probe; no reauthorization"
+    },
+    "P64": {
+      "catalogStatus": "connected",
+      "lastTestedUTC": "2026-12-01T02:50:15.113Z",
+      "accessExpiresUTC": "2026-12-01T06:07:05.660Z",
+      "refreshPresent": true,
+      "result": "Current provider validity NOT confirmed; secure authentication timed out and fresh verification tab showed login. Access token expiry does not establish refresh token expiry."
+    }
+  },
+  "console": {
+    "url": "https://console.cloud.google.com/auth/audience",
+    "httpStatus": 403,
+    "visible": "Site Unavailable. Unable to access this site.",
+    "publishingStatus": "UNKNOWN",
+    "attempts": 2
+  },
+  "identity": {
+    "duplicateGroups": 0,
+    "identityUniqueIndexPresent": false,
+    "existingUniqueIndex": "owner_type,owner_id,provider",
+    "callbackCheck": "Rejects known identity owned by another scope before folder/write; 23505 handled safely",
+    "concurrency": "Historical disposable-PostgreSQL result retained; no rerun and no database index applied"
+  },
+  "environmentMetadata": [
+    {
+      "id": "wS8CSGqCq4u0QMo3",
+      "key": "AGRODOC_GOOGLE_CLIENT_ID",
+      "type": "sensitive",
+      "target": [
+        "preview"
+      ]
+    },
+    {
+      "id": "BbQPfQDDtQK95Xwq",
+      "key": "AGRODOC_GOOGLE_CLIENT_ID",
+      "type": "sensitive",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "feat/agrovoo-homologacao-multiempresa-20261130"
+    },
+    {
+      "id": "nc6C1enAnQMJVEhS",
+      "key": "AGRODOC_GOOGLE_CLIENT_SECRET",
+      "type": "sensitive",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "feat/agrovoo-homologacao-multiempresa-20261130"
+    },
+    {
+      "id": "Y3Xr5Ihwd2zBT78T",
+      "key": "AGRODOC_GOOGLE_REDIRECT_URI",
+      "type": "plain",
+      "target": [
+        "preview"
+      ],
+      "gitBranch": "feat/agrovoo-homologacao-multiempresa-20261130"
+    },
+    {
+      "id": "0v9nNYVEOE80PG76",
+      "key": "AGRODOC_GOOGLE_CLIENT_ID",
+      "type": "sensitive",
+      "target": [
+        "production"
+      ]
+    },
+    {
+      "id": "xwe8Svp6hBAoqMkX",
+      "key": "AGRODOC_GOOGLE_CLIENT_SECRET",
+      "type": "sensitive",
+      "target": [
+        "production"
+      ]
+    },
+    {
+      "id": "OzxHVLX3qhHDQtmE",
+      "key": "AGRODOC_GOOGLE_REDIRECT_URI",
+      "type": "sensitive",
+      "target": [
+        "production"
+      ]
+    }
+  ],
+  "localTests": {
+    "beforeFix": {
+      "cases": 6,
+      "pass": 4,
+      "fail": 2,
+      "failures": [
+        "invalid_grant was generic 502 instead of reconnect 401",
+        "rotated refresh_token returned by provider was discarded"
+      ]
+    },
+    "afterFix": {
+      "cases": 12,
+      "pass": 12,
+      "fail": 0
+    },
+    "typecheck": "passed",
+    "realRevocationOrRotationForced": false
+  },
+  "sources": [
+    "https://developers.google.com/identity/protocols/oauth2",
+    "https://support.google.com/cloud/answer/15549945?hl=en"
+  ],
+  "configurationChanges": [],
+  "authorizationRequired": [
+    "Apply previously proposed identity uniqueness index with fresh preflight and controlled deployment",
+    "Remove only redundant general Preview AGRODOC_GOOGLE_CLIENT_ID wS8CSGqCq4u0QMo3 if approved",
+    "Any Google publishing-status or OAuth-client configuration change"
+  ]
+}

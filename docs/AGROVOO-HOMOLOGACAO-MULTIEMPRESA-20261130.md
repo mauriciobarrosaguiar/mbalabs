@@ -459,3 +459,62 @@ independentes de interface disponíveis, preservando históricos. Fluxo persiste
 continua bloqueado nas exigências reais documentadas; não fabricar registro de
 aeronave, GPS, inspeção física ou autorização SARPAS. OAuth transacional permanece
 sem índice aplicado e fora do escopo desta correção. Homologação geral aberta.
+
+
+## Google OAuth — 01/12/2026, continuação exclusiva do e20cc9e
+
+| Item | Evidência desta rodada | Classificação |
+| --- | --- | --- |
+| P63 | Testar conexão respondeu Google Drive acessível, sem reconexão; last_tested_at=2026-12-01T12:46:25.649Z. Access token antes expirava 12:27:41.315Z; depois 13:46:24.432Z; refresh continua presente | RENOVAÇÃO REAL CONFIRMADA, sob demanda |
+| P64 | Catálogo connected, identidade e refresh presentes; access token expirava 06:07:05.660Z; last_tested_at=02:50:15.113Z | VALIDADE ATUAL NO GOOGLE PENDENTE: formulário seguro expirou sem sessão confirmada; aba nova voltou ao login |
+| Audience Google | console.cloud.google.com/auth/audience mostrou Site Unavailable / Unable to access this site; capability report registrou HTTP 403; uma recarga não resolveu | BLOQUEADO confirmar External/Internal/Personal e Testing/Production |
+| Identidade exclusiva | Zero grupos duplicados no catálogo; identidades P63/P64 distintas; callback consulta provider/account_subject antes de pasta e upsert, preserva conta original com histórico e trata 23505 | GUARDA DE APLICAÇÃO CONFIRMADA; garantia transacional ainda PENDENTE |
+| Índice proposto | Somente PK e unique(owner_type,owner_id,provider) presentes; docs/AGROVOO-OAUTH-UNIQUE-PROPOSAL.sql continua proposta | NÃO APLICADO; ensaio concorrente descartável anterior preservado, sem repetição |
+| Vercel | Client ID Preview geral wS8CSGqCq4u0QMo3 e override da branch BbQPfQDDtQK95Xwq continuam cadastrados; secret/redirect Preview da branch e entradas Production presentes | REDUNDÂNCIA CONFIRMADA POR METADADOS; nenhum valor sensível solicitado ou exposto e nenhuma variável alterada |
+
+O vencimento token_expires_at refere-se ao ACCESS token, não ao refresh token.
+Não existe campo persistido com vencimento do refresh, nem evidência suficiente
+para calcular uma data exata por empresa. A documentação oficial do Google informa
+que projetos External em Testing, solicitando drive.file além de identidade,
+recebem refresh tokens com expiração de sete dias a partir do consentimento;
+isso é CONDICIONAL, não confirmação do modo deste projeto. Production também
+não garante validade ilimitada: revogação e políticas podem invalidar tokens.
+Fontes oficiais:
+https://developers.google.com/identity/protocols/oauth2
+https://support.google.com/cloud/answer/15549945?hl=en
+
+Renovação atual é sob demanda: reutiliza access token quando faltam mais de
+90 segundos; caso contrário usa refresh_token. Não há promessa de cron/background.
+A gravação revalida ID, proprietário, status connected e refresh anterior; se
+o vínculo mudar, rejeita a resposta. Não forçamos revogação, expiração ou rotação
+nas conexões reais. O teste P63 atualizou somente credencial de acesso e metadados
+de saúde normais da conexão fictícia; nenhuma operação/documento foi alterado.
+
+Falhas demonstradas em testes com provedor/banco simulados: invalid_grant de
+refresh devolvia 502 genérico e eventual refresh_token rotacionado era descartado.
+Correção 348be32fc2aad44d766e8b5b5501392397bac137 retorna 401 com orientação para
+reconectar a conta original, sem apagar/revogar credenciais ou vazar erro bruto,
+e salva refresh novo cifrado na mesma atualização com compare-and-set.
+Erros temporários continuam 502 e não são classificados como revogação.
+Se não vier refresh novo, preserva o anterior. Antes: 4/6 testes novos aprovados,
+duas falhas reproduzidas; depois: 12/12 (seis de renovação e seis de callback),
+zero falhas/ignorados; TypeScript aprovado. Não repetidos uploads/downloads,
+integridade, isolamento, concorrência SQL ou build local completo.
+Preview da correção READY: dpl_gTcEkg2LDYT2t4pkY8ssHwsf9XaH. P63 foi observada
+antes de sua disponibilidade; tratamentos excepcionais e rotação corrigidos
+estão aprovados em automação, não em revogação/rotação reais.
+
+Evidências: docs/evidencias/agrovoo-oauth-20261201/oauth-review.json e
+testes-direcionados.txt. Não incluídos tokens, ciphertexts, segredos ou valores
+das variáveis. O ensaio SQL anterior não substitui unicidade ativa no banco.
+
+Para fechar a parte bloqueada: autenticar P64 pelo formulário seguro e fornecer
+uma captura sem segredos de Google Auth Platform → Audience, no projeto do
+client ID utilizado, para identificar tipo e publishing status.
+Dependem de autorização própria: aplicar o índice proposto (com nova conferência
+de duplicidades e implantação controlada); remover apenas o Client ID Preview
+geral redundante, preservando override da branch e Production; qualquer mudança
+de modo de publicação/configuração OAuth no Google. Nenhuma dessas ações foi
+executada. Sem migrations, desconexão/reautorização, novos usuários, mudanças
+em dados operacionais, merge ou promoção produtiva. Etapa encerrada com esses
+bloqueios explícitos; não declarar OAuth comercial integralmente homologado.
