@@ -83,7 +83,11 @@ export async function googleTokens(values: Record<string,string>) {
     body: new URLSearchParams({ ...values, client_id: config.clientId, client_secret: config.clientSecret })
   });
   const result = await response.json().catch(() => ({})) as Record<string,any>;
-  if (!response.ok || !result.access_token) throw new CloudError("Autorização Google não concluída. Revise consentimento e credenciais.", 502);
+  if (!response.ok || !result.access_token) {
+    if (values.grant_type === "refresh_token" && result.error === "invalid_grant")
+      throw new CloudError("A autorização Google expirou ou foi revogada. Reconecte a conta original para renovar a permissão.", 401);
+    throw new CloudError("Autorização Google não concluída. Revise consentimento e credenciais.", 502);
+  }
   return result;
 }
 export async function googleAccessToken(context: CloudContext) {
@@ -94,21 +98,25 @@ export async function googleAccessToken(context: CloudContext) {
     return { token: decryptCloud(connection.access_token_encrypted), connection };
   if (!connection.refresh_token_encrypted) throw new CloudError("Reconecte a conta Google para renovar a permissão.", 401);
   const refreshed = await googleTokens({ grant_type: "refresh_token", refresh_token: decryptCloud(connection.refresh_token_encrypted) });
-  const { error } = await cloudDb().from("agrodoc_cloud_connections").update({
+  const { data: saved, error } = await cloudDb().from("agrodoc_cloud_connections").update({
     access_token_encrypted: encryptCloud(String(refreshed.access_token)),
+    ...(typeof refreshed.refresh_token === "string" && refreshed.refresh_token.trim()
+      ? { refresh_token_encrypted: encryptCloud(refreshed.refresh_token) } : {}),
     token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString(),
     updated_at: new Date().toISOString()
-  }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id);
+  }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id)
+    .eq("status", "connected").eq("refresh_token_encrypted", connection.refresh_token_encrypted).select("id").maybeSingle();
   if (error) throw error;
+  if (!saved) throw new CloudError("A conexão mudou durante a renovação. Atualize e tente novamente.",409);
   return { token: String(refreshed.access_token), connection };
 }
-export async function driveCall(token: string, path: string, init: RequestInit = {}) {
+export async function driveCall(token: string, path: string, init: RequestInit = {}, allowedStatuses: number[] = []) {
   const headers = new Headers(init.headers);
   headers.set("Authorization", "Bearer " + token);
   const response = await fetch("https://www.googleapis.com/drive/v3/" + path, {
     ...init, headers, cache: "no-store"
   });
-  if (!response.ok) throw new CloudError("Google Drive respondeu com erro HTTP " + response.status + ".", response.status === 401 ? 401 : 502);
+  if (!response.ok && !allowedStatuses.includes(response.status)) throw new CloudError("Google Drive respondeu com erro HTTP " + response.status + ".", response.status === 401 ? 401 : 502);
   return response;
 }
 function encodeDriveQuery(value: string) { return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }

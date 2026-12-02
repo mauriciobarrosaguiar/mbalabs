@@ -118,16 +118,17 @@ function detectImage(bytes: Buffer) {
   return null;
 }
 
-async function signedEvidence(admin: any, row: any) {
+function evidenceItem(row: any) {
   const details = row?.detalhes ?? {};
   const storagePath = text(details.storagePath, 500);
   if (!storagePath) return null;
-  const signed = await admin.storage.from(BUCKET).createSignedUrl(storagePath, 15 * 60);
-  if (signed.error || !signed.data?.signedUrl) return null;
+  const osId = text(details.ordemServicoId, 100);
+  if (!osId) return null;
+  const url = "/api/dronegestor/mapa?osId=" + encodeURIComponent(osId) + "&finalidade=" + encodeURIComponent(mapPhotoPurpose(details.finalidade)) + "&fileId=" + encodeURIComponent(String(row.id));
   return {
     id: text(details.evidenceId, 100) || String(row.id),
     storagePath,
-    url: signed.data.signedUrl,
+    url,
     uploadedAt: text(details.uploadedAt, 60) || row.created_at,
     source: text(details.source, 20),
     finalidade: mapPhotoPurpose(details.finalidade),
@@ -151,6 +152,7 @@ export async function GET(request: NextRequest) {
     const admin = createSupabaseAdminClient() as any;
     await requireDroneOsAccess(admin, current, osId);
 
+    const fileId = text(request.nextUrl.searchParams.get("fileId"), 120);
     let query = admin
       .from("core_logs")
       .select("id,detalhes,created_at")
@@ -160,10 +162,27 @@ export async function GET(request: NextRequest) {
       .order("created_at", { ascending: false })
       .limit(1);
     query = scopeDroneOsQuery(query, current);
+    if (fileId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId)) return NextResponse.json({ok:false,error:"Mapa não encontrado."},{status:404});
+      query = query.eq("id", fileId);
+    }
     const { data, error } = await query.maybeSingle();
     if (error) throw error;
-    if (!data) return NextResponse.json({ ok: true, evidence: null });
-    return NextResponse.json({ ok: true, evidence: await signedEvidence(admin, data) });
+    if (fileId) {
+      const notFound = () => NextResponse.json({ok:false,error:"Mapa não encontrado."},{status:404,headers:{"Cache-Control":"private, no-store"}});
+      if (!data) return notFound();
+      const path = text(data.detalhes?.storagePath, 500);
+      const owner = current.empresaId ? "empresa-" + safePart(current.empresaId) : "usuario-" + safePart(current.userId);
+      const parts = path.split("/");
+      if (parts.length !== 4 || parts[0] !== owner || parts[2] !== safePart(osId) || parts.some(part => !part || part === "." || part === "..")) return notFound();
+      const stored = await admin.storage.from(BUCKET).download(path);
+      if (stored.error || !stored.data) return notFound();
+      const image = detectImage(Buffer.from(await stored.data.arrayBuffer()));
+      if (!image) return notFound();
+      return new NextResponse(stored.data.stream(), {headers:{"Content-Type":image.contentType,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Content-Length":String(stored.data.size)}});
+    }
+    if (!data) return NextResponse.json({ ok: true, evidence: null }, {headers:{"Cache-Control":"private, no-store"}});
+    return NextResponse.json({ ok: true, evidence: evidenceItem(data) }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     const accessError = droneOsErrorResponse(error);
     if (accessError)
@@ -261,7 +280,7 @@ export async function POST(request: NextRequest) {
       await admin.storage.from(BUCKET).remove([storagePath]);
       throw inserted.error;
     }
-    return NextResponse.json({ ok: true, evidence: await signedEvidence(admin, inserted.data) });
+    return NextResponse.json({ ok: true, evidence: evidenceItem(inserted.data) });
   } catch (error) {
     const accessError = droneOsErrorResponse(error);
     if (accessError)

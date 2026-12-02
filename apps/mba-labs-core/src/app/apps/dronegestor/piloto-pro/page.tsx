@@ -4,6 +4,6 @@ import { PilotoProLibrary } from "./PilotoProLibrary";
 export const dynamic = "force-dynamic";
 
 export default async function PilotoProPage() {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/piloto-pro");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/piloto-pro");
   return <PilotoProLibrary owner={`${current.empresaId || "solo"}:${current.usuario.id}`} />;
 }

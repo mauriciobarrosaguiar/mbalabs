@@ -24,7 +24,7 @@ export function AgroVooTraining(){
  function exportReport(){const url=URL.createObjectURL(new Blob([trainingReport(state)],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="SIMULACAO_AGROVOO_SEM_VALIDADE.csv";document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
  return <main className="mx-auto grid max-w-3xl gap-3 pb-6">
-  <Link href="/apps/dronegestor/agrovoo/piloto" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-800"><ArrowLeft size={16}/> Voltar ao piloto</Link>
+  <Link href="/apps/agrovoo/piloto" className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-800"><ArrowLeft size={16}/> Voltar ao piloto</Link>
   <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="flex items-center gap-2"><FlaskConical size={20}/> TREINAMENTO — SEM VOO REAL</strong><p className="mt-1">Dados exclusivamente em memória. Nenhuma OS real é alterada, nenhum arquivo é enviado e nenhuma autorização é emitida. Ao sair ou atualizar a página, o exercício é descartado.</p></div>
   <h1 className="text-2xl font-bold">Treinamento AgroVoo</h1>
   <section className="rounded-lg border border-slate-200 bg-white p-3"><p className="text-xs font-semibold uppercase text-emerald-800">Etapa {state.phase} de 8 · SIMULACAO-001</p><h2 className="mt-1 text-lg font-bold">{TRAINING_PHASES[state.phase-1]}</h2><div className="mt-3 grid grid-cols-8 gap-1" aria-hidden="true">{TRAINING_PHASES.map((_,i)=><span key={i} className={"h-1.5 rounded-full "+(state.phase>=i+1?"bg-emerald-700":"bg-slate-200")}/>)}</div></section>

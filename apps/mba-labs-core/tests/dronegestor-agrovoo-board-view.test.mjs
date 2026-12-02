@@ -23,7 +23,7 @@ test("Painel AgroVoo: paginação limita página após filtro e contempla lista 
 });
 test("AgroVoo: shell gerencial por perfil e modo campo preservado", () => {
   const shell = readFileSync(new URL("../src/app/apps/dronegestor/DroneAppShell.tsx",import.meta.url),"utf8");
-  assert.ok(shell.includes('if (canManage && path !== `${ROOT}/campo`) return <AgroVooAdminShell'));
+  assert.ok(shell.includes('if (canManage) return <AgroVooAdminShell'));
   assert.ok(shell.includes("if (isPilot && !canManage && pilotShellPaths.some"));
   assert.ok(shell.includes("internalAgroVooPath(usePathname())"));
   assert.ok(shell.includes('const pilotField=isPilot&&!canManage&&path===`${ROOT}/campo`'));

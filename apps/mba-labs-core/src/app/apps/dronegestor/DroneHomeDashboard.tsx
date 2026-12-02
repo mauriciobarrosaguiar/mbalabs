@@ -139,7 +139,7 @@ export function DroneHomeDashboard({
           large
           title={
             <>
-              MBA <em>DroneGestor</em>
+              <em>AgroVoo</em>
             </>
           }
           description="Gestão e regularização de operações com drones agrícolas"
@@ -276,7 +276,7 @@ export function DroneHomeDashboard({
       <div className="agro-pilot-mobile">
         <div className="agro-pilot-hero">
           <div className="agro-pilot-brand">
-            <Leaf /> MBA <em>DroneGestor</em>
+            <Leaf /> <em>AgroVoo</em>
           </div>
           <div className="agro-pilot-weather">
             <b>Condições meteorológicas</b>

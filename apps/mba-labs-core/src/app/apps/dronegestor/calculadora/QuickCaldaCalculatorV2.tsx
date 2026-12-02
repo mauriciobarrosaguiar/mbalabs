@@ -148,9 +148,9 @@ export function QuickCaldaCalculatorV2() {
       <div className="mx-auto grid w-full max-w-xl gap-4">
         <header className="rounded-[26px] border border-emerald-200 bg-white p-4 shadow-xl shadow-emerald-950/10 sm:p-5">
           <div className="flex items-start gap-3">
-            <Link href="/apps/dronegestor/campo" className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700" aria-label="Voltar para o DroneGestor"><ArrowLeft size={20}/></Link>
+            <Link href="/apps/agrovoo/campo" className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700" aria-label="Voltar para o AgroVoo"><ArrowLeft size={20}/></Link>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.12em] text-emerald-700 sm:text-xs"><Calculator size={15}/> DroneGestor Agro</div>
+              <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.12em] text-emerald-700 sm:text-xs"><Calculator size={15}/> AgroVoo</div>
               <h1 className="mt-1 text-[27px] font-black leading-[1.02] tracking-[-0.035em] text-slate-950 sm:text-[34px]">Calda fácil</h1>
               <p className="mt-2 text-[14px] leading-5 text-slate-600">Calcule a carga e receba a sequência e a receita de preparo.</p>
             </div>

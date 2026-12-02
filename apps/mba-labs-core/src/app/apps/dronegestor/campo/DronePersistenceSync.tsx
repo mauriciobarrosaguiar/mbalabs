@@ -116,7 +116,7 @@ async function pushState(baseRevision: number) {
     saveConflict(Number(payload?.revision || 0), payload?.state && typeof payload.state === "object" ? payload.state : null);
     return { conflict: true, revision: Number(payload?.revision || 0) };
   }
-  if (!response.ok) throw new Error(payload?.error || "Falha ao sincronizar DroneGestor.");
+  if (!response.ok) throw new Error(payload?.error || "Falha ao sincronizar AgroVoo.");
   const revision = Number(payload?.revision || baseRevision + 1);
   setLocalRevision(revision);
   markDirty(!acknowledgement.unchanged);

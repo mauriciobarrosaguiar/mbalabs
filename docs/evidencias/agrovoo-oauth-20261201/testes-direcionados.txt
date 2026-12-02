@@ -1,0 +1,28 @@
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/cloud/google/callback/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ OAuth traduz 23505 sem revelar constraint, detalhes SQL ou credenciais (8.543831ms)
+✔ OAuth falha de banco inesperada também não expõe detalhes internos (1.179196ms)
+✔ OAuth bloqueia identidade de outra empresa antes de criar pasta ou gravar (0.999398ms)
+✔ OAuth mantém conta anterior com histórico ao tentar trocar identidade (0.916655ms)
+✔ OAuth rejeita troca de sessão durante autorização (0.796386ms)
+✔ OAuth reconexão do mesmo escopo preserva fluxo e registra sucesso (1.037805ms)
+(node:14) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/dronegestor-role.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ token ainda válido usa cache sem renovar ou gravar (2.534223ms)
+✔ token expirado renova automaticamente e grava com escopo e compare-and-set (2.882021ms)
+✔ invalid_grant de refresh exige reconexão com 401 sem apagar vínculo ou expor resposta Google (1.035953ms)
+✔ falha temporária não é tratada como revogação e preserva credenciais (0.738109ms)
+✔ conexão desativada não chama provedor; alteração concorrente bloqueia token renovado (0.871508ms)
+✔ refresh token rotacionado pelo provedor é preservado na mesma gravação protegida (0.811228ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 476.886662

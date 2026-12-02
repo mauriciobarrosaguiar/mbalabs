@@ -38,8 +38,8 @@ export default function DroneGestorCalculadoraPage() {
         }
 
         a[aria-label="Voltar para a MBA Labs"],
-        a[href="/apps/dronegestor/campo"],
-        a[href="/apps/dronegestor/produtos"] {
+        a[href="/apps/agrovoo/campo"],
+        a[href="/apps/agrovoo/produtos"] {
           display: none !important;
         }
       `}</style>

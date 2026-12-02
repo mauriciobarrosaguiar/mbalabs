@@ -6,7 +6,7 @@ import { DroneEquipmentClient } from "./DroneEquipmentClient";
 export const dynamic = "force-dynamic";
 
 export default async function DroneEquipmentPage() {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/equipamentos");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/equipamentos");
   const canManage = canManageDroneGestor({ tipo: current.tipo, isAdminMaster: current.isAdminMaster, permissoes: current.permissoes });
 
   return (

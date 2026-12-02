@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AgroDocMapPreview } from "./AgroDocMapPreview";
 import { DroneDocumentsCenter } from "./DroneDocumentsCenter";
 import { uploadAgroDocToDrive } from "@/lib/agrodoc-cloud-upload-client";
 import { agroDocFolders as folders, attachmentsInFolder } from "@/lib/dronegestor-document-folders";
@@ -35,6 +36,7 @@ type Doc = {
   tipo: string;
   uploadedAt: string;
   uploadedBy: string;
+  sizeBytes?: number | null;
   url: string;
   ordemServicoNumero: string;
   ordemServicoId: string;
@@ -140,8 +142,8 @@ export function AgroDocDocuments() {
     setError("");
     try {
       let status:{google?:{status?:string}}|null=null;
-      // Evidências de mapa usam a rota privada do Supabase, independentemente do Drive.
-      if(type!=="mapa_aplicacao"){
+      // Prefer the connected company Drive; legacy Supabase maps stay readable.
+      {
         const statusResponse=await fetch("/api/dronegestor/cloud",{cache:"no-store"});
         if(!statusResponse.ok)throw new Error("Não foi possível confirmar o armazenamento escolhido. Tente novamente.");
         status=await statusResponse.json();
@@ -150,7 +152,7 @@ export function AgroDocDocuments() {
       if(type==="mapa_aplicacao" && !/\.(?:jpe?g|png|webp|kml|kmz)$/i.test(file.name)) throw new Error("Mapa: envie JPG, PNG, WebP, KML ou KMZ.");
       if(type!=="mapa_aplicacao" && /\.(?:kml|kmz)$/i.test(file.name)) throw new Error("KML/KMZ devem ser enviados na categoria Mapa da aplicação.");
       if((type==="mapa_aplicacao" || status?.google?.status!=="connected") && file.size > 10*1024*1024) throw new Error("Para o mapa ou armazenamento no Supabase, o limite é 10 MB.");
-      if(status?.google?.status==="connected" && type!=="mapa_aplicacao"){
+      if(status?.google?.status==="connected"){
         setProgress(0);
         await uploadAgroDocToDrive({file,osId:os,category:type,onProgress:setProgress});
       }else{
@@ -177,21 +179,19 @@ export function AgroDocDocuments() {
   async function openDocument(doc: Doc, download = false) {
     setError("");
     try {
-      const p = await agroGet<{ items: Doc[] }>(
-        `/api/dronegestor/documentos?osId=${encodeURIComponent(doc.ordemServicoId)}`,
-      );
+      const params = new URLSearchParams({ osId: doc.ordemServicoId });
+      if (download) params.set("downloadId", doc.id);
+      const p = await agroGet<{ items: Doc[] }>(`/api/dronegestor/documentos?${params}`);
       const fresh = p.items.find((x) => x.id === doc.id);
       if (!fresh?.url)
         throw new Error("Documento indisponível ou sem autorização.");
       if (download) {
-        const r = await fetch(fresh.url);
-        if (!r.ok) throw new Error("Não foi possível baixar o documento.");
-        const url = URL.createObjectURL(await r.blob());
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = fresh.nome;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        const link = document.createElement("a");
+        link.href = fresh.url;
+        link.download = fresh.nome;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
       } else {
         setSelected(fresh);
         window.open(fresh.url, "_blank", "noopener,noreferrer");
@@ -392,8 +392,12 @@ export function AgroDocDocuments() {
                   </b>
                 </div>
                 <div>
-                  <span>Responsável</span>
+                  <span>Enviado por</span>
                   <b>{selected.uploadedBy || "—"}</b>
+                </div>
+                <div>
+                  <span>Tamanho</span>
+                  <b>{formatFileSize(selected.sizeBytes)}</b>
                 </div>
               </div>
               <div className="agro-actions">
@@ -413,7 +417,7 @@ export function AgroDocDocuments() {
                 </button>
               </div>
               <p style={{ fontSize: 11, marginTop: 12 }}>
-                Acesso temporário e privado. O destinatário deve ter acesso à
+                Acesso autenticado e privado. O destinatário deve ter acesso à
                 OS.
               </p>
               <button
@@ -542,16 +546,30 @@ export function AgroDocDocuments() {
     </>
   );
 }
+function formatFileSize(bytes?: number | null) {
+  if (bytes == null || !Number.isSafeInteger(bytes) || bytes < 0) return "—";
+  const unit = bytes >= 1024 ** 3 ? "gigabyte" : bytes >= 1024 ** 2 ? "megabyte" : bytes >= 1024 ? "kilobyte" : "byte";
+  const power = ["byte", "kilobyte", "megabyte", "gigabyte"].indexOf(unit);
+  return new Intl.NumberFormat("pt-BR", { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: 1 })
+    .format(bytes / 1024 ** power);
+}
 export function AgroDocFilePreview({ document: d }: { document: Doc }) {
   const extension = d.nome.split(".").pop()?.toLowerCase();
   if (!d.url) return <AgroDocEmpty>Prévia indisponível.</AgroDocEmpty>;
   if (["png", "jpg", "jpeg", "webp"].includes(extension || ""))
     return <img className="agro-doc-preview" src={d.url} alt={d.nome} />;
+  if (extension === "kml" || extension === "kmz") return <AgroDocMapPreview name={d.nome} url={d.url} />;
+  if (extension === "mp4" || extension === "mov")
+    return (
+      <video key={d.url} className="agro-doc-preview w-full" controls playsInline preload="metadata" src={d.url} aria-label={d.nome}>
+        Use o botão Baixar para reproduzir este vídeo.
+      </video>
+    );
   if (extension === "pdf")
     return (
       <div>
-        <p className="mb-3 text-sm">Se o navegador bloquear a prévia, <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">abra o PDF em outra aba</a> ou use o download autorizado. O link pode expirar; recarregue os documentos se necessário.</p>
-        <iframe className="agro-doc-preview" src={d.url} title={`Prévia de ${d.nome}`} sandbox="allow-same-origin" />
+        <p className="mb-3 text-sm">Se o navegador bloquear a prévia, <a href={d.url} target="_blank" rel="noopener noreferrer" className="font-bold underline">abra o PDF em outra aba</a> ou use o download autorizado. É necessário manter a sessão autenticada para acessar o arquivo.</p>
+        <iframe className="agro-doc-preview" src={d.url} title={`Prévia de ${d.nome}`} />
       </div>
     );
   return (

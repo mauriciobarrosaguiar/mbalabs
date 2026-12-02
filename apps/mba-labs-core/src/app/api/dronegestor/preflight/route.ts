@@ -1,3 +1,4 @@
+import { agroVooCloudDocuments } from "@/lib/agrovoo-cloud-documents";
 import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { agrovooSafetyChecklistReady, agrovooPreflightReady, agrovooNextBlockingStep } from "@/lib/agrovoo-preflight-rules";
 import { hasNonPlaceholderAnacId, isExplicitHomologationPlaceholder } from "@/lib/dronegestor-document-checks";
@@ -91,7 +92,7 @@ async function docsFor(admin: any, current: Context, osId: string) {
   query = scopeDroneOsQuery(query, current);
   const { data, error } = await query;
   if (error) throw error;
-  return (data ?? []).map((row: any) => row.detalhes ?? {});
+  return [...(data ?? []).map((row: any) => row.detalhes ?? {}), ...await agroVooCloudDocuments(admin,current,osId)];
 }
 
 async function latestSarpas(admin: any, current: Context, osId: string) {

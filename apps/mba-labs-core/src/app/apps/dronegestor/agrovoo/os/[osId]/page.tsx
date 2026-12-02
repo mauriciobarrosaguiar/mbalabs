@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 export default async function AgroVooOsPage({
   params,
 }: { params: Promise<{ osId: string }> }) {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/agrovoo");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/painel");
   if (!canManageDroneGestor({
     tipo: current.tipo,
     isAdminMaster: current.isAdminMaster,
     permissoes: current.permissoes,
-  })) redirect("/apps/dronegestor/gestao");
+  })) redirect("/apps/agrovoo/gestao");
   const { osId } = await params;
-  if (!osId || osId.length > 120) redirect("/apps/dronegestor/agrovoo");
+  if (!osId || osId.length > 120) redirect("/apps/agrovoo/painel");
   return <AgroVooOrderDetails osId={osId} />;
 }

@@ -7,6 +7,8 @@ on:
       - 'apps/mba-labs-core/src/lib/dronegestor*'
       - 'apps/mba-labs-core/src/lib/agrovoo*'
       - 'docs/AGROVOO-FINANCEIRO-*.sql'
+      - 'docs/AGROVOO-OAUTH-*.sql'
+      - 'scripts/qa/agrovoo-oauth-concurrency.py'
       - 'apps/mba-labs-core/tests/dronegestor-*.test.mjs'
       - '.github/workflows/dronegestor-validation.yml'
 permissions:
@@ -64,3 +66,32 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/AGROVOO-FINANCEIRO-SCHEMA-DRAFT.sql
           psql -v ON_ERROR_STOP=1 -f docs/AGROVOO-FINANCEIRO-HOMOLOGACAO.sql
           test "$(psql -At -c 'select count(*) from public.agrovoo_finance_entries')" = "0"
+
+
+  agrovoo-oauth-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: oauth-ci-local-only
+          POSTGRES_DB: agrovoo_oauth_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test proposed OAuth index with independent concurrent transactions
+        env:
+          PGPASSWORD: oauth-ci-local-only
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: agrovoo_oauth_ci
+        run: python3 scripts/qa/agrovoo-oauth-concurrency.py

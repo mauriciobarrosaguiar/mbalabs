@@ -16,12 +16,21 @@ export async function validateMapEvidenceFile(
   name: string,
   bytes: Uint8Array,
 ): Promise<{ ext: MapEvidenceFormat; mime: string } | null> {
+  const xml = await readMapEvidenceKml(name, bytes);
+  if (!xml) return null;
+  return name.toLowerCase().trim().endsWith(".kmz")
+    ? { ext: "kmz", mime: "application/vnd.google-earth.kmz" }
+    : { ext: "kml", mime: "application/vnd.google-earth.kml+xml" };
+}
+
+/** Extrai somente o KML principal. Não carrega ícones, links ou outros arquivos do KMZ. */
+export async function readMapEvidenceKml(name: string, bytes: Uint8Array): Promise<string | null> {
   const lower = name.toLowerCase().trim();
   if (bytes.byteLength < 30 || bytes.byteLength > 10 * 1024 * 1024) return null;
   if (lower.endsWith(".kml")) {
     try {
       const xml = new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^\uFEFF/, "");
-      return isKml(xml) ? { ext: "kml", mime: "application/vnd.google-earth.kml+xml" } : null;
+      return isKml(xml) ? xml : null;
     } catch { return null; }
   }
   if (!lower.endsWith(".kmz")) return null;
@@ -37,7 +46,7 @@ export async function validateMapEvidenceFile(
     const uncompressedSize = (kml as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize;
     if (typeof uncompressedSize !== "number" || uncompressedSize > 2 * 1024 * 1024 || uncompressedSize < 30) return null;
     const text = await kml.async("string");
-    return isKml(text) ? { ext: "kmz", mime: "application/vnd.google-earth.kmz" } : null;
+    return isKml(text) ? text : null;
   } catch {
     return null;
   }

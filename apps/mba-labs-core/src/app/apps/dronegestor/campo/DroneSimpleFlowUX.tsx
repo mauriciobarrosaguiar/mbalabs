@@ -27,7 +27,7 @@ const phases:Phase[]=[
 const tips:Record<View,Tip>={
   inicio:{title:"O que fazer agora?",text:"Escolha uma OS ou retome a operação que já estava em andamento."},
   nova:{title:"Confira, não redigite",text:"Use os dados da OS e do drone cadastrado. Complete somente o que faltar nesta aplicação."},
-  calda:{title:"Confira o cálculo",text:"Dose vem da receita/bula. O DroneGestor calcula total de calda, cargas e quantidade por carga."},
+  calda:{title:"Confira o cálculo",text:"Dose vem da receita/bula. O AgroVoo calcula total de calda, cargas e quantidade por carga."},
   estrategia:{title:"Orientação de segurança",text:"Confirme receita, bula e orientação técnica antes de seguir para o mapa e clima."},
   seguranca:{title:"Segurança no local",text:"Registre mapa, área sensível e clima medido no talhão antes de liberar o equipamento."},
   controle:{title:"Confira os ajustes",text:"Compare os valores calculados com o controle do drone e corrija divergências."},
@@ -153,9 +153,9 @@ export function DroneSimpleFlowUX(){
             </li>)}
           </ol>
           <nav aria-label="Outras telas de gestão" className="mt-3 grid gap-2 sm:grid-cols-3">
-            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/dronegestor/gestao?osId=${encodeURIComponent(osId)}`:"/apps/dronegestor/gestao"}>Ordem de serviço / gestor</Link>
-            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/dronegestor/documentos?osId=${encodeURIComponent(osId)}&returnTo=campo`:"/apps/dronegestor/gestao"}>Documentação e SARPAS</Link>
-            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/dronegestor/pacote-operacao?osId=${encodeURIComponent(osId)}`:"/apps/dronegestor/gestao"}>Conferência e pacote final</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/agrovoo/gestao?osId=${encodeURIComponent(osId)}`:"/apps/agrovoo/gestao"}>Ordem de serviço / gestor</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/agrovoo/documentos?osId=${encodeURIComponent(osId)}&returnTo=campo`:"/apps/agrovoo/gestao"}>Documentação e SARPAS</Link>
+            <Link className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-emerald-950" href={osId?`/apps/agrovoo/pacote-operacao?osId=${encodeURIComponent(osId)}`:"/apps/agrovoo/gestao"}>Conferência e pacote final</Link>
           </nav>
         </div>
       </details>
@@ -176,9 +176,9 @@ export function DroneSimpleFlowUX(){
     {view==="relatorios"&&closed&&<section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl rounded-2xl border border-[#cfe4d7] bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e9f5ed] text-[#087a55]"><FolderCheck size={20}/></span><div><strong className="block text-sm font-black text-[#123d30]">Próximo passo: conferir o fechamento</strong><p className="mt-1 text-xs leading-5 text-[#6c7a72]">A aplicação terminou. Agora confira o dossiê e os documentos antes de considerar a OS administrativamente encerrada.</p></div></div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
-        <Link href={osId?`/apps/dronegestor/pacote-operacao?osId=${encodeURIComponent(osId)}`:"/apps/dronegestor/gestao"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087a55] px-3 text-xs font-black text-white no-underline"><FolderCheck size={16}/> Pacote da operação</Link>
-        <Link href={osId?`/apps/dronegestor/documentos?osId=${encodeURIComponent(osId)}&returnTo=campo`:"/apps/dronegestor/gestao"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe4d7] bg-white px-3 text-xs font-black text-[#14533e] no-underline"><PlaneTakeoff size={16}/> Documentos / SARPAS</Link>
-        <Link href="/apps/dronegestor/fichas" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe4d7] bg-white px-3 text-xs font-black text-[#14533e] no-underline"><FileText size={16}/> Ficha da operação</Link>
+        <Link href={osId?`/apps/agrovoo/pacote-operacao?osId=${encodeURIComponent(osId)}`:"/apps/agrovoo/gestao"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087a55] px-3 text-xs font-black text-white no-underline"><FolderCheck size={16}/> Pacote da operação</Link>
+        <Link href={osId?`/apps/agrovoo/documentos?osId=${encodeURIComponent(osId)}&returnTo=campo`:"/apps/agrovoo/gestao"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe4d7] bg-white px-3 text-xs font-black text-[#14533e] no-underline"><PlaneTakeoff size={16}/> Documentos / SARPAS</Link>
+        <Link href="/apps/agrovoo/fichas" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#cfe4d7] bg-white px-3 text-xs font-black text-[#14533e] no-underline"><FileText size={16}/> Ficha da operação</Link>
       </div>
     </div></section>}
 

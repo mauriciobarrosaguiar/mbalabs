@@ -5,7 +5,7 @@ import { BookOpen, Search, ChevronDown, ArrowRight, ShieldCheck, Plane, Map, Dro
 import { useState, useSyncExternalStore } from "react";
 import { AgroDocHero } from "../AgroDocUi";
 
-const ROOT = "/apps/dronegestor";
+const ROOT = "/apps/agrovoo";
 const chapters = [
   { id:"legislacao", group:"Regulamentação", title:"Legislação e responsabilidades", summary:"ANAC, DECEA, MAPA, SISANT, SARPAS, SIPEAGRO, CAAR e RT.", body:["Identifique separadamente proprietário, operador, piloto e responsável técnico. Confira a documentação e as obrigações aplicáveis à atividade, à aeronave e à região.","Consulte a legislação vigente, as fontes oficiais e as exigências estaduais antes de cada operação. Cadastro não equivale a autorização de voo.","Registre documentos, datas de validade, autorização e receituário quando exigidos. A plataforma não substitui a autoridade competente."], path:"regulacao", action:"Consultar regras e fontes" },
   { id:"sarpas", group:"Regulamentação", title:"SARPAS NG e preparação documental", summary:"Fluxo de consulta, solicitação, comprovação e conferência.", body:["Confira o vínculo da aeronave, o local, a altitude, o horário e o enquadramento da operação no sistema oficial.","Solicite o acesso ao espaço aéreo quando aplicável; confira as condições da autorização e registre o comprovante na OS correspondente.","Se houver mudança relevante nas condições autorizadas, reavalie a autorização antes do voo. O AgroVoo não envia a solicitação oficial."], path:"documentos", action:"Abrir documentos" },

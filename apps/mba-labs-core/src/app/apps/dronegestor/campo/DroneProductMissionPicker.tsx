@@ -132,7 +132,7 @@ export function DroneProductMissionPicker() {
           <section className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px] sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><BookOpenCheck size={21}/></span>
-              <div className="min-w-0 flex-1"><span className="text-xs font-black uppercase tracking-[.1em] text-emerald-700">Biblioteca oficial</span><h2 className="mt-1 text-xl font-black text-slate-950">Qual produto é este?</h2><p className="mt-1 text-sm leading-5 text-slate-600">Escolha somente o nome correto. O DroneGestor não altera a dose que você informou.</p></div>
+              <div className="min-w-0 flex-1"><span className="text-xs font-black uppercase tracking-[.1em] text-emerald-700">Biblioteca oficial</span><h2 className="mt-1 text-xl font-black text-slate-950">Qual produto é este?</h2><p className="mt-1 text-sm leading-5 text-slate-600">Escolha somente o nome correto. O AgroVoo não altera a dose que você informou.</p></div>
               <button type="button" onClick={() => setOpen(false)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600" aria-label="Fechar"><X size={18}/></button>
             </div>
 

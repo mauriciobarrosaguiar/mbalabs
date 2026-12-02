@@ -1,0 +1,103 @@
+{
+  "source": "working-tree fix based on ce3a622",
+  "environment": "disposable on-disk PGlite; real handlers; injected session/SQL transport; no network",
+  "events": [
+    {
+      "stage": 1,
+      "name": "OS",
+      "result": "created",
+      "status": "aberta"
+    },
+    {
+      "stage": 2,
+      "name": "Planejamento",
+      "result": "saved and reloaded from disk"
+    },
+    {
+      "stage": 3,
+      "name": "Documentacao",
+      "result": "Drive metadata; attachment does not authorize SARPAS",
+      "response": {
+        "ok": true,
+        "ready": false,
+        "nextId": "drone",
+        "nextView": "nova",
+        "items": [
+          {
+            "id": "pilot",
+            "label": "Piloto",
+            "ok": true,
+            "detail": "Responsável: Pedro QA"
+          },
+          {
+            "id": "drone",
+            "label": "Drone",
+            "ok": false,
+            "detail": "Selecione um drone cadastrado e informe sua identificação ANAC real. Dados fictícios de homologação não liberam o pré-voo.",
+            "nextView": "nova"
+          },
+          {
+            "id": "mission",
+            "label": "Missão",
+            "ok": true,
+            "detail": "Dados técnicos e produtos completos.",
+            "nextView": "nova"
+          },
+          {
+            "id": "safety",
+            "label": "Segurança",
+            "ok": false,
+            "detail": "Conclua clima, área de risco e confirmação de segurança.",
+            "nextView": "seguranca"
+          },
+          {
+            "id": "documents",
+            "label": "Documentos",
+            "ok": true,
+            "detail": "SISANT/ANAC e receituário conferidos."
+          },
+          {
+            "id": "sarpas",
+            "label": "SARPAS",
+            "ok": false,
+            "detail": "A autorização SARPAS ainda não está registrada como autorizada."
+          },
+          {
+            "id": "gps",
+            "label": "GPS",
+            "ok": false,
+            "detail": "Capture o GPS no local da operação.",
+            "nextView": "seguranca"
+          }
+        ],
+        "osStatus": "aberta",
+        "pilotName": "Pedro QA"
+      }
+    },
+    {
+      "stage": 4,
+      "name": "Seguranca",
+      "result": "simulated measurements saved"
+    },
+    {
+      "stage": 5,
+      "name": "Equipamento e calibracao",
+      "result": "saved"
+    },
+    {
+      "stage": 6,
+      "name": "Preparo da calda",
+      "result": "10 L/ha; capacity 40 L; 20 ha"
+    },
+    {
+      "stage": 7,
+      "name": "Aplicacao",
+      "result": "BLOCKED: placeholder identification; start returns 409 and OS unchanged"
+    },
+    {
+      "stage": 8,
+      "name": "Pos-operacao",
+      "result": "BLOCKED: no synchronized final application; PDF returns 409"
+    }
+  ]
+}

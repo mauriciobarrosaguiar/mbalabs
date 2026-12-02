@@ -114,8 +114,8 @@ export function ProductLibraryClient() {
       <div className="mx-auto grid w-full max-w-3xl gap-4">
         <header className="rounded-[26px] border border-emerald-200 bg-white p-4 shadow-xl shadow-emerald-950/10 sm:p-5">
           <div className="flex items-start gap-3">
-            <Link href="/apps/dronegestor" className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 sm:size-11" aria-label="Voltar"><ArrowLeft size={20}/></Link>
-            <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.12em] text-emerald-700 sm:text-xs"><BookOpenCheck size={16}/> DroneGestor Agro</div><h1 className="mt-1 text-2xl font-black leading-tight text-slate-950 sm:text-3xl">Biblioteca de produtos e bulas</h1><p className="mt-2 text-sm leading-5 text-slate-600">Catálogo oficial para identificação do produto + revisão técnica da instrução de preparo.</p></div>
+            <Link href="/apps/agrovoo" className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 sm:size-11" aria-label="Voltar"><ArrowLeft size={20}/></Link>
+            <div className="min-w-0 flex-1"><div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[.12em] text-emerald-700 sm:text-xs"><BookOpenCheck size={16}/> AgroVoo</div><h1 className="mt-1 text-2xl font-black leading-tight text-slate-950 sm:text-3xl">Biblioteca de produtos e bulas</h1><p className="mt-2 text-sm leading-5 text-slate-600">Catálogo oficial para identificação do produto + revisão técnica da instrução de preparo.</p></div>
           </div>
         </header>
 

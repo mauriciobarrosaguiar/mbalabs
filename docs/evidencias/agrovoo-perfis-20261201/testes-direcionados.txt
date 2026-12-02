@@ -1,0 +1,132 @@
+(node:12) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/dronegestor-company-access.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ admin da empresa não vira administrador geral (1.02914ms)
+✔ gestor operacional, RT, piloto e permissão negada não delegam acessos (0.338233ms)
+✔ formulário de funcionário não concede administração geral nem empresarial (0.198956ms)
+(node:13) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/empresa/usuarios/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ sem sessão ou usuário inativo não chega ao cliente privilegiado (5.112744ms)
+✔ piloto, RT e gestor operacional não cadastram funcionários (2.306491ms)
+✔ sem liberação do app ou sem empresa não cria conta (0.70551ms)
+✔ contrato ausente, vencido e empresa bloqueada negam criação (12.418691ms)
+✔ rejeita empresa, app ou privilégios globais injetados no corpo (7.555268ms)
+✔ listagem consulta somente usuários e permissões da empresa e do app da sessão (1.23702ms)
+✔ admin da empresa cria piloto atribuível, com autoria e auditoria sem senha (2.594179ms)
+✔ RT e gestor são perfis somente do app, sem cadastro operacional de piloto (1.468844ms)
+✔ falha ao salvar auditoria/piloto desfaz o acesso criado (0.776375ms)
+✔ rotas antigas de pilotos também impedem RT e piloto de delegar acessos (2.820735ms)
+✔ edição exige administrador e rejeita senha, tenant, email e status (3.728255ms)
+✔ funcionário inexistente ou sem vínculo não pode ser editado (2.260723ms)
+✔ edição altera contato e papel somente na empresa e app autorizados (0.948911ms)
+✔ administrador permite corrigir contato mas não trocar papel (1.822ms)
+✔ retirada de papel de piloto inativa cadastro operacional sem apagar histórico (0.735174ms)
+✔ promoção a piloto cria registro conservador e não reativa conta bloqueada (0.715103ms)
+✔ falha de auditoria restaura contato e papel anteriores (0.785498ms)
+✔ falha de mudança de papel restaura contato sem gravar auditoria (1.82222ms)
+✔ corrigir contato do administrador que também pilota preserva cadastro operacional ativo (0.375909ms)
+✔ senha valida tamanho, confirmação e campos permitidos antes de escrever (2.375203ms)
+✔ piloto, RT e gestor não podem redefinir senhas (0.434767ms)
+✔ senha exige alvo da empresa e vínculo DroneGestor, sem aceitar auth id externo (1.191041ms)
+✔ administrador não redefine senha de outro administrador nem de conta global (0.706591ms)
+✔ conta compartilhada com outro app exige alteração pelo titular (0.421276ms)
+✔ alteração de senha usa somente auth id do alvo autorizado e não grava segredo (1.166555ms)
+✔ falha de auditoria inicial preserva senha e erro do provedor não é exposto (0.932166ms)
+✔ auditoria final indisponível informa senha já alterada em vez de falso erro (0.966087ms)
+✔ administrador empresarial pode alterar a própria senha sem mudar permissões (0.398062ms)
+(node:14) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/financeiro/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ gestor e RT com perfil de aplicativo não leem nem alteram financeiro (13.197058ms)
+✔ financeiro rejeita sessão ausente e RT inativo antes de acessar banco (0.750346ms)
+✔ administrador global não contorna allowlist financeira do Preview (1.12272ms)
+✔ inactive session cannot pass the DroneGestor auth gate: cadastros/route.ts (1.867537ms)
+✔ inactive session cannot pass the DroneGestor auth gate: documentos/route.ts (0.26231ms)
+✔ inactive session cannot pass the DroneGestor auth gate: state/route.ts (0.451641ms)
+✔ inactive session cannot pass the DroneGestor auth gate: operacao-os/route.ts (0.234309ms)
+✔ inactive session cannot pass the DroneGestor auth gate: mapa/route.ts (0.222361ms)
+✔ inactive session cannot pass the DroneGestor auth gate: mapa-geometria/route.ts (0.249681ms)
+✔ inactive session cannot pass the DroneGestor auth gate: sarpas/route.ts (0.207418ms)
+✔ inactive session cannot pass the DroneGestor auth gate: conferencia/route.ts (1.101869ms)
+✔ inactive session cannot pass the DroneGestor auth gate: config/route.ts (0.231514ms)
+✔ inactive session cannot pass the DroneGestor auth gate: produtos/route.ts (0.623768ms)
+✔ inactive session cannot pass the DroneGestor auth gate: preflight/route.ts (0.120809ms)
+✔ inactive session cannot pass the DroneGestor auth gate: fechamento/route.ts (0.175371ms)
+✔ inactive session cannot pass the DroneGestor auth gate: diagnostico/route.ts (0.082472ms)
+✔ inactive session cannot pass the DroneGestor auth gate: equipamentos/route.ts (0.283962ms)
+✔ inactive session cannot pass the DroneGestor auth gate: planejamento/route.ts (0.17513ms)
+✔ inactive session cannot pass the DroneGestor auth gate: painel-gestor/route.ts (0.154941ms)
+✔ inactive session cannot pass the DroneGestor auth gate: pilotos/route.ts (0.286787ms)
+✔ inactive session cannot pass the DroneGestor auth gate: execucao-parcial/route.ts (0.137925ms)
+✔ inactive session cannot pass the DroneGestor auth gate: piloto-documentos/route.ts (0.151115ms)
+✔ inactive session cannot pass the DroneGestor auth gate: perfil-operacional/route.ts (0.119337ms)
+✔ inactive session cannot pass the DroneGestor auth gate: administracao/route.ts (0.149653ms)
+✔ inactive session cannot pass the DroneGestor auth gate: relatorio-mensal/xlsx/route.ts (0.354598ms)
+✔ inactive session cannot pass the DroneGestor auth gate: pacote-operacao/pdf/route.ts (0.163734ms)
+✔ inactive session cannot pass the DroneGestor auth gate: relatorio-mensal/modelo-oficial/route.ts (0.12112ms)
+✔ inactive session cannot pass the DroneGestor auth gate: minhas-pendencias/route.ts (0.114851ms)
+✔ inactive session cannot pass the DroneGestor auth gate: empresa/usuarios/route.ts (0.317972ms)
+✔ inactive session cannot pass the DroneGestor auth gate: sarpas/provider/status/route.ts (0.276682ms)
+✔ cloud storage checks active profile before using service role (0.209182ms)
+✔ DroneGestor layout redirects inactive users (0.236632ms)
+(node:31) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/relatorio-mensal/modelo-oficial/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ modelo MAPA exige autenticação (3.913591ms)
+✔ piloto não pode cadastrar modelo MAPA (0.674763ms)
+✔ gestor e RT com perfil específico chegam à validação do arquivo (2.470845ms)
+(node:32) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/dronegestor-role.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ cadastros: real page rejects pilot, applicator and viewer before rendering (44.83198ms)
+✔ cadastros: manager, RT and company administrator retain access (4.418501ms)
+✔ conferencia: real page rejects pilot, applicator and viewer before rendering (3.45606ms)
+✔ conferencia: manager, RT and company administrator retain access (3.133681ms)
+✔ pilotos: real page rejects pilot, applicator and viewer before rendering (4.193697ms)
+✔ pilotos: manager, RT and company administrator retain access (5.402245ms)
+✔ equipe: real page rejects pilot, applicator and viewer before rendering (4.374907ms)
+✔ equipe: manager, RT and company administrator retain access (2.986001ms)
+✔ configuracoes: real page rejects pilot, applicator and viewer before rendering (3.432485ms)
+✔ configuracoes: manager, RT and company administrator retain access (3.0388ms)
+✔ relatorio-mensal: real page rejects pilot, applicator and viewer before rendering (3.784248ms)
+✔ relatorio-mensal: manager, RT and company administrator retain access (2.25925ms)
+✔ management boundary rejects inactive and unauthenticated sessions (0.234869ms)
+✔ pilot dashboard flow links to own records instead of management review (40.024138ms)
+(node:33) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/lib/dronegestor-role.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ permissão do app habilita gestor e RT (1.011164ms)
+✔ piloto e permissão negada não concedem gestão (0.280878ms)
+(node:39) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/src/app/api/dronegestor/administracao/route.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/scratch/f23b35f993ed/mbalabs/apps/mba-labs-core/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ empresa, gestor, RT e piloto não administram empresas da plataforma (10.040283ms)
+✔ sem sessão ou super admin inativo não consulta banco privilegiado (0.710336ms)
+✔ cadastro e erros respondem JSON sem redirecionar para MBA Labs (3.096235ms)
+✔ empresa existente mantém status global e não altera vínculos de outros apps (1.728811ms)
+✔ CNPJ duplicado impede nova empresa; categoria inválida é recusada (1.195899ms)
+✔ campos de app, papel global e retorno não são aceitos (1.796812ms)
+✔ liberação afeta apenas DroneGestor e preserva plano existente (1.335887ms)
+✔ falha no espelho restaura vínculo anterior sem tocar outro app (0.854601ms)
+✔ data inválida e vencimento antes do início são recusados (0.90747ms)
+✔ administrador empresarial é criado sem conceder tipo global de superadmin (1.120617ms)
+✔ empresa bloqueada e vínculo vencido impedem administrador (12.184302ms)
+✔ falha de auditoria do administrador aciona compensação (0.713221ms)
+✔ listagem inclui administrador existente da empresa, sem senha ou usuários de outros aplicativos (0.573843ms)
+✔ administração renderiza navegação interna sem links para /admin da MBA Labs (96.476652ms)
+ℹ tests 96
+ℹ suites 0
+ℹ pass 96
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 704.093366

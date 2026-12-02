@@ -11,7 +11,7 @@ import {
   Search,
   FileDown,
 } from "lucide-react";
-export const ROOT = "/apps/dronegestor";
+export const ROOT = "/apps/agrovoo";
 export function AgroDocHero({
   title,
   description,

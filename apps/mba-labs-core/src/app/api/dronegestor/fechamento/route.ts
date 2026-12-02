@@ -1,3 +1,4 @@
+import { agroVooCloudDocuments } from "@/lib/agrovoo-cloud-documents";
 import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
@@ -72,7 +73,7 @@ async function docsFor(admin: any, c: Context, osId: string) {
   q = scopeDroneOsQuery(q, c);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []).map((r: any) => r.detalhes ?? {});
+  return [...(data ?? []).map((r: any) => r.detalhes ?? {}), ...await agroVooCloudDocuments(admin,c,osId)];
 }
 async function latestFor(admin: any, c: Context, action: string, osId: string) {
   let q = admin

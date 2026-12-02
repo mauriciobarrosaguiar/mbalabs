@@ -1,0 +1,699 @@
+{
+  "baseCommit": "347d5ee",
+  "environment": "local Chromium; real components/CSS; navigation and API fixtures; no real authentication",
+  "widths": [
+    360,
+    390,
+    768,
+    1024,
+    1366,
+    1920
+  ],
+  "contexts": 2,
+  "checks": [
+    {
+      "role": "admin",
+      "width": 360,
+      "scene": "base",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 2640,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 360,
+      "scene": "menu",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 2640,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 360,
+      "scene": "form",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 3232,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 360,
+      "scene": "modal",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 2640,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 360,
+      "scene": "reload",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 2640,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 390,
+      "scene": "base",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 2464,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 390,
+      "scene": "menu",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 2464,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 390,
+      "scene": "form",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 3056,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 390,
+      "scene": "modal",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 2464,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 390,
+      "scene": "reload",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 2464,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "base",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "menu",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "form",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 2204,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "modal",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "table-scroll",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 768,
+      "scene": "reload",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1024,
+      "scene": "base",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1024,
+      "scene": "form",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 2204,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1024,
+      "scene": "modal",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1024,
+      "scene": "table-scroll",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1024,
+      "scene": "reload",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1772,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1366,
+      "scene": "base",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1692,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1366,
+      "scene": "form",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 2124,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1366,
+      "scene": "modal",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1692,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1366,
+      "scene": "table-scroll",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1692,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1366,
+      "scene": "reload",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1692,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1920,
+      "scene": "base",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1212,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1920,
+      "scene": "form",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1644,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1920,
+      "scene": "modal",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1212,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1920,
+      "scene": "table-scroll",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1212,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "width": 1920,
+      "scene": "reload",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1212,
+      "pilotLabelRight": null,
+      "onlineLabelLeft": null
+    },
+    {
+      "role": "admin",
+      "scene": "simulated-401",
+      "result": "expired data unavailable"
+    },
+    {
+      "role": "admin",
+      "scene": "recovery",
+      "result": "data returned after reconnect/reload"
+    },
+    {
+      "role": "pilot",
+      "width": 360,
+      "scene": "base",
+      "viewport": 360,
+      "scrollWidth": 360,
+      "body": 360,
+      "scrollHeight": 844,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 190.015625
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "base",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 844,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 220.015625
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "menu",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 844,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 220.015625
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "tabs",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 1060,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 220.015625
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "history",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 1007,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 220.015625
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "offline",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 1079,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 219.328125
+    },
+    {
+      "role": "pilot",
+      "width": 390,
+      "scene": "reload",
+      "viewport": 390,
+      "scrollWidth": 390,
+      "body": 390,
+      "scrollHeight": 844,
+      "pilotLabelRight": 198.859375,
+      "onlineLabelLeft": 220.015625
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "base",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 900,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 474.015625
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "menu",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 900,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 474.015625
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "tabs",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1011,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 474.015625
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "history",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 958,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 474.015625
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "offline",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 1014,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 473.328125
+    },
+    {
+      "role": "pilot",
+      "width": 768,
+      "scene": "reload",
+      "viewport": 768,
+      "scrollWidth": 768,
+      "body": 768,
+      "scrollHeight": 900,
+      "pilotLabelRight": 210.859375,
+      "onlineLabelLeft": 474.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1024,
+      "scene": "base",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 730.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1024,
+      "scene": "tabs",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1011,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 730.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1024,
+      "scene": "history",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 958,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 730.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1024,
+      "scene": "offline",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 1014,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 729.328125
+    },
+    {
+      "role": "pilot",
+      "width": 1024,
+      "scene": "reload",
+      "viewport": 1024,
+      "scrollWidth": 1024,
+      "body": 1024,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 730.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1366,
+      "scene": "base",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1072.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1366,
+      "scene": "tabs",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1011,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1072.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1366,
+      "scene": "history",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 958,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1072.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1366,
+      "scene": "offline",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 1014,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1071.328125
+    },
+    {
+      "role": "pilot",
+      "width": 1366,
+      "scene": "reload",
+      "viewport": 1366,
+      "scrollWidth": 1366,
+      "body": 1366,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1072.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1920,
+      "scene": "base",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1626.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1920,
+      "scene": "tabs",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1011,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1626.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1920,
+      "scene": "history",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 958,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1626.015625
+    },
+    {
+      "role": "pilot",
+      "width": 1920,
+      "scene": "offline",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 1014,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1625.328125
+    },
+    {
+      "role": "pilot",
+      "width": 1920,
+      "scene": "reload",
+      "viewport": 1920,
+      "scrollWidth": 1920,
+      "body": 1920,
+      "scrollHeight": 900,
+      "pilotLabelRight": 158.859375,
+      "onlineLabelLeft": 1626.015625
+    },
+    {
+      "role": "pilot",
+      "scene": "simulated-401",
+      "result": "expired data unavailable"
+    },
+    {
+      "role": "pilot",
+      "scene": "recovery",
+      "result": "data returned after reconnect/reload"
+    }
+  ],
+  "errors": [
+    {
+      "role": "pilot",
+      "width": 360,
+      "error": "base pilot header labels overlap\n\nexpect(received).toBeLessThanOrEqual(expected)\n\nExpected: <= 188.015625\nReceived:    198.859375"
+    }
+  ],
+  "writes": [],
+  "limitations": [
+    "No authenticated Preview session supplied",
+    "Offline hard reload/PWA caching not represented by component fixture",
+    "401 is simulated HTTP expiry, not real token expiration",
+    "No real operation, OAuth, finance or security suite executed"
+  ],
+  "chromium": "158.0.8127.0"
+}

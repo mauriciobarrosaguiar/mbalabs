@@ -59,12 +59,12 @@ export function DroneSystemAdministration() {
   const filtered = data.companies.filter(company => `${company.nome_fantasia || company.nome} ${company.cnpj || ""}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
 
   return <main className="px-3 py-5 sm:px-6"><div className="mx-auto grid max-w-6xl gap-5">
-    <header><p className="text-xs font-black uppercase tracking-widest text-emerald-700">Gestor do sistema</p><h1 className="mt-2 text-2xl font-black">Administração do DroneGestor</h1><p className="mt-2 text-sm text-slate-600">Cadastre empresas, libere o acesso e crie o administrador de cada uma, tudo aqui no DroneGestor.</p><Link className="mt-2 inline-flex min-h-11 items-center font-bold text-emerald-800" href="/apps/dronegestor">Voltar ao DroneGestor</Link></header>
+    <header><p className="text-xs font-black uppercase tracking-widest text-emerald-700">Gestor do sistema</p><h1 className="mt-2 text-2xl font-black">Administração do AgroVoo</h1><p className="mt-2 text-sm text-slate-600">Cadastre empresas, libere o acesso e crie o administrador de cada uma, tudo aqui no AgroVoo.</p><Link className="mt-2 inline-flex min-h-11 items-center font-bold text-emerald-800" href="/apps/agrovoo">Voltar ao AgroVoo</Link></header>
     {message && <p role="status" className="rounded-xl bg-emerald-100 p-4 text-sm font-bold text-emerald-950">{message}</p>}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
     <section className="rounded-2xl border bg-white p-5"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-black">Empresas</h2><div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={disabled} onClick={() => select("")}>Nova empresa</button><button className="min-h-12 rounded-xl border px-4 text-sm font-bold" type="button" disabled={saving || loading} onClick={() => void load()}>Atualizar lista</button></div></div>
       <label className="mt-4 grid gap-1 text-sm font-bold">Buscar empresa<input type="search" className={input} value={search} onChange={e => setSearch(e.target.value)} placeholder="Nome ou CNPJ"/></label>
-      {loading ? <p className="mt-4 text-sm">Consultando empresas...</p> : <div className="mt-4 grid gap-3 md:grid-cols-2">{filtered.map(company => { const access = data.contracts.find(c => c.empresa_id === company.id); return <button type="button" disabled={saving} key={company.id} aria-pressed={selectedId === company.id} onClick={() => select(company.id)} className={`min-h-24 rounded-xl border p-4 text-left ${selectedId === company.id ? "border-emerald-600 bg-emerald-50" : "border-slate-200 bg-white"}`}><strong className="block">{company.nome_fantasia || company.nome}</strong><span className="mt-1 block text-sm text-slate-600">DroneGestor: {statusLabel(access?.status || "")}</span>{access?.data_vencimento && <span className="mt-1 block text-xs text-slate-500">Validade: {access.data_vencimento}</span>}</button>; })}</div>}
+      {loading ? <p className="mt-4 text-sm">Consultando empresas...</p> : <div className="mt-4 grid gap-3 md:grid-cols-2">{filtered.map(company => { const access = data.contracts.find(c => c.empresa_id === company.id); return <button type="button" disabled={saving} key={company.id} aria-pressed={selectedId === company.id} onClick={() => select(company.id)} className={`min-h-24 rounded-xl border p-4 text-left ${selectedId === company.id ? "border-emerald-600 bg-emerald-50" : "border-slate-200 bg-white"}`}><strong className="block">{company.nome_fantasia || company.nome}</strong><span className="mt-1 block text-sm text-slate-600">AgroVoo: {statusLabel(access?.status || "")}</span>{access?.data_vencimento && <span className="mt-1 block text-xs text-slate-500">Validade: {access.data_vencimento}</span>}</button>; })}</div>}
       {!loading && ready && !filtered.length && <p className="mt-4 text-sm text-slate-500">Nenhuma empresa encontrada.</p>}
       <p className="mt-4 text-xs text-slate-500">Até 500 empresas consultadas. Selecione uma empresa existente para editar ou liberar o acesso, evitando duplicidade.</p>
     </section>
@@ -82,30 +82,30 @@ export function DroneSystemAdministration() {
         <Field label="Cidade"><input className={input} name="cidade" maxLength={100} defaultValue={selected?.cidade || ""}/></Field>
         <Field label="UF"><input className={input} name="estado" maxLength={2} defaultValue={selected?.estado || ""}/></Field>
         <label className="grid gap-1 text-sm font-bold sm:col-span-2">Observações<textarea name="observacoes" rows={3} maxLength={1000} className="rounded-xl border p-3" defaultValue={selected?.observacoes || ""}/></label>
-        <button className={`${button} sm:col-span-2`} type="submit">{saving ? "Salvando..." : selected ? "Salvar dados da empresa" : "Cadastrar empresa no DroneGestor"}</button>
+        <button className={`${button} sm:col-span-2`} type="submit">{saving ? "Salvando..." : selected ? "Salvar dados da empresa" : "Cadastrar empresa no AgroVoo"}</button>
       </fieldset></form>
     </section>
 
-    <section className="rounded-2xl border bg-white p-5"><h2 className="text-lg font-black">2. Acesso ao DroneGestor</h2>{!selected ? <p className="mt-3 text-sm text-slate-600">Cadastre ou selecione uma empresa acima.</p> : <form key={`contract-${selectedId}-${contract?.status}-${contract?.data_vencimento}`} onSubmit={e => void save(e,"acesso")} className="mt-4"><fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2 disabled:opacity-60">
+    <section className="rounded-2xl border bg-white p-5"><h2 className="text-lg font-black">2. Acesso ao AgroVoo</h2>{!selected ? <p className="mt-3 text-sm text-slate-600">Cadastre ou selecione uma empresa acima.</p> : <form key={`contract-${selectedId}-${contract?.status}-${contract?.data_vencimento}`} onSubmit={e => void save(e,"acesso")} className="mt-4"><fieldset disabled={disabled} className="grid gap-4 sm:grid-cols-2 disabled:opacity-60">
       <Field label="Situação do acesso"><select name="status" className={input} defaultValue={contract?.status || "ativo"}><option value="ativo">Liberado</option><option value="teste">Em teste</option><option value="bloqueado">Bloqueado</option><option value="cancelado">Cancelado</option></select></Field>
       <Field label="Início"><input type="date" name="data_inicio" className={input} defaultValue={contract?.data_inicio || new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo"}).format(new Date())}/></Field>
       <Field label="Vencimento (opcional)"><input type="date" name="data_vencimento" className={input} defaultValue={contract?.data_vencimento || ""}/></Field>
-      <button type="submit" className={`${button} self-end`}>{saving ? "Salvando..." : "Salvar acesso ao DroneGestor"}</button>
-      <p className="text-xs text-slate-500 sm:col-span-2">Esta configuração altera apenas o vínculo com o DroneGestor. Os demais aplicativos e o plano atual são preservados.</p>
+      <button type="submit" className={`${button} self-end`}>{saving ? "Salvando..." : "Salvar acesso ao AgroVoo"}</button>
+      <p className="text-xs text-slate-500 sm:col-span-2">Esta configuração altera apenas o vínculo com o AgroVoo. Os demais aplicativos e o plano atual são preservados.</p>
     </fieldset></form>}</section>
 
     <section className="rounded-2xl border bg-white p-5"><h2 className="text-lg font-black">3. Administradores da empresa</h2>{!selected ? <p className="mt-3 text-sm text-slate-600">Selecione a empresa acima.</p> : <>
       <div className="mt-4 grid gap-3">{administrators.map(user => <article key={user.id} className="rounded-xl border bg-emerald-50 p-4"><strong className="block">{user.nome}</strong><span className="mt-1 block break-all text-sm">{user.email}</span><span className="mt-1 block text-xs">Administrador da empresa · {user.acessoStatus === "ativo" && user.status === "ativo" ? "Ativo" : "Inativo"}</span></article>)}</div>
-      {!administrators.length && <p className="mt-3 text-sm text-slate-600">Nenhum administrador do DroneGestor cadastrado nesta empresa.</p>}
-      {!activeContract && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Libere o acesso ao DroneGestor na etapa 2 antes de cadastrar o administrador.</p>}
-      <p className="mt-4 text-sm text-slate-600">O administrador cadastra os funcionários pelo próprio DroneGestor. Se a conta já aparece acima, ela já está cadastrada e pode ser utilizada.</p>
+      {!administrators.length && <p className="mt-3 text-sm text-slate-600">Nenhum administrador do AgroVoo cadastrado nesta empresa.</p>}
+      {!activeContract && <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">Libere o acesso ao AgroVoo na etapa 2 antes de cadastrar o administrador.</p>}
+      <p className="mt-4 text-sm text-slate-600">O administrador cadastra os funcionários pelo próprio AgroVoo. Se a conta já aparece acima, ela já está cadastrada e pode ser utilizada.</p>
       <form key={`admin-${selectedId}`} onSubmit={e => void save(e,"administrador")} className="mt-4"><fieldset disabled={disabled || !activeContract} className="grid gap-4 sm:grid-cols-2 disabled:opacity-60">
         <Field label="Nome completo"><input className={input} name="nome" required maxLength={180}/></Field>
         <Field label="E-mail de acesso"><input className={input} name="email" type="email" required maxLength={180}/></Field>
         <Field label="Telefone (opcional)"><input className={input} name="telefone" type="tel" maxLength={40}/></Field>
         <Field label="Senha inicial"><input className={input} name="senhaAcesso" type="password" minLength={8} maxLength={200} autoComplete="new-password"/></Field>
         <p className="text-xs text-slate-500 sm:col-span-2">Senha de ao menos oito caracteres para novas contas. Contas existentes da mesma empresa preservam sua senha. Este cadastro não concede administração geral da plataforma.</p>
-        <button className={`${button} sm:col-span-2`} type="submit">{saving ? "Cadastrando..." : "Cadastrar administrador no DroneGestor"}</button>
+        <button className={`${button} sm:col-span-2`} type="submit">{saving ? "Cadastrando..." : "Cadastrar administrador no AgroVoo"}</button>
       </fieldset></form>
     </>}</section>
   </div></main>;

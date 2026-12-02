@@ -5,6 +5,6 @@ import { DroneTeamMode } from "./DroneTeamMode";
 export const dynamic = "force-dynamic";
 
 export default async function Page(){
-  const current = await requireDroneManagementPage( "/apps/dronegestor/equipe");
+  const current = await requireDroneManagementPage( "/apps/agrovoo/equipe");
   return <DroneTeamMode canAdministerCompany={canAdministerDroneCompany({tipo:current.tipo,isAdminMaster:current.isAdminMaster,permissoes:current.permissoes})}/>;
 }

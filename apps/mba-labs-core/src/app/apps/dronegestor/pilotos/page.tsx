@@ -5,7 +5,7 @@ import { DronePilotsManager } from "./DronePilotsManager";
 export const dynamic = "force-dynamic";
 
 export default async function Page(){
-  await requireDroneManagementPage( "/apps/dronegestor/pilotos");
+  await requireDroneManagementPage( "/apps/agrovoo/pilotos");
   return <>
     <DronePilotQualifications />
     <DronePilotsManager compact/>

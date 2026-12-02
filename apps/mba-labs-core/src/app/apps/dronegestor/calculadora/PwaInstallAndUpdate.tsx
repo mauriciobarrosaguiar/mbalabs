@@ -145,8 +145,8 @@ export function PwaInstallAndUpdate() {
           <a
             href={DRONEGESTOR_LOGIN_URL}
             className="inline-flex min-h-9 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[13px] font-extrabold text-white transition hover:bg-white/15 active:scale-95"
-            aria-label="Entrar no DroneGestor"
-            title="Entrar no DroneGestor"
+            aria-label="Entrar no AgroVoo"
+            title="Entrar no AgroVoo"
           >
             <LogIn size={16} strokeWidth={2.4} />
             <span>Login</span>
