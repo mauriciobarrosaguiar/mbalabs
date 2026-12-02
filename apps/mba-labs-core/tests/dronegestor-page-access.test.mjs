@@ -47,8 +47,8 @@ test('pilot dashboard flow links to own records instead of management review',as
  const resolve=s=>s==='react'||s==='react/jsx-runtime'?require(s):s==='next/link'?{default:({href,children})=>React.createElement('a',{href},children)}:new Proxy({},{get:()=>function Icon(){return null;}});
  new Function('require','exports','module',code)(resolve,compiled.exports,compiled);
  const pilot=renderToStaticMarkup(React.createElement(compiled.exports.AgroDocFlow,{canManage:false}));
- assert.match(pilot,/href="\/apps\/dronegestor\/fichas"/);assert.doesNotMatch(pilot,/href="\/apps\/dronegestor\/conferencia"/);
- assert.match(pilot,/href="\/apps\/dronegestor\/documentos"/);assert.doesNotMatch(pilot,/href="\/apps\/dronegestor\/relatorio-mensal"/);
+ assert.match(pilot,/href="\/apps\/agrovoo\/fichas"/);assert.doesNotMatch(pilot,/href="\/apps\/(?:agrovoo|dronegestor)\/conferencia"/);
+ assert.match(pilot,/href="\/apps\/agrovoo\/documentos"/);assert.doesNotMatch(pilot,/href="\/apps\/(?:agrovoo|dronegestor)\/relatorio-mensal"/);
  const manager=renderToStaticMarkup(React.createElement(compiled.exports.AgroDocFlow,{canManage:true}));
- assert.match(manager,/href="\/apps\/dronegestor\/conferencia"/);
+ assert.match(manager,/href="\/apps\/agrovoo\/conferencia"/);
 });
