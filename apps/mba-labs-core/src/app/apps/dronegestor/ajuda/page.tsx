@@ -4,7 +4,7 @@ import { canManageDroneGestor } from "@/lib/dronegestor-role";
 import { ArrowLeft, BookOpen, ClipboardCheck, FileCheck2, FolderOpen, HelpCircle, MapPinned, ShieldCheck, Sprout, Wrench } from "lucide-react";
 
 export const dynamic = "force-dynamic";
-const root="/apps/dronegestor";
+const root="/apps/agrovoo";
 
 const steps=[
   {title:"1. Selecione uma ordem de serviço",description:"Abra Operações e escolha a OS. Os dados da fazenda e do talhão seguem vinculados ao serviço.",path:"gestao",text:"Abrir ordens de serviço"},

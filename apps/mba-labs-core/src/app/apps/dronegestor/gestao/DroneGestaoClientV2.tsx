@@ -160,7 +160,7 @@ export function DroneGestaoClientV2({ canManage }: { canManage: boolean }) {
       localStorage.removeItem("dronegestor:operationId:v3");
       localStorage.removeItem("dronegestor:lastFinalizedOperationId:v3");
     }
-    window.location.href = "/apps/dronegestor/campo";
+    window.location.href = "/apps/agrovoo/campo";
   }
 
   async function submitCliente(event: FormEvent) {
@@ -191,13 +191,13 @@ export function DroneGestaoClientV2({ canManage }: { canManage: boolean }) {
         <header className="rounded-3xl border border-emerald-200 bg-white/95 p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-800"><Sprout size={15}/> DroneGestor Agro</div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-800"><Sprout size={15}/> AgroVoo</div>
               <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{canManage ? "Clientes, áreas e ordens de serviço" : "Ordens de serviço"}</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{canManage ? "ADMIN/RT gerencia cadastros. Piloto trabalha com a OS e com o fluxo de campo." : "Seu perfil pode iniciar ou retomar OS abertas/em execução, sem alterar cadastros administrativos."}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Link href="/apps/dronegestor/campo" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white no-underline">Abrir campo</Link>
-              <Link href="/apps/dronegestor/historico" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 no-underline"><History size={17}/> Histórico</Link>
+              <Link href="/apps/agrovoo/campo" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white no-underline">Abrir campo</Link>
+              <Link href="/apps/agrovoo/historico" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-black text-slate-700 no-underline"><History size={17}/> Histórico</Link>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -221,7 +221,7 @@ export function DroneGestaoClientV2({ canManage }: { canManage: boolean }) {
           <div className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900">Cadastros, exclusões e padrões da empresa são administrados por ADMIN/RT.</div>
         )}
 
-        {loading && <div className="rounded-3xl bg-white p-10 text-center font-bold text-slate-500">Carregando dados do DroneGestor...</div>}
+        {loading && <div className="rounded-3xl bg-white p-10 text-center font-bold text-slate-500">Carregando dados do AgroVoo...</div>}
 
         {!loading && (tab === "os" || !canManage) && (
           <div className={canManage ? "grid gap-4 lg:grid-cols-[.9fr_1.1fr]" : "grid gap-4"}>

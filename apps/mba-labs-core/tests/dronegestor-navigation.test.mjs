@@ -24,7 +24,7 @@ test("role-aware bottom navigation and help route are explicit",()=>{
   assert.match(shell,/canManage \? \[/);
   assert.match(shell,/path: "campo", title: "Campo"/);
   assert.match(shell,/path: "conferencia", title: "Conferência"/);
-  assert.match(shell,/href=\{\x60\$\{ROOT\}\/ajuda\x60\}/);
+  assert.match(shell,/href=\{canonicalAgroVooPath\(\x60\$\{ROOT\}\/ajuda\x60\)\}/);
   assert.ok(existsSync(path.join(root,"ajuda","page.tsx")));
 });
 

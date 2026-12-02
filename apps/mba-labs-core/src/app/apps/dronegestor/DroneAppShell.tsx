@@ -23,8 +23,7 @@ import {
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useState } from "react";
-import {internalAgroVooPath,canonicalAgroVooPath} from "@/lib/agrovoo-routes";
-import { ROOT } from "./AgroDocUi";
+import {internalAgroVooPath,canonicalAgroVooPath,LEGACY_AGROVOO_ROOT as ROOT} from "@/lib/agrovoo-routes";
 import { AgroVooAdminShell } from "./agrovoo/AgroVooAdminShell";
 import { AgroVooPilotShell } from "./agrovoo/AgroVooPilotShell";
 const pages = [
@@ -89,10 +88,11 @@ export function DroneAppShell({
     [search, setSearch] = useState(false),
     [notice, setNotice] = useState(false);
   if (path === `${ROOT}/calculadora`) return <>{children}</>;
-  // The field screen retains its proven navigation and operational overlays.
-  const pilotShellPaths = ["agrovoo/piloto","gestao","historico","fichas","documentos","ferramentas","piloto-pro","perfil-operacional","ajuda","pacote-operacao"];
-  if (isPilot && !canManage && pilotShellPaths.some(p=>path === `${ROOT}/${p}` || path.startsWith(`${ROOT}/${p}/`))) return <AgroVooPilotShell userName={userName}>{children}</AgroVooPilotShell>;
-  if (canManage && path !== `${ROOT}/campo`) return <AgroVooAdminShell userName={userName} canAdministerCompany={canAdministerCompany} isSystemAdmin={isSystemAdmin}>{children}</AgroVooAdminShell>;
+  // The same public shell covers preparation and the other pilot pages.
+  // Operational overlays and state bridges remain mounted by campo/page.tsx.
+  const pilotShellPaths = ["agrovoo/piloto","campo","gestao","historico","fichas","documentos","ferramentas","piloto-pro","perfil-operacional","ajuda","pacote-operacao"];
+  if (isPilot && !canManage && pilotShellPaths.some(p=>path === `${ROOT}/${p}` || path.startsWith(`${ROOT}/${p}/`))) return <AgroVooPilotShell userName={userName} fieldMode={pilotField}>{children}</AgroVooPilotShell>;
+  if (canManage) return <AgroVooAdminShell userName={userName} canAdministerCompany={canAdministerCompany} isSystemAdmin={isSystemAdmin}>{children}</AgroVooAdminShell>;
   return (
     <div className={`agro-shell ${collapsed ? "agro-shell-collapsed" : ""} ${pilotField?"agrovoo-pilot-field":""}`}>
       <aside className={`agro-sidebar ${menu ? "agro-sidebar-open" : ""}`}>
@@ -172,7 +172,7 @@ export function DroneAppShell({
                   .map((p) => (
                     <Link
                       key={p.path}
-                      href={`${ROOT}${p.path ? `/${p.path}` : ""}`}
+                      href={canonicalAgroVooPath(`${ROOT}${p.path ? `/${p.path}` : ""}`)}
                       onClick={() => setSearch(false)}
                     >
                       {p.title}
@@ -192,7 +192,7 @@ export function DroneAppShell({
             >
               <Bell />
             </button>
-            <Link href={`${ROOT}/ajuda`} aria-label="Ajuda: como usar o AgroVoo">
+            <Link href={canonicalAgroVooPath(`${ROOT}/ajuda`)} aria-label="Ajuda: como usar o AgroVoo">
               <CircleHelp />
             </Link>
             <details className="agro-account">
@@ -204,7 +204,7 @@ export function DroneAppShell({
                 </span>
               </summary>
               <div>
-                <Link href={`${ROOT}/perfil-operacional`}>
+                <Link href={canonicalAgroVooPath(`${ROOT}/perfil-operacional`)}>
                   Perfil operacional
                 </Link>
                 <Link href="/dashboard">Voltar à MBA Labs</Link>
@@ -220,12 +220,12 @@ export function DroneAppShell({
             <div className="agro-notice">
               <b>Pendências e notificações</b>
               <Link
-                href={`${ROOT}/diagnostico`}
+                href={canonicalAgroVooPath(`${ROOT}/diagnostico`)}
                 onClick={() => setNotice(false)}
               >
                 Ver vencimentos e regularização
               </Link>
-              <Link href={`${ROOT}/fichas`} onClick={() => setNotice(false)}>
+              <Link href={canonicalAgroVooPath(`${ROOT}/fichas`)} onClick={() => setNotice(false)}>
                 Ver minhas operações e correções
               </Link>
             </div>

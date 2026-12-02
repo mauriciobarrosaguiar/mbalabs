@@ -24,7 +24,7 @@ type Order = {
 type Pilot = { id: string; nome: string; usuarioId?: string };
 type Document = { id: string; tipo: string; nome: string; uploadedAt: string; url: string };
 type Tab = "resumo" | "piloto" | "planejamento" | "mapa" | "documentos";
-const ROOT = "/apps/dronegestor";
+const ROOT = "/apps/agrovoo";
 const tabs: { id: Tab; title: string }[] = [
   { id: "resumo", title: "Resumo" },
   { id: "piloto", title: "Piloto" },
@@ -155,7 +155,7 @@ export function AgroVooOrderDetails({ osId }: { osId: string }) {
 
   return <main className="min-h-screen pb-8">
     <div className="mx-auto grid w-full max-w-[1440px] gap-4">
-      <Link href={ROOT + "/agrovoo"} className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-black text-emerald-800 no-underline">
+      <Link href={ROOT + "/painel"} className="inline-flex min-h-11 w-fit items-center gap-2 text-sm font-black text-emerald-800 no-underline">
         <ArrowLeft size={18}/> Painel AgroVoo
       </Link>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">

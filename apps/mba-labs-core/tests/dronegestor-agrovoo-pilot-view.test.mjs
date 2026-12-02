@@ -30,7 +30,8 @@ test("AgroVoo piloto: link apenas consulta OS no fluxo existente",()=>{
  const shell=read("DroneAppShell.tsx");
  assert.match(shell,/isPilot && !canManage && pilotShellPaths.some/);
  const routes=shell.match(/const pilotShellPaths = \[(.*?)\]/)?.[1];
- assert.ok(routes&&!routes.includes('"campo"')&&!routes.includes('"financeiro"'));
+ assert.ok(routes&&routes.includes('"campo"')&&!routes.includes('"financeiro"'));
+ assert.ok(shell.includes("fieldMode={pilotField}"));
  const nav=read("agrovoo/AgroVooPilotShell.tsx");
  assert.ok(nav.includes('aria-label="Navegação do piloto AgroVoo"'));
  assert.ok(!nav.includes("/financeiro"));

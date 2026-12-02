@@ -515,7 +515,7 @@ export function AgroDocDiagnostic() {
           <CheckCircle2 size={18} />
           {saving ? "Salvando..." : "Salvar diagnóstico"}
         </button>
-        <Link className="agro-button" href="/apps/dronegestor/conferencia">
+        <Link className="agro-button" href="/apps/agrovoo/conferencia">
           <ClipboardCheck size={18} />
           Ir para conferência
         </Link>

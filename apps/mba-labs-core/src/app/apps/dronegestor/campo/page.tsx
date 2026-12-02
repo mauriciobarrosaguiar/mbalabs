@@ -17,7 +17,7 @@ import { DroneWeatherSync } from "./DroneWeatherSync";
 export const dynamic = "force-dynamic";
 
 export default async function DroneGestorCampoPage() {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/campo");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/campo");
   const pilotName = current.usuario.nome || "Piloto";
   const roleInput = { tipo: current.tipo, isAdminMaster: current.isAdminMaster, permissoes: current.permissoes };
   const canManage = canManageDroneGestor(roleInput);

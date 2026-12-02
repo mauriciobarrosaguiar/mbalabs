@@ -5,6 +5,6 @@ import { DroneOperationSheetsClient } from "./DroneOperationSheetsClient";
 export const dynamic = "force-dynamic";
 
 export default async function DroneGestorOperationSheetsPage() {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/fichas");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/fichas");
   return <DroneOperationSheetsClient userName={current.usuario.nome || "Piloto"} companyMode={Boolean(current.empresaId) && canManageDroneGestor({ tipo: current.tipo, isAdminMaster: current.isAdminMaster, permissoes: current.permissoes })}/>;
 }

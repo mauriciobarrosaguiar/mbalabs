@@ -18,7 +18,7 @@ const links=[
  {label:"Meu perfil",href:ROOT+"/perfil-operacional",icon:UserRound},
  {label:"Ajuda",href:ROOT+"/ajuda",icon:CircleHelp},
 ];
-export function AgroVooPilotShell({children,userName}:{children:ReactNode;userName:string}){
+export function AgroVooPilotShell({children,userName,fieldMode=false}:{children:ReactNode;userName:string;fieldMode?:boolean}){
  const path=usePathname();
  const [open,setOpen]=useState(false);
  const [online,setOnline]=useState<boolean|null>(null);
@@ -28,7 +28,7 @@ export function AgroVooPilotShell({children,userName}:{children:ReactNode;userNa
  useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==="Escape")setOpen(false);};window.addEventListener("keydown",close);return()=>window.removeEventListener("keydown",close);},[open]);
  const selected=(href:string)=>path===href||(href!==HOME&&path.startsWith(href+"/"));
  const navClass="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium";
- return <div className="min-h-screen bg-[#f5f7f8] text-slate-900">
+ return <div className={"min-h-screen bg-[#f5f7f8] text-slate-900 "+(fieldMode?"agrovoo-pilot-field":"")}>
   <header className="sticky top-0 z-[75] flex min-h-14 items-center justify-between gap-1 bg-[#123e38] px-2 text-white shadow-sm sm:px-5">
    <div className="flex min-w-0 items-center gap-2">
     <button type="button" onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-label="Abrir menu do piloto" className="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-white/10 lg:hidden"><Menu size={22}/></button>
@@ -43,7 +43,7 @@ export function AgroVooPilotShell({children,userName}:{children:ReactNode;userNa
    <nav aria-label="Menu do piloto" className="flex-1 overflow-y-auto p-3">{links.map(({label,href,icon:Icon})=><Link key={href} href={href} aria-current={selected(href)?"page":undefined} onClick={()=>setOpen(false)} className={navClass+(selected(href)?" bg-emerald-100 text-emerald-950":" text-slate-700 hover:bg-slate-50")}><Icon size={19} className="shrink-0"/>{label}</Link>)}{referenceHome&&<div className="mt-3"><AgroVooInstall/></div>}</nav>
    <form action="/sair" method="post" className="border-t border-slate-100 p-3"><button type="submit" className={navClass+" w-full text-slate-700"}><LogOut size={18}/> Sair</button></form>
   </aside>
-  <div className={"min-w-0 px-2 py-3 sm:px-5 lg:ml-[250px] lg:pb-6 "+(referenceHome?"pb-6":"pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>{children}</div>
+  <div className={"min-w-0 px-2 py-3 sm:px-5 lg:ml-[250px] lg:pb-6 "+(referenceHome?"pb-6":fieldMode?"pb-[calc(7.5rem+env(safe-area-inset-bottom))]":"pb-[calc(5.5rem+env(safe-area-inset-bottom))]")}>{children}</div>
   {!referenceHome&&<nav aria-label="Navegação do piloto AgroVoo" className="drone-mobile-nav fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-sm lg:hidden">{links.slice(0,4).map(({label,href,icon:Icon})=><Link key={href} href={href} aria-current={selected(href)?"page":undefined} className={"flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-center text-[10px] font-semibold "+(selected(href)?"bg-emerald-50 text-emerald-900":"text-slate-600")}><Icon size={21}/>{label}</Link>)}<button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="flex min-h-16 flex-col items-center justify-center gap-1 text-[10px] font-semibold text-slate-600"><Menu size={21}/>Mais</button></nav>}
  </div>;
 }

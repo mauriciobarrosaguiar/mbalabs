@@ -4,7 +4,7 @@ import { AgroDocSettings } from "./AgroDocSettings";
 export const dynamic = "force-dynamic";
 export default async function Page() {
   const c = await requireDroneManagementPage(
-    "/apps/dronegestor/configuracoes",
+    "/apps/agrovoo/configuracoes",
   );
   return (
     <AgroDocSettings

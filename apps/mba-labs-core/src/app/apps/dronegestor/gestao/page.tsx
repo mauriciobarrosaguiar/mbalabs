@@ -7,7 +7,7 @@ import { DroneOsPilotStep } from "./DroneOsPilotStep";
 export const dynamic = "force-dynamic";
 
 export default async function DroneGestorGestaoPage() {
-  const current = await requireAppAccess("dronegestor", "/apps/dronegestor/gestao");
+  const current = await requireAppAccess("dronegestor", "/apps/agrovoo/gestao");
   const canManage = canManageDroneGestor({ tipo: current.tipo, isAdminMaster: current.isAdminMaster, permissoes: current.permissoes });
   const pilotPreview = !canManage && isDroneGestorPilot({tipo:current.tipo,isAdminMaster:current.isAdminMaster,permissoes:current.permissoes});
   return <>

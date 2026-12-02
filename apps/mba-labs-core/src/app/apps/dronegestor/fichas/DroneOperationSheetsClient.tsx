@@ -95,10 +95,10 @@ export function DroneOperationSheetsClient({ userName, companyMode }: { userName
       <div className={`mx-auto w-full max-w-6xl ${selected ? "print:max-w-none" : ""}`}>
         <header className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-3">
-            <Link href="/apps/dronegestor" className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"><ArrowLeft size={20}/></Link>
+            <Link href="/apps/agrovoo" className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700"><ArrowLeft size={20}/></Link>
             <div><span className="text-xs font-black uppercase tracking-[.12em] text-emerald-700">AgroVoo</span><h1 className="text-2xl font-black sm:text-3xl">Fichas das operações</h1><p className="text-sm text-slate-600">{companyMode ? "Operações da empresa / RT" : `Operações de ${userName}`}</p></div>
           </div>
-          <Link href="/apps/dronegestor/historico" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 no-underline"><History size={17}/> Histórico / CSV</Link>
+          <Link href="/apps/agrovoo/historico" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-black text-slate-700 no-underline"><History size={17}/> Histórico / CSV</Link>
         </header>
 
         <section className="mt-5 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm print:hidden">
@@ -133,7 +133,7 @@ function OperationSheet({ item, mapPhoto, geometry, loadingEvidence, onClose }: 
   const occurrences = s.ocorrencias ?? [];
   return <article className="mt-0 rounded-none bg-white text-slate-950 sm:mt-5 sm:rounded-[28px] sm:border sm:border-slate-200 sm:p-6 sm:shadow-sm print:m-0 print:border-0 print:p-0 print:shadow-none">
     <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-200 pb-4">
-      <div><span className="text-xs font-black uppercase tracking-[.12em] text-emerald-700">Ficha interna da operação</span><h2 className="mt-1 text-2xl font-black">{s.ordemServicoNumero || "Operação concluída"}</h2><p className="mt-1 text-sm text-slate-600">Registro de conferência do DroneGestor. Não é relatório oficial nem comprovante de protocolo em órgão público.</p></div>
+      <div><span className="text-xs font-black uppercase tracking-[.12em] text-emerald-700">Ficha interna da operação</span><h2 className="mt-1 text-2xl font-black">{s.ordemServicoNumero || "Operação concluída"}</h2><p className="mt-1 text-sm text-slate-600">Registro de conferência do AgroVoo. Não é relatório oficial nem comprovante de protocolo em órgão público.</p></div>
       <div className="flex gap-2 print:hidden"><button onClick={() => window.print()} className="grid size-11 place-items-center rounded-xl bg-emerald-700 text-white" aria-label="Imprimir ou salvar PDF"><Printer size={19}/></button><button onClick={onClose} className="grid size-11 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700" aria-label="Fechar ficha"><X size={19}/></button></div>
     </div>
 
@@ -158,7 +158,7 @@ function OperationSheet({ item, mapPhoto, geometry, loadingEvidence, onClose }: 
       </div>}
     </Section>
 
-    <footer className="mt-6 border-t border-slate-200 pt-3 text-[11px] leading-5 text-slate-500">Ficha gerada a partir dos registros salvos no DroneGestor. Antes de qualquer uso regulatório ou envio a terceiros, confira os documentos oficiais, a receita agronômica e as exigências vigentes aplicáveis à operação.</footer>
+    <footer className="mt-6 border-t border-slate-200 pt-3 text-[11px] leading-5 text-slate-500">Ficha gerada a partir dos registros salvos no AgroVoo. Antes de qualquer uso regulatório ou envio a terceiros, confira os documentos oficiais, a receita agronômica e as exigências vigentes aplicáveis à operação.</footer>
   </article>;
 }
 

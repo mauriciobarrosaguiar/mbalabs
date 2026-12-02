@@ -26,7 +26,7 @@ const RBAC_137_ARP_2026: RegulatoryRule = {
 };
 
 export default async function DroneRegulationPage() {
-  await requireAppAccess("dronegestor", "/apps/dronegestor/regulacao");
+  await requireAppAccess("dronegestor", "/apps/agrovoo/regulacao");
   const federal = [...FEDERAL_ARP_RULES, RBAC_137_ARP_2026];
 
   return (

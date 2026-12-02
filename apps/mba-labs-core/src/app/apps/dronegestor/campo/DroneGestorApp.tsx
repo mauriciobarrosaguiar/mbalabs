@@ -253,7 +253,7 @@ function getTargetProtocol(target: string, settings: CompanySettings) {
       : "Nenhuma estratégia automática foi definida. Use o protocolo técnico aprovado para cultura, alvo e produto.",
     insight: hasCompanyBorderProtocol
       ? "Insight obrigatório da empresa para cigarrinha. Confirme se o protocolo permanece adequado ao produto, estágio da cultura e condição do talhão."
-      : "O DroneGestor não inventa dose, gota ou estratégia. Cadastre/valide o protocolo técnico antes da operação.",
+      : "O AgroVoo não inventa dose, gota ou estratégia. Cadastre/valide o protocolo técnico antes da operação.",
     companyProtocol: hasCompanyBorderProtocol
   };
 }
@@ -429,7 +429,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
       `Quantidade calculada: ${round(amount.total.value, 3)} ${amount.total.unit}`
     ]);
     const report = [
-      "DRONEGESTOR AGRO - RASCUNHO DA OPERAÇÃO",
+      "AGROVOO - RASCUNHO DA OPERAÇÃO",
       "Não substitui relatório oficial, receituário, bula, RT ou autorização do órgão competente.",
       "",
       `Cultura: ${mission.cultura || "Não informada"}`,
@@ -469,7 +469,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
       round(calc.totalCalda,1), mission.velocidadeKmh, mission.faixa, round(calc.vazao,2), mission.ventoCampoKmh,
       mission.direcaoVentoCampo, mission.temperaturaCampo, mission.umidadeCampo, mission.sarpasNumero
     ];
-    downloadText("dronegestor-dados-operacionais.csv", `${header.join(";")}\n${row.join(";")}`, "text/csv;charset=utf-8");
+    downloadText("agrovoo-dados-operacionais.csv", `${header.join(";")}\n${row.join(";")}`, "text/csv;charset=utf-8");
     flash("Rascunho CSV exportado.");
   }
 
@@ -525,7 +525,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
               {view === "inicio" ? <Menu size={22} /> : <ArrowLeft size={22} />}
             </button>
             <div>
-              <span className={styles.topbarEyebrow}>{view === "inicio" ? `Olá, ${userName.split(" ")[0]}` : "DroneGestor Agro"}</span>
+              <span className={styles.topbarEyebrow}>{view === "inicio" ? `Olá, ${userName.split(" ")[0]}` : "AgroVoo"}</span>
               <strong>{titleByView[view]}</strong>
             </div>
             <button className={styles.iconButton} onClick={() => go("config")} aria-label="Configurações">
@@ -552,7 +552,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
             {view === "config" && <SettingsView settings={settings} setSettings={setSettings} onSaved={() => flash("Configuração salva neste dispositivo.")} />}
           </div>
 
-          <nav className={styles.bottomNav} aria-label="Navegação do DroneGestor">
+          <nav className={styles.bottomNav} aria-label="Navegação do AgroVoo">
             <BottomButton active={view === "inicio"} icon={<Home size={20} />} label="Início" onClick={() => go("inicio")} />
             <BottomButton active={["nova","calda","estrategia","controle","calibracao","checklist","sarpas","execucao"].includes(view)} icon={<Drone size={20} />} label="Operação" onClick={() => go("nova")} />
             <BottomButton active={view === "seguranca"} icon={<Map size={20} />} label="Mapa" onClick={() => go("seguranca")} />
@@ -568,7 +568,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
 }
 
 function Brand() {
-  return <div className={styles.brand}><span className={styles.brandIcon}><Drone size={28} /><Leaf size={17} /></span><span><strong>DroneGestor</strong><b>Agro</b></span></div>;
+  return <div className={styles.brand}><span className={styles.brandIcon}><Drone size={28} /><Leaf size={17} /></span><span><strong>AgroVoo</strong></span></div>;
 }
 
 type CalcShape = {
@@ -779,11 +779,11 @@ function ChecklistView({ checklist, setChecklist, onNext }: { checklist:Checklis
 
 function SarpasView({ mission, updateMission, onNext, canStart }: { mission:Mission; updateMission:<K extends keyof Mission>(key:K,value:Mission[K])=>void; onNext:()=>void; canStart:boolean }) {
   return <div className={styles.stack}>
-    <PanelTitle icon={<ShieldCheck size={21}/>} title="Confirmação SARPAS" text="A solicitação é feita no sistema oficial do DECEA. O DroneGestor apenas organiza e registra a referência informada pelo piloto." />
+    <PanelTitle icon={<ShieldCheck size={21}/>} title="Confirmação SARPAS" text="A solicitação é feita no sistema oficial do DECEA. O AgroVoo apenas organiza e registra a referência informada pelo piloto." />
     <a className={styles.externalButton} href="https://servicos.decea.mil.br/sarpas/?login=1" target="_blank" rel="noreferrer"><Compass size={19}/> Abrir SARPAS oficial</a>
     <div className={styles.formCard}><Field label="Nº/Referência"><input value={mission.sarpasNumero} placeholder="Informe a referência da solicitação" onChange={(e)=>updateMission("sarpasNumero",e.target.value)}/></Field></div>
     <label className={styles.confirmRow}><input type="checkbox" checked={mission.sarpasConfirmado} onChange={(e)=>updateMission("sarpasConfirmado",e.target.checked)}/><span><strong>Confirmo que consultei o SARPAS</strong><small>Marque somente após verificar no sistema oficial que a operação está de acordo com a autorização/condição aplicável.</small></span></label>
-    <div className={styles.noticeCard}><AlertTriangle size={20}/><p>O DroneGestor não envia nem aprova solicitações no SARPAS nesta versão.</p></div>
+    <div className={styles.noticeCard}><AlertTriangle size={20}/><p>O AgroVoo não envia nem aprova solicitações no SARPAS nesta versão.</p></div>
     <PrimaryButton disabled={!mission.sarpasConfirmado||!canStart} onClick={onNext}><Play size={18}/> Iniciar operação</PrimaryButton>
   </div>;
 }

@@ -6,7 +6,7 @@ import { AgroVooBetaClient } from "./AgroVooBetaClient";
 export const dynamic = "force-dynamic";
 
 export default async function AgroVooBetaPage() {
-  // Fase 2: versão isolada, com acesso herdado do DroneGestor e sem migração.
+  // Fase 2: versão isolada, com acesso herdado do AgroVoo e sem migração.
   const current = await requireAppAccess("dronegestor", "/apps/agrovoo/painel");
   const canManage = canManageDroneGestor({
     tipo: current.tipo,

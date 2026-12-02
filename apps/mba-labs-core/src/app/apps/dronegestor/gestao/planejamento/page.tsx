@@ -4,7 +4,7 @@ import { canManageDroneGestor } from '@/lib/dronegestor-role';
 import { DroneMissionPlanning } from './DroneMissionPlanning';
 export default async function Page({searchParams}:{searchParams:Promise<{osId?:string}>}){
  const session=await getSessionProfile();
- if(!session.profile||session.profile.status!=='ativo'||!canManageDroneGestor({tipo:session.profile.tipo,permissoes:session.permissoes}))redirect('/apps/dronegestor/gestao');
+ if(!session.profile||session.profile.status!=='ativo'||!canManageDroneGestor({tipo:session.profile.tipo,permissoes:session.permissoes}))redirect('/apps/agrovoo/gestao');
  const {osId}=await searchParams;
  return <DroneMissionPlanning osId={osId||''}/>;
 }

@@ -193,7 +193,7 @@ export function DroneOperationRecorder({ pilotName }: { pilotName: string }) {
 
   async function finalize() {
     if (!ready || saving || saved) return;
-    if (!window.confirm("Confirmar que a aplicação foi concluída? Esta ação criará um registro definitivo no histórico do DroneGestor.")) return;
+    if (!window.confirm("Confirmar que a aplicação foi concluída? Esta ação criará um registro definitivo no histórico do AgroVoo.")) return;
 
     const id = operationId || ensureOperationId(mission) || createOperationId();
     localStorage.setItem(OPERATION_ID_KEY, id);
@@ -244,10 +244,10 @@ export function DroneOperationRecorder({ pilotName }: { pilotName: string }) {
       ) : null}
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-        <Link href="/apps/dronegestor/gestao" style={{ minHeight: 40, display: "inline-flex", alignItems: "center", gap: 7, padding: "0 12px", borderRadius: 999, background: "rgba(255,255,255,.97)", color: "#065f46", border: "1px solid rgba(16,185,129,.28)", fontSize: 12, fontWeight: 800, textDecoration: "none", boxShadow: "0 10px 28px rgba(0,0,0,.16)" }}>
+        <Link href="/apps/agrovoo/gestao" style={{ minHeight: 40, display: "inline-flex", alignItems: "center", gap: 7, padding: "0 12px", borderRadius: 999, background: "rgba(255,255,255,.97)", color: "#065f46", border: "1px solid rgba(16,185,129,.28)", fontSize: 12, fontWeight: 800, textDecoration: "none", boxShadow: "0 10px 28px rgba(0,0,0,.16)" }}>
           <ClipboardList size={16} /> OS
         </Link>
-        <Link href="/apps/dronegestor/historico" style={{ minHeight: 40, display: "inline-flex", alignItems: "center", gap: 7, padding: "0 12px", borderRadius: 999, background: "rgba(15,23,42,.96)", color: "#e2e8f0", border: "1px solid rgba(148,163,184,.3)", fontSize: 12, fontWeight: 800, textDecoration: "none", boxShadow: "0 10px 28px rgba(0,0,0,.22)" }}>
+        <Link href="/apps/agrovoo/historico" style={{ minHeight: 40, display: "inline-flex", alignItems: "center", gap: 7, padding: "0 12px", borderRadius: 999, background: "rgba(15,23,42,.96)", color: "#e2e8f0", border: "1px solid rgba(148,163,184,.3)", fontSize: 12, fontWeight: 800, textDecoration: "none", boxShadow: "0 10px 28px rgba(0,0,0,.22)" }}>
           <History size={16} /> Histórico
         </Link>
 
