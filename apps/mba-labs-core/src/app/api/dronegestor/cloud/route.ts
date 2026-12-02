@@ -1,3 +1,4 @@
+import { oauthDestructiveActionsEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
 import { NextResponse } from "next/server";
 import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, googleAccessToken, requireCloudManager } from "@/lib/agrodoc-cloud";
 
@@ -88,6 +89,7 @@ export async function POST(request:Request) {
     requireCloudManager(context);
     const body = await request.json().catch(()=>({})) as {action?:string};
     if (!["test","disconnect"].includes(body.action || "")) throw new CloudError("Ação não permitida.");
+    if(body.action==="disconnect" && !oauthDestructiveActionsEnabled()) throw new CloudError(OAUTH_TRANSITION_MESSAGE,503);
     const connection = await cloudConnection(context);
     if (!connection) throw new CloudError("Conta não conectada.",404);
     if (body.action==="test") {

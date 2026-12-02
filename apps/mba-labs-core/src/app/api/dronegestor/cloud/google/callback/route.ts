@@ -1,3 +1,4 @@
+import { oauthDestructiveActionsEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
 import { validateTransferGrant, type TransferGrant } from "@/lib/agrodoc-cloud-transfer";
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
@@ -24,6 +25,7 @@ export async function GET(request:NextRequest){
     if(context.user_id!==saved.userId||context.owner_type!==saved.ownerType||context.owner_id!==saved.ownerId)
       throw new Error("O usuário ou a empresa mudou durante a autorização.");
     if(request.nextUrl.searchParams.get("error")||!code)throw new Error("Autorização cancelada ou recusada no Google.");
+    if(saved.transfer && !oauthDestructiveActionsEnabled()) throw new Error(OAUTH_TRANSITION_MESSAGE);
     const config=googleSettings();
     const tokens=await googleTokens({code,redirect_uri:config.redirectUri,grant_type:"authorization_code"});
     if(!String(tokens.scope||"").split(" ").includes("https://www.googleapis.com/auth/drive.file"))

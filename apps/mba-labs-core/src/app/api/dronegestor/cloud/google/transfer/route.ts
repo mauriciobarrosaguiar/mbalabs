@@ -1,3 +1,4 @@
+import { oauthDestructiveActionsEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudContext, cloudDb, cloudScope, decryptCloud, encryptCloud, requireCloudManager } from "@/lib/agrodoc-cloud";
 import { validateTransferGrant } from "@/lib/agrodoc-cloud-transfer";
@@ -6,6 +7,7 @@ export async function POST(request:NextRequest){
   try {
     if(request.headers.get("origin")!==new URL(request.url).origin) return NextResponse.json({ok:false},{status:403});
     const c=await cloudContext(); requireCloudManager(c);
+    if(!oauthDestructiveActionsEnabled()) return NextResponse.json({ok:false,error:OAUTH_TRANSITION_MESSAGE},{status:503,headers:{"Cache-Control":"no-store"}});
     const body=await request.json();
     if(body.action==="authorize"){
       if(!["empresa","usuario"].includes(body.targetOwnerType) ||

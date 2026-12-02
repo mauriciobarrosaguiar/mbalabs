@@ -1,3 +1,4 @@
+import { oauthDestructiveActionsEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
 import { randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { cloudContext, encryptCloud, googleSettings, requireCloudManager, CloudError } from "@/lib/agrodoc-cloud";
@@ -12,6 +13,7 @@ export async function GET(request:NextRequest){
     const c=await cloudContext();
     requireCloudManager(c);
     const transferCookie=request.cookies.get("agrodoc_drive_transfer")?.value;
+    if(transferCookie && !oauthDestructiveActionsEnabled()) throw new Error(OAUTH_TRANSITION_MESSAGE);
     const transfer=transferCookie?validateTransferGrant(JSON.parse(decryptCloud(transferCookie)),c):undefined;
     const config=googleSettings();
     const state=randomBytes(32).toString("base64url");
