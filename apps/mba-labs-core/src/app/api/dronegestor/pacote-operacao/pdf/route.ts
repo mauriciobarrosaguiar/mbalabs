@@ -123,7 +123,8 @@ export async function GET(request: NextRequest) {
       sarpasRows.find((r: any) => text(r?.detalhes?.ordemServicoId, 120) === osId)?.detalhes,
     );
     const mapOk = Boolean(
-      mapRows.find((r: any) => text(r?.detalhes?.ordemServicoId, 120) === osId),
+      mapRows.find((r: any) => text(r?.detalhes?.ordemServicoId, 120) === osId) ||
+      docs.some((d: any) => text(d.tipo, 80) === "mapa_aplicacao"),
     );
     const bytes = await buildPdf({
       osId,
@@ -144,7 +145,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="DroneGestor-Pacote-${safe}.pdf"`,
+        "Content-Disposition": `inline; filename="AgroVoo-Pacote-${safe}.pdf"`,
         "Cache-Control": "private, no-store",
       },
     });
@@ -195,7 +196,7 @@ async function buildPdf(data: {
   const sarpasStatus = text(data.sarpas.status, 60) || text(m.sarpasSituacao, 60);
   const sarpasNumber = text(data.sarpas.numero, 120) || text(m.sarpasNumero, 120);
 
-  w.title("DroneGestor Agro - Pacote da Operação");
+  w.title("AgroVoo - Pacote da Operação");
   w.note("Prontuário interno da aplicação. Não substitui o relatório mensal oficial do MAPA.");
   w.section("Identificação");
   w.row(
@@ -306,7 +307,7 @@ async function buildPdf(data: {
   w.section("Registro");
   w.row("Aplicação finalizada/sincronizada", dt(data.finalizedAt));
   w.row("Pacote gerado em", dt(new Date().toISOString()));
-  w.note("Documento gerado automaticamente pelo DroneGestor Agro com base nos dados salvos no servidor.");
+  w.note("Documento gerado automaticamente pelo AgroVoo com base nos dados salvos no servidor.");
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
 
@@ -322,7 +323,7 @@ class PdfWriter {
   private newPage() {
     this.page = this.pdf.addPage([this.width, this.height]);
     this.y = this.height - 54;
-    this.page.drawText("DroneGestor Agro", {
+    this.page.drawText("AgroVoo", {
       x: this.margin,
       y: this.height - 28,
       size: 9,
