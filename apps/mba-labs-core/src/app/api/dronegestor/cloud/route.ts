@@ -65,6 +65,23 @@ export async function GET() {
     });
   } catch(error) { return failure(error); }
 }
+// Compare the exact connection snapshot, including nullable credential fields.
+type ConnectionSnapshot = NonNullable<Awaited<ReturnType<typeof cloudConnection>>>;
+function sameVersionQuery(query:any, connection:ConnectionSnapshot) {
+  const version=(connection as ConnectionSnapshot & {updated_at?:string}).updated_at;
+  if(!version) throw new CloudError("Versão da conexão indisponível. Atualize e tente novamente.",409);
+  let scoped=query.eq("id",connection.id).eq("provider","google_drive").eq("updated_at",version).eq("status",connection.status);
+  for(const key of ["account_subject","access_token_encrypted","refresh_token_encrypted","root_folder_id"] as const) {
+    const value=connection[key];
+    scoped=value===null ? scoped.is(key,null) : scoped.eq(key,value);
+  }
+  return scoped;
+}
+async function updateConnectionVersion(context:Awaited<ReturnType<typeof cloudContext>>, connection:ConnectionSnapshot, changes:Record<string,unknown>) {
+  const {data,error}=await sameVersionQuery(cloudScope(cloudDb().from("agrodoc_cloud_connections").update(changes),context),connection).select("id").maybeSingle();
+  if(error)throw error;
+  if(!data)throw new CloudError("A conexão mudou durante a solicitação. Atualize e tente novamente.",409);
+}
 export async function POST(request:Request) {
   try {
     const context = await cloudContext();
@@ -75,15 +92,24 @@ export async function POST(request:Request) {
     if (!connection) throw new CloudError("Conta não conectada.",404);
     if (body.action==="test") {
       const {token}=await googleAccessToken(context);
-      await driveCall(token,"files/"+encodeURIComponent(connection.root_folder_id || "root")+"?fields=id,name,mimeType");
+      // Renewal can replace the access token and update the persisted version.
+      const tested=await cloudConnection(context);
+      if(!tested || tested.status!=="connected" || !tested.access_token_encrypted || decryptCloud(tested.access_token_encrypted)!==token)
+        throw new CloudError("A conexão mudou durante a solicitação. Atualize e tente novamente.",409);
+      await driveCall(token,"files/"+encodeURIComponent(tested.root_folder_id || "root")+"?fields=id,name,mimeType");
       const at=new Date().toISOString();
-      const {error}=await cloudScope(cloudDb().from("agrodoc_cloud_connections").update({
-        status:"connected",last_error:null,last_tested_at:at,updated_at:at
-      }),context).eq("provider","google_drive");
-      if(error) throw error;
+      await updateConnectionVersion(context,tested,{last_error:null,last_tested_at:at,updated_at:at});
       await cloudEvent(context,"connection_test");
       return NextResponse.json({ok:true,message:"Google Drive acessível."});
     }
+    // Recheck before the existing best-effort Google revocation. A reconnect
+    // after this check can still race the provider; do not claim remote atomicity.
+    const current=await cloudConnection(context);
+    if(!current || current.id!==connection.id || (current as ConnectionSnapshot & {updated_at?:string}).updated_at!==(connection as ConnectionSnapshot & {updated_at?:string}).updated_at ||
+      current.account_subject!==connection.account_subject || current.status!==connection.status ||
+      current.access_token_encrypted!==connection.access_token_encrypted || current.refresh_token_encrypted!==connection.refresh_token_encrypted ||
+      current.root_folder_id!==connection.root_folder_id)
+      throw new CloudError("A conexão mudou durante a solicitação. Atualize e tente novamente.",409);
     // Revogação no Google (best effort) seguida da remoção local dos tokens.
     if (connection.access_token_encrypted) {
       try {
@@ -94,11 +120,12 @@ export async function POST(request:Request) {
         });
       }catch { /* Sem rede: credenciais locais ainda serão removidas. */ }
     }
-    const {error}=await cloudScope(cloudDb().from("agrodoc_cloud_connections").update({
+    // A stale request must never erase a newer local binding. Remote revocation
+    // is still a separate provider-side effect; it is not atomic with this CAS.
+    await updateConnectionVersion(context,connection,{
       status:"disconnected",access_token_encrypted:null,refresh_token_encrypted:null,
       token_expires_at:null,last_error:null,updated_at:new Date().toISOString()
-    }),context).eq("provider","google_drive");
-    if(error)throw error;
+    });
     await cloudEvent(context,"connection_disconnected");
     return NextResponse.json({ok:true,message:"Conta desconectada. Documentos e histórico preservados."});
   }catch(error){return failure(error);}
