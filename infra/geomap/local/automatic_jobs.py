@@ -59,14 +59,14 @@ def exact(stream,n):
     b=stream.read(n)
     if len(b)!=n:raise ValueError("Envio incompleto")
     return b
-def receive(stream,length,project,name="Levantamento GeoMap"):
+def receive(stream,length,project,name="Levantamento GeoMap",*,job_id=None):
     if not 8<=length<=MAX_BYTES+65540:raise ValueError("Envio acima do limite")
     n=struct.unpack(">I",exact(stream,4))[0]
     if not 2<=n<=65536 or n+4>length:raise ValueError("Manifesto inválido")
     sizes=json.loads(exact(stream,n))
     if not isinstance(sizes,list) or not 5<=len(sizes)<=30 or any(type(s) is not int or not 4<=s<=64*1024**2 for s in sizes) or sum(sizes)!=length-n-4 or sum(sizes)>MAX_BYTES:raise ValueError("Selecione de 5 a 30 JPEGs, até 500 MiB")
     if shutil.disk_usage(Path.home()).free<8*1024**3+sum(sizes):raise RuntimeError("Espaço insuficiente")
-    job=uuid.uuid4().hex;folder=job_dir(job);folder.mkdir(parents=True,exist_ok=False)
+    job=job_id if job_id is not None else uuid.uuid4().hex;folder=job_dir(job);folder.mkdir(parents=True,exist_ok=False)
     incoming=folder/"fotos";incoming.mkdir();seen=set()
     update(folder,"receiving",job=job,project=project,photos=len(sizes),name=str(name)[:150],products=[],progress=None,profile=PROFILE,submissionStarted=False,recoverable=False)
     try:
