@@ -15,7 +15,7 @@ export async function GET(request:NextRequest){
     const encrypted=request.cookies.get("agrodoc_drive_oauth")?.value;
     if(!encrypted)throw new Error("Sessão de autorização ausente. Conecte novamente.");
     const saved=JSON.parse(decryptCloud(encrypted)) as {
-      state:string; userId:string; ownerId:string; ownerType:string; expires:number; epoch?:string; transfer?:TransferGrant
+      state:string; userId:string; ownerId:string; ownerType:string; expires:number; epoch?:string; projectKey?:string; transfer?:TransferGrant
     };
     const state=request.nextUrl.searchParams.get("state")||"";
     const code=request.nextUrl.searchParams.get("code")||"";
@@ -25,9 +25,9 @@ export async function GET(request:NextRequest){
     if(context.user_id!==saved.userId||context.owner_type!==saved.ownerType||context.owner_id!==saved.ownerId)
       throw new Error("O usuário ou a empresa mudou durante a autorização.");
     if(request.nextUrl.searchParams.get("error")||!code)throw new Error("Autorização cancelada ou recusada no Google.");
-    const config=googleSettings();
+    const config=await googleSettings(context);
     if(saved.transfer)throw new Error(OAUTH_TRANSITION_MESSAGE);
-    await googleTokenOperation(context,"exchange",{epoch:saved.epoch},{code,redirect_uri:config.redirectUri,grant_type:"authorization_code"},async(tokens,operation)=>{
+    await googleTokenOperation(context,"exchange",{epoch:saved.epoch,projectKey:saved.projectKey},{code,redirect_uri:config.redirectUri,grant_type:"authorization_code"},async(tokens,operation)=>{
       if(!String(tokens.scope||"").split(" ").includes("https://www.googleapis.com/auth/drive.file"))
         throw new Error("Permissão drive.file não concedida.");
       const me=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{

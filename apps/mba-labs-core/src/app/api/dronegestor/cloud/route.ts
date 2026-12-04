@@ -2,7 +2,7 @@ import { oauthRevocationEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-
 import { randomUUID } from "node:crypto";
 import { revokeGoogleSafely, requestGoogleRevocation } from "@/lib/agrodoc-oauth-revocation";
 import { NextResponse } from "next/server";
-import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, googleAccessToken, requireCloudManager, oauthFenceRpc, cloudRevocationPending } from "@/lib/agrodoc-cloud";
+import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, googleAccessToken, requireCloudManager, oauthFenceRpc, cloudRevocationPending, googleSettings, googleProjectConfigured } from "@/lib/agrodoc-cloud";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -35,7 +35,7 @@ export async function GET() {
       // dados de OS de outros pilotos.
       return NextResponse.json({
         ok:true,canManage:false,revocationPending,
-        oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
+        oauthConfigured:await googleProjectConfigured(context),
         google:{status:connection?.status || "disconnected",account:"",lastTestedAt:null,error:null},
         dropbox:{status:"unavailable"},
         counts:{synced:0,pending:0,failed:0,partial:false},
@@ -56,7 +56,7 @@ export async function GET() {
       ok:true,
       canManage:context.can_manage,
       disconnectAvailable:oauthRevocationEnabled()&&!revocationPending&&!revocation,revocationPending:Boolean(revocation)||revocationPending,revocation,
-      oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
+      oauthConfigured:await googleProjectConfigured(context),
       google:{
         status:connection?.status || "disconnected", account:connection?.account_email || "",
         lastTestedAt:connection?.last_tested_at || null, error:connection?.last_error || null
@@ -131,8 +131,9 @@ export async function POST(request:Request) {
     if(request.headers.get("origin")!==new URL(request.url).origin)
       throw new CloudError("Origem da solicitação inválida.",403);
     if(!connection.updated_at||!connection.account_subject)throw new CloudError("Conexão sem versão ou identidade.",409);
+    const config=await googleSettings(context);
     const result=await revokeGoogleSafely({
-      reserve:(id,s)=>oauthFenceRpc("agrodoc_oauth_v2_claim",{p_id:id,p_kind:"revoke",p_owner_type:s.ownerType,p_owner:s.ownerId,p_connection:s.connectionId,p_version:s.version}),
+      reserve:(id,s)=>oauthFenceRpc("agrodoc_oauth_v2_claim",{p_id:id,p_kind:"revoke",p_owner_type:s.ownerType,p_owner:s.ownerId,p_project:config.projectKey,p_connection:s.connectionId,p_version:s.version}),
       readReservedRefreshToken:async(id,s)=>{
         const {data:reserved,error}=await cloudDb().from("agrodoc_oauth_operations").select("id")
           .eq("id",id).eq("kind","revoke").eq("phase","reserved").eq("owner_type",s.ownerType).eq("owner_id",s.ownerId).eq("connection_id",s.connectionId).eq("connection_version",s.version).maybeSingle();

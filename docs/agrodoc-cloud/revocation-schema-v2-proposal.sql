@@ -1,16 +1,67 @@
--- PROPOSTA V2.1 (reconciliação persistente): substituir (não somar) à proposta anterior. NÃO APLICAR EM PRODUÇÃO.
--- Escopo: projeto OAuth exclusivo do AgroDoc; subject Google é imutável nesse escopo.
+-- PROPOSTA V2.2 (isolamento por projeto OAuth): substituir (não somar) à proposta anterior. NÃO APLICAR EM PRODUÇÃO.
+-- Escopo: projetos Google independentes, comprovados pelo operador; subject permanece globalmente exclusivo.
+-- Provisionar metadados e vínculos existentes em transação autorizada antes de abrir tráfego.
 CREATE TABLE public.agrodoc_oauth_epoch (
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
  epoch bigint NOT NULL DEFAULT 0
 );
 INSERT INTO public.agrodoc_oauth_epoch VALUES(true,0);
+-- A linha acima é apenas mutex transacional curto; nenhuma reserva remota a mantém bloqueada.
+CREATE TABLE public.agrodoc_oauth_projects (
+ project_key text PRIMARY KEY CHECK(project_key ~ '^[a-z0-9][a-z0-9_-]{0,63}$'),
+ google_project_number text NOT NULL UNIQUE CHECK(google_project_number ~ '^[0-9]+$'),
+ oauth_client_id text NOT NULL UNIQUE CHECK(length(oauth_client_id)>0),
+ epoch bigint NOT NULL DEFAULT 0
+);
+CREATE TABLE public.agrodoc_oauth_owner_projects (
+ owner_type text NOT NULL CHECK(owner_type IN ('empresa','usuario')),
+ owner_id uuid NOT NULL,
+ project_key text NOT NULL REFERENCES public.agrodoc_oauth_projects(project_key),
+ PRIMARY KEY(owner_type,owner_id)
+);
+-- Cada novo projeto registrado pertence exclusivamente a um cadastro.
+-- 'legacy' é a única exceção, para conexões existentes verificadas no corte.
+CREATE UNIQUE INDEX agrodoc_oauth_dedicated_owner ON public.agrodoc_oauth_owner_projects(project_key) WHERE project_key<>'legacy';
+ALTER TABLE public.agrodoc_oauth_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agrodoc_oauth_owner_projects ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.agrodoc_oauth_projects,public.agrodoc_oauth_owner_projects FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT ON public.agrodoc_oauth_projects,public.agrodoc_oauth_owner_projects TO service_role;
+GRANT UPDATE(epoch) ON public.agrodoc_oauth_projects TO service_role;
+
+-- Provisionamento fora da aplicação: projeto/client ID não podem ser trocados.
+CREATE FUNCTION public.agrodoc_oauth_project_immutable() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'OAuth project metadata immutable'; END IF;
+ IF OLD.project_key IS DISTINCT FROM NEW.project_key OR OLD.google_project_number IS DISTINCT FROM NEW.google_project_number
+ OR OLD.oauth_client_id IS DISTINCT FROM NEW.oauth_client_id THEN RAISE EXCEPTION 'OAuth project metadata immutable'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER agrodoc_oauth_project_immutable BEFORE UPDATE OR DELETE ON public.agrodoc_oauth_projects FOR EACH ROW EXECUTE FUNCTION public.agrodoc_oauth_project_immutable();
+CREATE FUNCTION public.agrodoc_oauth_owner_project_immutable() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp AS $$
+BEGIN
+ IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'OAuth owner project immutable'; END IF;
+ -- Existing Google grants must remain with the original project. No implicit migration.
+ IF NEW.project_key<>'legacy' AND EXISTS(SELECT 1 FROM public.agrodoc_cloud_connections WHERE provider='google_drive' AND owner_type=NEW.owner_type AND owner_id=NEW.owner_id)
+ THEN RAISE EXCEPTION 'Existing Google connection requires legacy assignment'; END IF;
+ IF NEW.project_key='legacy' AND NOT EXISTS(SELECT 1 FROM public.agrodoc_cloud_connections WHERE provider='google_drive' AND owner_type=NEW.owner_type AND owner_id=NEW.owner_id)
+ THEN RAISE EXCEPTION 'New owner requires dedicated OAuth project'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER agrodoc_oauth_owner_project_immutable BEFORE INSERT OR UPDATE OR DELETE ON public.agrodoc_oauth_owner_projects FOR EACH ROW EXECUTE FUNCTION public.agrodoc_oauth_owner_project_immutable();
+
+CREATE FUNCTION public.agrodoc_oauth_v2_project(p_owner_type text,p_owner uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=public,pg_temp AS $$
+ SELECT jsonb_build_object('projectKey',p.project_key,'projectNumber',p.google_project_number,'clientId',p.oauth_client_id)
+ FROM public.agrodoc_oauth_owner_projects a JOIN public.agrodoc_oauth_projects p USING(project_key)
+ WHERE a.owner_type=p_owner_type AND a.owner_id=p_owner;
+$$;
 CREATE TABLE public.agrodoc_oauth_operations (
  id uuid PRIMARY KEY,
  kind text NOT NULL CHECK(kind IN ('exchange','refresh','revoke')),
  phase text NOT NULL DEFAULT 'reserved' CHECK(phase IN ('reserved','remote_started','remote_observed','remote_acknowledged','remote_accepted','local_quarantined')),
  owner_type text NOT NULL CHECK(owner_type IN ('empresa','usuario')),
  owner_id uuid NOT NULL,
+ project_key text NOT NULL REFERENCES public.agrodoc_oauth_projects(project_key),
  subject text,
  connection_id uuid,
  connection_version timestamptz,
@@ -21,47 +72,52 @@ CREATE TABLE public.agrodoc_oauth_operations (
  CHECK ((kind='exchange' AND subject IS NULL) OR (kind<>'exchange' AND subject IS NOT NULL AND connection_id IS NOT NULL AND connection_version IS NOT NULL))
 );
 CREATE UNIQUE INDEX agrodoc_oauth_ops_identity ON public.agrodoc_oauth_operations(subject) WHERE subject IS NOT NULL;
-CREATE UNIQUE INDEX agrodoc_oauth_ops_exchange ON public.agrodoc_oauth_operations(kind) WHERE kind='exchange';
+CREATE UNIQUE INDEX agrodoc_oauth_ops_exchange ON public.agrodoc_oauth_operations(project_key) WHERE kind='exchange';
 CREATE UNIQUE INDEX agrodoc_oauth_ops_owner ON public.agrodoc_oauth_operations(owner_type,owner_id);
 ALTER TABLE public.agrodoc_oauth_epoch ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agrodoc_oauth_operations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.agrodoc_oauth_epoch,public.agrodoc_oauth_operations FROM PUBLIC,anon,authenticated;
 GRANT SELECT,INSERT,UPDATE,DELETE ON public.agrodoc_oauth_epoch,public.agrodoc_oauth_operations TO service_role;
 
-CREATE FUNCTION public.agrodoc_oauth_v2_epoch() RETURNS text
+CREATE FUNCTION public.agrodoc_oauth_v2_epoch(p_owner_type text,p_owner uuid,p_project text) RETURNS text
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp SET lock_timeout='3s' SET statement_timeout='30s' AS $$
 DECLARE v bigint;
 BEGIN
- SELECT epoch INTO STRICT v FROM public.agrodoc_oauth_epoch WHERE singleton FOR SHARE;
- IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE kind IN ('revoke','exchange')) THEN RETURN NULL; END IF;
+ PERFORM 1 FROM public.agrodoc_oauth_epoch WHERE singleton FOR SHARE;
+ SELECT p.epoch INTO v FROM public.agrodoc_oauth_owner_projects a JOIN public.agrodoc_oauth_projects p USING(project_key)
+ WHERE a.owner_type=p_owner_type AND a.owner_id=p_owner AND a.project_key=p_project;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE project_key=p_project AND kind IN ('revoke','exchange')) THEN RETURN NULL; END IF;
  RETURN v::text;
 END $$;
 
 CREATE FUNCTION public.agrodoc_oauth_v2_claim(p_id uuid,p_kind text,p_owner_type text,p_owner uuid,
- p_epoch text DEFAULT NULL,p_connection uuid DEFAULT NULL,p_version timestamptz DEFAULT NULL)
+ p_project text,p_epoch text DEFAULT NULL,p_connection uuid DEFAULT NULL,p_version timestamptz DEFAULT NULL)
 RETURNS boolean LANGUAGE plpgsql SECURITY INVOKER SET search_path=public,pg_temp SET lock_timeout='3s' SET statement_timeout='30s' AS $$
 DECLARE v bigint; c public.agrodoc_cloud_connections;
 BEGIN
  IF p_id IS NULL OR p_kind IS NULL OR p_kind NOT IN ('exchange','refresh','revoke')
  OR p_owner_type IS NULL OR p_owner_type NOT IN ('empresa','usuario') OR p_owner IS NULL THEN RETURN false; END IF;
- SELECT epoch INTO STRICT v FROM public.agrodoc_oauth_epoch WHERE singleton FOR UPDATE;
+ PERFORM 1 FROM public.agrodoc_oauth_epoch WHERE singleton FOR UPDATE;
+ SELECT p.epoch INTO v FROM public.agrodoc_oauth_owner_projects a JOIN public.agrodoc_oauth_projects p USING(project_key)
+ WHERE a.owner_type=p_owner_type AND a.owner_id=p_owner AND a.project_key=p_project;
+ IF NOT FOUND THEN RETURN false; END IF;
  IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE owner_type=p_owner_type AND owner_id=p_owner) THEN RETURN false; END IF;
  IF p_kind='exchange' THEN
-   IF p_epoch IS DISTINCT FROM v::text OR EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE kind IN ('exchange','revoke')) THEN RETURN false; END IF;
-   INSERT INTO public.agrodoc_oauth_operations(id,kind,owner_type,owner_id) VALUES(p_id,p_kind,p_owner_type,p_owner);
+   IF p_epoch IS DISTINCT FROM v::text OR EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE project_key=p_project AND kind IN ('exchange','revoke')) THEN RETURN false; END IF;
+   INSERT INTO public.agrodoc_oauth_operations(id,kind,owner_type,owner_id,project_key) VALUES(p_id,p_kind,p_owner_type,p_owner,p_project);
  ELSE
    SELECT * INTO c FROM public.agrodoc_cloud_connections WHERE id=p_connection AND owner_type=p_owner_type AND owner_id=p_owner AND provider='google_drive' AND updated_at=p_version AND status='connected';
    IF NOT FOUND OR coalesce(c.account_subject,'')='' OR c.refresh_token_encrypted IS NULL THEN RETURN false; END IF;
    IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE subject=c.account_subject) THEN RETURN false; END IF;
    IF p_kind='revoke' THEN
-     IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE kind='exchange') OR EXISTS(
+     IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE project_key=p_project AND kind='exchange') OR EXISTS(
        SELECT 1 FROM public.agrodoc_cloud_files WHERE owner_type=p_owner_type AND owner_id=p_owner AND provider='google_drive' AND status='pending'
      ) THEN RETURN false; END IF;
      IF EXISTS(SELECT 1 FROM public.agrodoc_cloud_connections WHERE provider='google_drive' AND account_subject=c.account_subject AND id<>c.id) THEN RETURN false; END IF;
-     UPDATE public.agrodoc_oauth_epoch SET epoch=epoch+1 WHERE singleton;
+     UPDATE public.agrodoc_oauth_projects SET epoch=epoch+1 WHERE project_key=p_project;
    END IF;
-   INSERT INTO public.agrodoc_oauth_operations(id,kind,owner_type,owner_id,subject,connection_id,connection_version)
-     VALUES(p_id,p_kind,p_owner_type,p_owner,c.account_subject,c.id,c.updated_at);
+   INSERT INTO public.agrodoc_oauth_operations(id,kind,owner_type,owner_id,project_key,subject,connection_id,connection_version)
+     VALUES(p_id,p_kind,p_owner_type,p_owner,p_project,c.account_subject,c.id,c.updated_at);
  END IF;
  RETURN true;
 END $$;
@@ -100,7 +156,8 @@ BEGIN
  END IF;
  PERFORM 1 FROM public.agrodoc_oauth_epoch WHERE singleton FOR SHARE;
  SELECT * INTO op FROM public.agrodoc_oauth_operations WHERE id::text=current_setting('agrodoc.oauth_operation',true)
-   AND owner_type=target.owner_type AND owner_id=target.owner_id;
+   AND owner_type=target.owner_type AND owner_id=target.owner_id
+   AND project_key=(SELECT project_key FROM public.agrodoc_oauth_owner_projects WHERE owner_type=target.owner_type AND owner_id=target.owner_id);
  IF TG_OP='DELETE' THEN RAISE EXCEPTION USING ERRCODE='55000',MESSAGE='OAuth identity cannot be deleted'; END IF;
  IF TG_OP='INSERT' THEN changed:=true;
  ELSE
@@ -148,7 +205,8 @@ BEGIN
  SELECT * INTO op FROM public.agrodoc_oauth_operations WHERE id=p_id AND kind='exchange' AND phase='remote_observed';
  IF NOT FOUND OR p_connection->>'owner_type' IS DISTINCT FROM op.owner_type OR p_connection->>'owner_id' IS DISTINCT FROM op.owner_id::text
  OR coalesce(p_connection->>'account_subject','')='' THEN RETURN false; END IF;
- IF EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE subject=p_connection->>'account_subject') THEN RETURN false; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.agrodoc_oauth_owner_projects WHERE owner_type=op.owner_type AND owner_id=op.owner_id AND project_key=op.project_key)
+ OR EXISTS(SELECT 1 FROM public.agrodoc_oauth_operations WHERE subject=p_connection->>'account_subject') THEN RETURN false; END IF;
  PERFORM set_config('agrodoc.oauth_operation',p_id::text,true);
  PERFORM public.agrodoc_bind_google_identity(p_connection,NULL);
  PERFORM set_config('agrodoc.oauth_operation','',true);
@@ -250,10 +308,12 @@ BEGIN
  RETURN target_phase;
 END $$;
 
-REVOKE ALL ON FUNCTION public.agrodoc_oauth_v2_epoch(),public.agrodoc_oauth_v2_claim(uuid,text,text,uuid,text,uuid,timestamptz),
+REVOKE ALL ON FUNCTION public.agrodoc_oauth_v2_project(text,uuid),public.agrodoc_oauth_v2_epoch(text,uuid,text),public.agrodoc_oauth_v2_claim(uuid,text,text,uuid,text,text,uuid,timestamptz),
  public.agrodoc_oauth_v2_sent(uuid),public.agrodoc_oauth_v2_observed(uuid),public.agrodoc_oauth_v2_release(uuid),
  public.agrodoc_oauth_v2_bind(uuid,jsonb),public.agrodoc_oauth_v2_refresh(uuid,text,text,timestamptz),public.agrodoc_oauth_v2_ack_revoke(uuid,uuid,text,uuid),public.agrodoc_oauth_v2_revocation_status(text,uuid),public.agrodoc_oauth_v2_reconcile_revoke(uuid,uuid,text,uuid,text),
  public.agrodoc_oauth_v2_connection_guard(),public.agrodoc_oauth_v2_pending_guard() FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.agrodoc_oauth_v2_epoch(),public.agrodoc_oauth_v2_claim(uuid,text,text,uuid,text,uuid,timestamptz),
+GRANT EXECUTE ON FUNCTION public.agrodoc_oauth_v2_project(text,uuid),public.agrodoc_oauth_v2_epoch(text,uuid,text),public.agrodoc_oauth_v2_claim(uuid,text,text,uuid,text,text,uuid,timestamptz),
  public.agrodoc_oauth_v2_sent(uuid),public.agrodoc_oauth_v2_observed(uuid),public.agrodoc_oauth_v2_release(uuid),
  public.agrodoc_oauth_v2_bind(uuid,jsonb),public.agrodoc_oauth_v2_refresh(uuid,text,text,timestamptz),public.agrodoc_oauth_v2_ack_revoke(uuid,uuid,text,uuid),public.agrodoc_oauth_v2_revocation_status(text,uuid),public.agrodoc_oauth_v2_reconcile_revoke(uuid,uuid,text,uuid,text) TO service_role;
+
+REVOKE ALL ON FUNCTION public.agrodoc_oauth_project_immutable(),public.agrodoc_oauth_owner_project_immutable() FROM PUBLIC,anon,authenticated;

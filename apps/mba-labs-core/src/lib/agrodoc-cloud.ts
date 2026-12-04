@@ -67,17 +67,42 @@ export function decryptCloud(value: string) {
   cipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([cipher.update(Buffer.from(payload, "base64url")), cipher.final()]).toString("utf8");
 }
-export function googleSettings() {
-  const clientId = process.env.AGRODOC_GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.AGRODOC_GOOGLE_CLIENT_SECRET;
-  const redirectUri = process.env.AGRODOC_GOOGLE_REDIRECT_URI;
-  if (!clientId || !clientSecret || !redirectUri || !redirectUri.startsWith("https://"))
-    throw new CloudError("Google Drive não configurado: informe CLIENT_ID, CLIENT_SECRET e REDIRECT_URI próprios do AgroDoc.", 503);
-  return { clientId, clientSecret, redirectUri };
+type GoogleProject = {projectKey:string;projectNumber:string;clientId:string};
+type GoogleSettings = GoogleProject & {clientSecret:string;redirectUri:string};
+// Project assignment is trusted server-side metadata; never take it from a URL,
+// request body, login_hint, or an unverified identity token.
+export async function googleSettings(context:CloudContext):Promise<GoogleSettings> {
+  const project=await oauthFenceRpc("agrodoc_oauth_v2_project",{p_owner_type:context.owner_type,p_owner:context.owner_id}) as GoogleProject|null;
+  if(!project||typeof project.projectKey!=="string"||!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(project.projectKey)
+      ||typeof project.projectNumber!=="string"||!/^\d+$/.test(project.projectNumber)||typeof project.clientId!=="string"||!project.clientId)
+    throw new CloudError("Projeto Google exclusivo ainda não provisionado para este cadastro. Contate o suporte.",503);
+  let clientId:string|undefined,clientSecret:string|undefined;
+  if(project.projectKey==="legacy"){
+    clientId=process.env.AGRODOC_GOOGLE_CLIENT_ID;
+    clientSecret=process.env.AGRODOC_GOOGLE_CLIENT_SECRET;
+  }else{
+    let registry:Record<string,unknown>;
+    try{
+      registry=JSON.parse(process.env.AGRODOC_GOOGLE_PROJECTS_JSON||"{}");
+      if(!registry||typeof registry!=="object"||Array.isArray(registry))throw new Error();
+    }catch{throw new CloudError("Configuração de projetos Google indisponível.",503);}
+    const entry=Object.hasOwn(registry,project.projectKey)?registry[project.projectKey]:null;
+    if(!entry||typeof entry!=="object"||Array.isArray(entry))throw new CloudError("Projeto Google ainda não configurado para este cadastro.",503);
+    const config=entry as Partial<GoogleSettings>;
+    if(config.projectNumber!==project.projectNumber)throw new CloudError("Metadados do projeto Google não conferem.",503);
+    clientId=config.clientId;clientSecret=config.clientSecret;
+  }
+  const redirectUri=process.env.AGRODOC_GOOGLE_REDIRECT_URI;
+  if(typeof clientId!=="string"||!clientId||clientId!==project.clientId||typeof clientSecret!=="string"||!clientSecret
+      ||!redirectUri||!redirectUri.startsWith("https://")||!process.env.AGRODOC_CLOUD_ENCRYPTION_KEY)
+    throw new CloudError("Credenciais do projeto Google não configuradas ou incompatíveis.",503);
+  return {...project,clientId,clientSecret,redirectUri};
+}
+export async function googleProjectConfigured(context:CloudContext):Promise<boolean> {
+  try{await googleSettings(context);return true;}catch{return false;}
 }
 class GoogleTokenRejected extends CloudError {}
-async function googleTokens(values: Record<string,string>) {
-  const config = googleSettings();
+async function googleTokens(config:GoogleSettings,values: Record<string,string>) {
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -99,8 +124,8 @@ export async function oauthFenceRpc(name:string,args:Record<string,unknown>={}) 
   if(error)throw new CloudError("Controle de segurança OAuth indisponível. Tente novamente ou contate o suporte.",503);
   return data;
 }
-export async function oauthConsentEpoch():Promise<string> {
-  const epoch=await oauthFenceRpc("agrodoc_oauth_v2_epoch");
+export async function oauthConsentEpoch(context:CloudContext,projectKey:string):Promise<string> {
+  const epoch=await oauthFenceRpc("agrodoc_oauth_v2_epoch",{p_owner_type:context.owner_type,p_owner:context.owner_id,p_project:projectKey});
   if(typeof epoch!=="string"||!/^[0-9]+$/.test(epoch))throw new CloudError("Nova autorização temporariamente indisponível. As conexões existentes de outras contas continuam utilizáveis.",409);
   return epoch;
 }
@@ -113,22 +138,23 @@ export async function assertCloudUsable(context:CloudContext) {
   if(await cloudRevocationPending(context))throw new CloudError("Desconexão Google em verificação. Nenhum novo acesso será iniciado.",409);
 }
 export async function googleTokenOperation<T>(context:CloudContext,
-  kind:"exchange"|"refresh", guard:{epoch?:string;connection?:CloudConnection},
+  kind:"exchange"|"refresh", guard:{epoch?:string;projectKey?:string;connection?:CloudConnection},
   values:Record<string,string>, consume:(tokens:Record<string,any>,operation:string)=>Promise<T>):Promise<T> {
-  googleSettings(); // Validate configuration before reserving or marking a remote request.
+  const config=await googleSettings(context); // Validate trusted project and config before remote work.
+  if(kind==="exchange"&&guard.projectKey!==config.projectKey)throw new CloudError("Sessão OAuth antiga ou projeto incompatível. Inicie novamente a autorização.",409);
   const id=randomUUID();
   const connection=guard.connection;
   if(kind==="exchange"&&(typeof guard.epoch!=="string"||!/^[0-9]+$/.test(guard.epoch)))
     throw new CloudError("Sessão OAuth antiga. Inicie novamente a autorização.",409);
   if(kind==="refresh"&&(!connection?.updated_at||!connection.account_subject))throw new CloudError("Versão da conexão indisponível.",409);
   if(await oauthFenceRpc("agrodoc_oauth_v2_claim",{p_id:id,p_kind:kind,p_owner_type:context.owner_type,p_owner:context.owner_id,
-    p_epoch:guard.epoch??null,p_connection:connection?.id??null,p_version:connection?.updated_at??null})!==true)
+    p_project:config.projectKey,p_epoch:guard.epoch??null,p_connection:connection?.id??null,p_version:connection?.updated_at??null})!==true)
     throw new CloudError("Operação OAuth concorrente ou sessão antiga. Atualize e tente novamente.",409);
   let observed=false,committed=false;
   try {
     if(await oauthFenceRpc("agrodoc_oauth_v2_sent",{p_id:id})!==true)throw new CloudError("Reserva OAuth alterada.",409);
     let tokens:Record<string,any>;
-    try {tokens=await googleTokens(values);}
+    try {tokens=await googleTokens(config,values);}
     catch(error){
       if(error instanceof GoogleTokenRejected){
         observed=await oauthFenceRpc("agrodoc_oauth_v2_observed",{p_id:id})===true;

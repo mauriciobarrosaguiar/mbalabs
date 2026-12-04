@@ -12,8 +12,8 @@ export async function GET(request:NextRequest){
     requireCloudManager(c);
     const transferCookie=request.cookies.get("agrodoc_drive_transfer")?.value;
     if(transferCookie) throw new Error(OAUTH_TRANSITION_MESSAGE);
-    const config=googleSettings();
-    const epoch=await oauthConsentEpoch();
+    const config=await googleSettings(c);
+    const epoch=await oauthConsentEpoch(c,config.projectKey);
     const state=randomBytes(32).toString("base64url");
     const params=new URLSearchParams({
       client_id:config.clientId,
@@ -27,7 +27,7 @@ export async function GET(request:NextRequest){
     });
     const response=NextResponse.redirect("https://accounts.google.com/o/oauth2/v2/auth?"+params.toString());
     response.cookies.set("agrodoc_drive_oauth",encryptCloud(JSON.stringify({
-      state,epoch,userId:c.user_id,ownerType:c.owner_type,ownerId:c.owner_id,
+      state,epoch,projectKey:config.projectKey,userId:c.user_id,ownerType:c.owner_type,ownerId:c.owner_id,
       expires:Date.now()+10*60*1000
     })),{httpOnly:true,secure:true,sameSite:"lax",path:"/api/dronegestor/cloud/google",maxAge:600});
     response.cookies.set("agrodoc_drive_transfer","",{httpOnly:true,secure:true,sameSite:"strict",path:"/api/dronegestor/cloud/google",maxAge:0});

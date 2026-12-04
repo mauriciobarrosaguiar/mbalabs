@@ -15,3 +15,6 @@ export async function reconnect(){await state.db.exec("UPDATE agrodoc_cloud_conn
 
 export const oauthFenceRpc=async()=>{throw Error('UNEXPECTED_FENCE');};
 export const cloudRevocationPending=async()=>false;
+
+export const googleSettings=async()=>({projectKey:'legacy'});
+export const googleProjectConfigured=async()=>true;
