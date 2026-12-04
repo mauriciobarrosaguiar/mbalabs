@@ -51,6 +51,7 @@ export async function GET() {
     return NextResponse.json({
       ok:true,
       canManage:context.can_manage,
+      disconnectAvailable:oauthDestructiveActionsEnabled(),
       oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
       google:{
         status:connection?.status || "disconnected", account:connection?.account_email || "",
