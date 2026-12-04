@@ -1,5 +1,5 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
 import { createSupabaseAdminClient } from "@mba-labs/shared/supabase/server";
@@ -11,7 +11,7 @@ export type CloudContext = {
   can_manage: boolean;
 };
 export type CloudConnection = {
-  id: string; owner_type: string; owner_id: string; provider: string;
+  id: string; owner_type: string; owner_id: string; provider: string; updated_at?: string;
   account_email: string | null; account_subject: string | null;
   access_token_encrypted: string | null; refresh_token_encrypted: string | null;
   token_expires_at: string | null; root_folder_id: string | null;
@@ -20,7 +20,7 @@ export type CloudConnection = {
 export const cloudDb = () => createSupabaseAdminClient() as any;
 
 export class CloudError extends Error {
-  constructor(message: string, public status = 400) { super(message); }
+  status: number; constructor(message: string, status = 400) { super(message); this.status = status; }
 }
 export async function cloudContext(): Promise<CloudContext> {
   const session = await getSessionProfile();
@@ -75,40 +75,99 @@ export function googleSettings() {
     throw new CloudError("Google Drive não configurado: informe CLIENT_ID, CLIENT_SECRET e REDIRECT_URI próprios do AgroDoc.", 503);
   return { clientId, clientSecret, redirectUri };
 }
-export async function googleTokens(values: Record<string,string>) {
+class GoogleTokenRejected extends CloudError {}
+async function googleTokens(values: Record<string,string>) {
   const config = googleSettings();
   const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST", cache: "no-store",
+    method: "POST", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ ...values, client_id: config.clientId, client_secret: config.clientSecret })
   });
   const result = await response.json().catch(() => ({})) as Record<string,any>;
   if (!response.ok || !result.access_token) {
-    if (values.grant_type === "refresh_token" && result.error === "invalid_grant")
-      throw new CloudError("A autorização Google expirou ou foi revogada. Reconecte a conta original para renovar a permissão.", 401);
+    if (response.status === 400 && values.grant_type === "refresh_token" && result.error === "invalid_grant")
+      throw new GoogleTokenRejected("A autorização Google expirou ou foi revogada. Reconecte a conta original para renovar a permissão.", 401);
+    if ([400,401].includes(response.status) && ["invalid_grant","invalid_client","invalid_request","unauthorized_client","unsupported_grant_type","invalid_scope"].includes(String(result.error)))
+      throw new GoogleTokenRejected("Autorização Google recusada. Revise consentimento e credenciais.", 401);
     throw new CloudError("Autorização Google não concluída. Revise consentimento e credenciais.", 502);
   }
   return result;
 }
+// No fallback to an unfenced token writer when the proposal schema is missing.
+export async function oauthFenceRpc(name:string,args:Record<string,unknown>={}) {
+  const {data,error}=await cloudDb().rpc(name,args);
+  if(error)throw new CloudError("Controle de segurança OAuth indisponível. Tente novamente ou contate o suporte.",503);
+  return data;
+}
+export async function oauthConsentEpoch():Promise<string> {
+  const epoch=await oauthFenceRpc("agrodoc_oauth_v2_epoch");
+  if(typeof epoch!=="string"||!/^[0-9]+$/.test(epoch))throw new CloudError("Nova autorização temporariamente indisponível. As conexões existentes de outras contas continuam utilizáveis.",409);
+  return epoch;
+}
+export async function cloudRevocationPending(context:CloudContext):Promise<boolean> {
+  const {data,error}=await cloudScope(cloudDb().from("agrodoc_oauth_operations").select("id"),context).eq("kind","revoke").limit(1);
+  if(error)throw new CloudError("Controle de segurança OAuth indisponível.",503);
+  return Boolean(data?.length);
+}
+export async function assertCloudUsable(context:CloudContext) {
+  if(await cloudRevocationPending(context))throw new CloudError("Desconexão Google em verificação. Nenhum novo acesso será iniciado.",409);
+}
+export async function googleTokenOperation<T>(context:CloudContext,
+  kind:"exchange"|"refresh", guard:{epoch?:string;connection?:CloudConnection},
+  values:Record<string,string>, consume:(tokens:Record<string,any>,operation:string)=>Promise<T>):Promise<T> {
+  googleSettings(); // Validate configuration before reserving or marking a remote request.
+  const id=randomUUID();
+  const connection=guard.connection;
+  if(kind==="exchange"&&(typeof guard.epoch!=="string"||!/^[0-9]+$/.test(guard.epoch)))
+    throw new CloudError("Sessão OAuth antiga. Inicie novamente a autorização.",409);
+  if(kind==="refresh"&&(!connection?.updated_at||!connection.account_subject))throw new CloudError("Versão da conexão indisponível.",409);
+  if(await oauthFenceRpc("agrodoc_oauth_v2_claim",{p_id:id,p_kind:kind,p_owner_type:context.owner_type,p_owner:context.owner_id,
+    p_epoch:guard.epoch??null,p_connection:connection?.id??null,p_version:connection?.updated_at??null})!==true)
+    throw new CloudError("Operação OAuth concorrente ou sessão antiga. Atualize e tente novamente.",409);
+  let observed=false,committed=false;
+  try {
+    if(await oauthFenceRpc("agrodoc_oauth_v2_sent",{p_id:id})!==true)throw new CloudError("Reserva OAuth alterada.",409);
+    let tokens:Record<string,any>;
+    try {tokens=await googleTokens(values);}
+    catch(error){
+      if(error instanceof GoogleTokenRejected){
+        observed=await oauthFenceRpc("agrodoc_oauth_v2_observed",{p_id:id})===true;
+      }
+      throw error;
+    }
+    observed=await oauthFenceRpc("agrodoc_oauth_v2_observed",{p_id:id})===true;
+    if(!observed)throw new CloudError("Resposta OAuth não registrada. Operação reservada.",503);
+    const result=await consume(tokens,id);
+    committed=true;
+    return result;
+  } finally {
+    // Unknown outcome must remain reserved. A late guarded DB write cannot
+    // commit after a successful release; both serialize on the epoch row.
+    if(observed&&!committed) {
+      try {await oauthFenceRpc("agrodoc_oauth_v2_release",{p_id:id});}
+      catch { /* Reservation persists for reconciliation; do not retry remote. */ }
+    }
+  }
+}
 export async function googleAccessToken(context: CloudContext) {
+  await assertCloudUsable(context);
   const connection = await cloudConnection(context);
   if (!connection || connection.status !== "connected") throw new CloudError("Google Drive da empresa não conectado.", 409);
   const expires = new Date(connection.token_expires_at || 0).getTime();
   if (connection.access_token_encrypted && expires > Date.now() + 90000)
     return { token: decryptCloud(connection.access_token_encrypted), connection };
   if (!connection.refresh_token_encrypted) throw new CloudError("Reconecte a conta Google para renovar a permissão.", 401);
-  const refreshed = await googleTokens({ grant_type: "refresh_token", refresh_token: decryptCloud(connection.refresh_token_encrypted) });
-  const { data: saved, error } = await cloudDb().from("agrodoc_cloud_connections").update({
-    access_token_encrypted: encryptCloud(String(refreshed.access_token)),
-    ...(typeof refreshed.refresh_token === "string" && refreshed.refresh_token.trim()
-      ? { refresh_token_encrypted: encryptCloud(refreshed.refresh_token) } : {}),
-    token_expires_at: new Date(Date.now() + Number(refreshed.expires_in || 3600) * 1000).toISOString(),
-    updated_at: new Date().toISOString()
-  }).eq("id", connection.id).eq("owner_type", context.owner_type).eq("owner_id", context.owner_id)
-    .eq("status", "connected").eq("refresh_token_encrypted", connection.refresh_token_encrypted).select("id").maybeSingle();
-  if (error) throw error;
-  if (!saved) throw new CloudError("A conexão mudou durante a renovação. Atualize e tente novamente.",409);
-  return { token: String(refreshed.access_token), connection };
+  return googleTokenOperation(context,"refresh",{connection},
+    {grant_type:"refresh_token",refresh_token:decryptCloud(connection.refresh_token_encrypted)},
+    async(refreshed,operation)=>{
+      const saved=await oauthFenceRpc("agrodoc_oauth_v2_refresh",{
+        p_id:operation,p_access:encryptCloud(String(refreshed.access_token)),
+        p_refresh:typeof refreshed.refresh_token==="string"&&refreshed.refresh_token.trim()?encryptCloud(refreshed.refresh_token):null,
+        p_expires:new Date(Date.now()+Number(refreshed.expires_in||3600)*1000).toISOString()
+      });
+      if(saved!==true)throw new CloudError("A conexão mudou durante a renovação. Atualize e tente novamente.",409);
+      return {token:String(refreshed.access_token),connection};
+    });
 }
 export async function driveCall(token: string, path: string, init: RequestInit = {}, allowedStatuses: number[] = []) {
   const headers = new Headers(init.headers);

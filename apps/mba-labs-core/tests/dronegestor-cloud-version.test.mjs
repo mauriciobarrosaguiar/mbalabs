@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {state,init,reconnect,cloudConnection} from './helpers/qa-cloud-version-fixture.mjs';
 const fixture=new URL('./helpers/qa-cloud-version-fixture.mjs',import.meta.url).href;
-const hook=registerHooks({resolve(s,c,n){if(s==='@/lib/agrodoc-cloud')return{url:fixture,shortCircuit:true};if(s==='@/lib/agrodoc-oauth-transition')return{url:new URL('../src/lib/agrodoc-oauth-transition.ts',import.meta.url).href,shortCircuit:true};if(s==='next/server')return n('next/server.js',c);return n(s,c);}});
+const hook=registerHooks({resolve(s,c,n){if(s==='@/lib/agrodoc-cloud')return{url:fixture,shortCircuit:true};if(s==='@/lib/agrodoc-oauth-transition'||s==='@/lib/agrodoc-oauth-revocation')return{url:new URL('../src/lib/'+s.slice(6)+'.ts',import.meta.url).href,shortCircuit:true};if(s==='next/server')return n('next/server.js',c);return n(s,c);}});
 const {POST}=await import('../src/app/api/dronegestor/cloud/route.ts');hook.deregister();
 const request=action=>new Request('https://example.invalid/api/dronegestor/cloud',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action})});
 async function scenario(fn){await init();const fetch=globalThis.fetch;globalThis.fetch=async()=>{throw Error('UNEXPECTED_NETWORK');};try{await fn();}finally{globalThis.fetch=fetch;await state.db.close();}}

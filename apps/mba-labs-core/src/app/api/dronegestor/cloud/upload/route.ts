@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, driveOperationFolder, encryptCloud, googleAccessToken, safeCloudName } from "@/lib/agrodoc-cloud";
+import { cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, driveOperationFolder, encryptCloud, googleAccessToken, safeCloudName, assertCloudUsable } from "@/lib/agrodoc-cloud";
 import { requireDroneOsWriteAccess, droneOsErrorResponse } from "@/lib/dronegestor-os-access";
 
 export const dynamic="force-dynamic";
@@ -50,6 +50,7 @@ async function fetchRecord(context:Awaited<ReturnType<typeof cloudContext>>,docu
 export async function GET(request:NextRequest){
   try{
     const c=await cloudContext();
+    await assertCloudUsable(c);
     const osId=String(request.nextUrl.searchParams.get("osId")||"").slice(0,120);
     if(!osId)throw new CloudError("Informe a OS.");
     await checkOs(c,osId);
@@ -68,6 +69,7 @@ export async function GET(request:NextRequest){
 export async function POST(request:NextRequest) {
   try {
     const c=await cloudContext();
+    await assertCloudUsable(c);
     await checkUploadPermission(c);
     const body=await request.json().catch(()=>({})) as Input;
     if(body.action==="restart"){
@@ -181,6 +183,7 @@ export async function POST(request:NextRequest) {
 export async function PUT(request:NextRequest) {
   try {
     const c=await cloudContext();
+    await assertCloudUsable(c);
     await checkUploadPermission(c);
     const documentId=String(request.headers.get("x-agrodoc-document-id")||"");
     if(!/^[0-9a-f-]{36}$/i.test(documentId))throw new CloudError("Identificador de envio inválido.");

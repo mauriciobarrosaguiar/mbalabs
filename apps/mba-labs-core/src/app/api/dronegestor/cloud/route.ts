@@ -1,6 +1,8 @@
-import { oauthDestructiveActionsEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
+import { oauthRevocationEnabled, OAUTH_TRANSITION_MESSAGE } from "@/lib/agrodoc-oauth-transition";
+import { randomUUID } from "node:crypto";
+import { revokeGoogleSafely, requestGoogleRevocation } from "@/lib/agrodoc-oauth-revocation";
 import { NextResponse } from "next/server";
-import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, googleAccessToken, requireCloudManager } from "@/lib/agrodoc-cloud";
+import { cloudConnection, cloudContext, cloudDb, cloudEvent, cloudScope, CloudError, decryptCloud, driveCall, googleAccessToken, requireCloudManager, oauthFenceRpc, cloudRevocationPending } from "@/lib/agrodoc-cloud";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,12 +28,13 @@ export async function GET() {
         files:[],events:[]
       });
     }
+    const revocationPending=await cloudRevocationPending(context);
     if (!context.can_manage) {
       // Pilotos precisam saber apenas se o Drive da empresa esta ativo.
       // A central administrativa e seu historico nunca devem listar
       // dados de OS de outros pilotos.
       return NextResponse.json({
-        ok:true,canManage:false,
+        ok:true,canManage:false,revocationPending,
         oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
         google:{status:connection?.status || "disconnected",account:"",lastTestedAt:null,error:null},
         dropbox:{status:"unavailable"},
@@ -51,7 +54,7 @@ export async function GET() {
     return NextResponse.json({
       ok:true,
       canManage:context.can_manage,
-      disconnectAvailable:oauthDestructiveActionsEnabled(),
+      disconnectAvailable:oauthRevocationEnabled()&&!revocationPending,revocationPending,
       oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
       google:{
         status:connection?.status || "disconnected", account:connection?.account_email || "",
@@ -90,7 +93,7 @@ export async function POST(request:Request) {
     requireCloudManager(context);
     const body = await request.json().catch(()=>({})) as {action?:string};
     if (!["test","disconnect"].includes(body.action || "")) throw new CloudError("Ação não permitida.");
-    if(body.action==="disconnect" && !oauthDestructiveActionsEnabled()) throw new CloudError(OAUTH_TRANSITION_MESSAGE,503);
+    if(body.action==="disconnect" && !oauthRevocationEnabled()) throw new CloudError(OAUTH_TRANSITION_MESSAGE,503);
     const connection = await cloudConnection(context);
     if (!connection) throw new CloudError("Conta não conectada.",404);
     if (body.action==="test") {
@@ -105,31 +108,28 @@ export async function POST(request:Request) {
       await cloudEvent(context,"connection_test");
       return NextResponse.json({ok:true,message:"Google Drive acessível."});
     }
-    // Recheck before the existing best-effort Google revocation. A reconnect
-    // after this check can still race the provider; do not claim remote atomicity.
-    const current=await cloudConnection(context);
-    if(!current || current.id!==connection.id || (current as ConnectionSnapshot & {updated_at?:string}).updated_at!==(connection as ConnectionSnapshot & {updated_at?:string}).updated_at ||
-      current.account_subject!==connection.account_subject || current.status!==connection.status ||
-      current.access_token_encrypted!==connection.access_token_encrypted || current.refresh_token_encrypted!==connection.refresh_token_encrypted ||
-      current.root_folder_id!==connection.root_folder_id)
-      throw new CloudError("A conexão mudou durante a solicitação. Atualize e tente novamente.",409);
-    // Revogação no Google (best effort) seguida da remoção local dos tokens.
-    if (connection.access_token_encrypted) {
-      try {
-        await fetch("https://oauth2.googleapis.com/revoke",{
-          method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-          body:new URLSearchParams({token:decryptCloud(connection.access_token_encrypted)}),
-          cache:"no-store"
-        });
-      }catch { /* Sem rede: credenciais locais ainda serão removidas. */ }
-    }
-    // A stale request must never erase a newer local binding. Remote revocation
-    // is still a separate provider-side effect; it is not atomic with this CAS.
-    await updateConnectionVersion(context,connection,{
-      status:"disconnected",access_token_encrypted:null,refresh_token_encrypted:null,
-      token_expires_at:null,last_error:null,updated_at:new Date().toISOString()
-    });
-    await cloudEvent(context,"connection_disconnected");
-    return NextResponse.json({ok:true,message:"Conta desconectada. Documentos e histórico preservados."});
+    // Gate remains false until reconciliation and cutover are separately authorized.
+    if(request.headers.get("origin")!==new URL(request.url).origin)
+      throw new CloudError("Origem da solicitação inválida.",403);
+    if(!connection.updated_at||!connection.account_subject)throw new CloudError("Conexão sem versão ou identidade.",409);
+    const result=await revokeGoogleSafely({
+      reserve:(id,s)=>oauthFenceRpc("agrodoc_oauth_v2_claim",{p_id:id,p_kind:"revoke",p_owner_type:s.ownerType,p_owner:s.ownerId,p_connection:s.connectionId,p_version:s.version}),
+      readReservedRefreshToken:async(id,s)=>{
+        const {data:reserved,error}=await cloudDb().from("agrodoc_oauth_operations").select("id")
+          .eq("id",id).eq("kind","revoke").eq("phase","reserved").eq("owner_type",s.ownerType).eq("owner_id",s.ownerId).eq("connection_id",s.connectionId).eq("connection_version",s.version).maybeSingle();
+        if(error)throw error;
+        if(!reserved)return null;
+        const row=await cloudConnection(context);
+        if(!row||row.id!==s.connectionId||row.updated_at!==s.version||!row.refresh_token_encrypted)return null;
+        return decryptCloud(row.refresh_token_encrypted);
+      },
+      markSent:id=>oauthFenceRpc("agrodoc_oauth_v2_sent",{p_id:id}),
+      releaseBeforeSend:id=>oauthFenceRpc("agrodoc_oauth_v2_release",{p_id:id}),
+      recordAccepted:(id,actor)=>oauthFenceRpc("agrodoc_oauth_v2_accept_revoke",{p_id:id,p_actor:actor})
+    },{ownerType:context.owner_type,ownerId:context.owner_id,connectionId:connection.id,version:connection.updated_at,actorId:context.user_id},randomUUID(),requestGoogleRevocation);
+    if(result.state==="blocked")throw new CloudError("Desconexão bloqueada por envio pendente, operação concorrente ou vínculo alterado.",409);
+    return NextResponse.json({ok:false,revocationPending:true,error:result.state==="uncertain"
+      ?"Revogação em verificação. Não repita a solicitação."
+      :"Google aceitou a revogação; confirmação de propagação pendente. Documentos preservados."},{status:202});
   }catch(error){return failure(error);}
 }
