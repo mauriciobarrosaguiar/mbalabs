@@ -42,6 +42,7 @@ export async function GET() {
         files:[],events:[]
       });
     }
+    const revocation=await oauthFenceRpc("agrodoc_oauth_v2_revocation_status",{p_owner_type:context.owner_type,p_owner:context.owner_id});
     const {data:files,error:filesError} = await cloudScope(
       db.from("agrodoc_cloud_files").select("id,os_id,original_name,size_bytes,status,created_at,last_error,attempts"), context
     ).order("created_at",{ascending:false}).limit(100);
@@ -54,7 +55,7 @@ export async function GET() {
     return NextResponse.json({
       ok:true,
       canManage:context.can_manage,
-      disconnectAvailable:oauthRevocationEnabled()&&!revocationPending,revocationPending,
+      disconnectAvailable:oauthRevocationEnabled()&&!revocationPending&&!revocation,revocationPending:Boolean(revocation)||revocationPending,revocation,
       oauthConfigured:Boolean(process.env.AGRODOC_GOOGLE_CLIENT_ID && process.env.AGRODOC_GOOGLE_CLIENT_SECRET && process.env.AGRODOC_GOOGLE_REDIRECT_URI && process.env.AGRODOC_CLOUD_ENCRYPTION_KEY),
       google:{
         status:connection?.status || "disconnected", account:connection?.account_email || "",
@@ -91,8 +92,26 @@ export async function POST(request:Request) {
   try {
     const context = await cloudContext();
     requireCloudManager(context);
-    const body = await request.json().catch(()=>({})) as {action?:string};
-    if (!["test","disconnect"].includes(body.action || "")) throw new CloudError("Ação não permitida.");
+    const body = await request.json().catch(()=>({})) as {action?:string;operationId?:string;mode?:string;confirmLocalOnly?:boolean};
+    if (!["test","disconnect","revocation_reconcile"].includes(body.action || "")) throw new CloudError("Ação não permitida.");
+    if(body.action==="revocation_reconcile"){
+      if(request.headers.get("origin")!==new URL(request.url).origin)
+        throw new CloudError("Origem da solicitação inválida.",403);
+      if(typeof body.operationId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.operationId)
+        ||!["cancel_before_send","finish_acknowledged","quarantine_uncertain"].includes(body.mode||""))
+        throw new CloudError("Operação de recuperação inválida.",400);
+      if(body.mode==="quarantine_uncertain"&&body.confirmLocalOnly!==true)
+        throw new CloudError("Confirme a desconexão apenas local. A revogação remota permanece incerta.",400);
+      const phase=await oauthFenceRpc("agrodoc_oauth_v2_reconcile_revoke",{
+        p_id:body.operationId,p_actor:context.user_id,p_owner_type:context.owner_type,p_owner:context.owner_id,p_mode:body.mode});
+      if(phase==="cancelled")return NextResponse.json({ok:true,message:"Solicitação cancelada antes do envio ao Google."});
+      if(phase==="remote_accepted"||phase==="local_quarantined")return NextResponse.json({
+        ok:true,revocationPending:true,
+        message:phase==="remote_accepted"?"Desconexão local concluída. Google aceitou a revogação; propagação ainda não comprovada."
+          :"Desconexão apenas local concluída. A revogação no Google permanece incerta. Identidade reservada."
+      },{status:202});
+      throw new CloudError("A operação mudou ou não pertence a este cadastro. Atualize a situação.",409);
+    }
     if(body.action==="disconnect" && !oauthRevocationEnabled()) throw new CloudError(OAUTH_TRANSITION_MESSAGE,503);
     const connection = await cloudConnection(context);
     if (!connection) throw new CloudError("Conta não conectada.",404);
@@ -125,7 +144,13 @@ export async function POST(request:Request) {
       },
       markSent:id=>oauthFenceRpc("agrodoc_oauth_v2_sent",{p_id:id}),
       releaseBeforeSend:id=>oauthFenceRpc("agrodoc_oauth_v2_release",{p_id:id}),
-      recordAccepted:(id,actor)=>oauthFenceRpc("agrodoc_oauth_v2_accept_revoke",{p_id:id,p_actor:actor})
+      recordAccepted:async(id,actor)=>{
+        const scope={p_id:id,p_actor:actor,p_owner_type:context.owner_type,p_owner:context.owner_id};
+        // Two durable transactions: a crash after recording HTTP 200 is recoverable
+        // without another Google request. Only the originating server attests HTTP 200.
+        if(await oauthFenceRpc("agrodoc_oauth_v2_ack_revoke",scope)!==true)return false;
+        return await oauthFenceRpc("agrodoc_oauth_v2_reconcile_revoke",{...scope,p_mode:"finish_acknowledged"})==="remote_accepted";
+      }
     },{ownerType:context.owner_type,ownerId:context.owner_id,connectionId:connection.id,version:connection.updated_at,actorId:context.user_id},randomUUID(),requestGoogleRevocation);
     if(result.state==="blocked")throw new CloudError("Desconexão bloqueada por envio pendente, operação concorrente ou vínculo alterado.",409);
     return NextResponse.json({ok:false,revocationPending:true,error:result.state==="uncertain"

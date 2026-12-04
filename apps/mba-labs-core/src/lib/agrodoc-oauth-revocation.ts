@@ -1,4 +1,4 @@
-// Núcleo candidato; não ligar ao endpoint de produção sem cercar TODOS os escritores.
+// Candidato integrado às rotas; gate de revogação permanece desabilitado.
 export type RevocationSnapshot = {
   ownerType: "empresa" | "usuario"; ownerId: string; connectionId: string;
   version: string; actorId: string;
@@ -8,6 +8,7 @@ export type RevocationStore = {
   readReservedRefreshToken: (operationId: string, snapshot: RevocationSnapshot) => Promise<string | null>;
   markSent: (operationId: string) => Promise<boolean>;
   releaseBeforeSend: (operationId: string) => Promise<boolean>;
+  // Registra o aceite remoto duravelmente antes de concluir a desconexão local.
   recordAccepted: (operationId: string, actorId: string) => Promise<boolean>;
 };
 export type RevocationResult =
