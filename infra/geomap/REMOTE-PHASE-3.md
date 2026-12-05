@@ -1,0 +1,11 @@
+# GeoMap remote phase 3 - checkpoint 2026-12-04
+
+Base e3c8d75. Candidate only; installed connector 0.5.2 and production remain unchanged.
+
+- Mobile dashboard: JPEG selection (5–30, 500 MiB total), SHA-256, private direct upload with per-file short-lived links, upload progress, same-manifest retry, queue list and honest state descriptions. Existing dashboard preserved when feature disabled.
+- Authenticated mobile API: fixed owner/device/project, master-admin session, exact configured origin, opt-in Preview only. Atomic reservation before any signing, five-job cap, HEAD size checks before enqueue; SHA-256 verified by notebook. No browser credentials to R2 or Supabase service role. Signed links remain reusable until expiry.
+- Processing candidate: separate fenced motor claim, heartbeat, completion states local_ready/local_partial/review_required. Integrated agent thread shares existing admission lock; local file revalidation, dedicated WebODM JWT authentication, use existing automatic_jobs.run with resume rather than resubmit, no remote listener. Results remain local, not falsely reported as downloadable.
+- Tests: Python targeted 25 passed, scratch PostgreSQL 18 queue/reserve/processing assertions passed and rolled back; Node targeted tests recorded in commit. No real R2/CORS, authenticated mobile browser, WebODM service-account credentials, remote engine invocation, full Next build, or hosted schema applied.
+- Do not enable until Preview secrets, scoped service account/project, R2 CORS and real upload verified, legacy connector replacement coordinated, direct WebODM task submission restricted, and local/remote recovery tested. Standalone remote_queue must not be run alongside the integrated agent. Five-job cap includes unfinished and completed reservations pending retention; no automatic release yet. No remote downloads, result transfer, seven-day cleanup, or live percentage from motor yet.
+
+Additional configuration names: GEOMAP_REMOTE_MOBILE_ENABLE, GEOMAP_REMOTE_WEB_ORIGIN, GEOMAP_REMOTE_PROCESS_ENABLE, GEOMAP_REMOTE_WEBODM_USER, GEOMAP_REMOTE_WEBODM_PASSWORD (local only). Never commit secrets. Next: publish verified results to R2, authenticated download URLs, real progress and retention, isolated Preview E2E before activation.

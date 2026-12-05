@@ -7,16 +7,16 @@ create table public.geomap_remote_jobs (
   local_project integer not null check (local_project > 0),
   name text not null check (length(btrim(name)) between 1 and 150),
   photos jsonb not null check (jsonb_typeof(photos) = 'array' and jsonb_array_length(photos) between 5 and 30),
-  state text not null default 'queued' check (state in ('queued','receiving','staged')),
+  state text not null default 'queued' check (state in ('uploading','queued','receiving','staged','processing','local_ready','local_partial','review_required')),
   lease uuid,
   lease_until timestamptz,
   created_at timestamptz not null default clock_timestamp(),
   updated_at timestamptz not null default clock_timestamp(),
-  check ((state = 'receiving' and lease is not null and lease_until is not null) or
-         (state <> 'receiving' and lease is null and lease_until is null))
+  check ((state in ('receiving','processing') and lease is not null and lease_until is not null) or
+         (state not in ('receiving','processing') and lease is null and lease_until is null))
 );
 create index geomap_remote_jobs_queue_idx on public.geomap_remote_jobs(device_id,created_at,id);
-create unique index geomap_remote_jobs_active_device_idx on public.geomap_remote_jobs(device_id) where state in ('receiving','staged');
+create unique index geomap_remote_jobs_active_device_idx on public.geomap_remote_jobs(device_id) where state in ('receiving','staged','processing','review_required');
 alter table public.geomap_remote_jobs enable row level security;
 revoke all on public.geomap_remote_jobs from public,anon,authenticated;
 grant select,insert,update on public.geomap_remote_jobs to service_role;
@@ -28,10 +28,10 @@ begin
   -- Serializes claims for a device, including claims when no active row exists.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('geomap-remote:'||p_device::text,0));
   select * into j from public.geomap_remote_jobs
-    where device_id=p_device and state in ('receiving','staged')
+    where device_id=p_device and state in ('receiving','staged','processing','review_required')
     for update;
   if found then
-    if j.owner_id<>p_owner or j.state='staged' or j.lease_until>clock_timestamp() then return null; end if;
+    if j.owner_id<>p_owner or j.state<>'receiving' or j.lease_until>clock_timestamp() then return null; end if;
   else
     select * into j from public.geomap_remote_jobs
       where owner_id=p_owner and device_id=p_device and state='queued'
@@ -49,7 +49,7 @@ returns boolean language sql security invoker set search_path='' as $$
   with changed as (
     update public.geomap_remote_jobs set lease_until=clock_timestamp()+interval '120 seconds',updated_at=clock_timestamp()
     where id=p_job and owner_id=p_owner and device_id=p_device and lease=p_lease
-    and state='receiving' and lease_until>clock_timestamp() returning 1
+    and state in ('receiving','processing') and lease_until>clock_timestamp() returning 1
   ) select exists(select 1 from changed);
 $$;
 
@@ -95,3 +95,54 @@ begin
 end $$;
 revoke all on function public.geomap_remote_enqueue(uuid,uuid,text,integer,text,jsonb) from public,anon,authenticated;
 grant execute on function public.geomap_remote_enqueue(uuid,uuid,text,integer,text,jsonb) to service_role;
+
+-- Candidate mobile upload reservation; job cannot be claimed until confirmed.
+create function public.geomap_remote_reserve(p_owner uuid,p_device uuid,p_job text,p_project integer,p_name text,p_photos jsonb)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare j public.geomap_remote_jobs%rowtype;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('geomap-remote-owner:'||p_owner::text,0));
+ select * into j from public.geomap_remote_jobs where id=p_job;
+ if found then return j.owner_id=p_owner and j.device_id=p_device and j.local_project=p_project and j.name=p_name and j.photos=p_photos and j.state='uploading'; end if;
+ if not public.geomap_remote_enqueue(p_owner,p_device,p_job,p_project,p_name,p_photos) then return false; end if;
+ update public.geomap_remote_jobs set state='uploading' where id=p_job and owner_id=p_owner and device_id=p_device and state='queued';
+ return found;
+end $$;
+create function public.geomap_remote_finalize(p_owner uuid,p_device uuid,p_job text)
+returns boolean language plpgsql security invoker set search_path='' as $$
+declare j public.geomap_remote_jobs%rowtype;
+begin
+ select * into j from public.geomap_remote_jobs where id=p_job and owner_id=p_owner and device_id=p_device for update;
+ if not found then return false; end if;
+ if j.state<>'uploading' then return j.state in ('queued','receiving','staged','processing','local_ready','local_partial','review_required'); end if;
+ update public.geomap_remote_jobs set state='queued',updated_at=clock_timestamp() where id=j.id;
+ return true;
+end $$;
+revoke all on function public.geomap_remote_reserve(uuid,uuid,text,integer,text,jsonb) from public,anon,authenticated;
+revoke all on function public.geomap_remote_finalize(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.geomap_remote_reserve(uuid,uuid,text,integer,text,jsonb) to service_role;
+grant execute on function public.geomap_remote_finalize(uuid,uuid,text) to service_role;
+
+-- A separate lease governs local motor execution; no remote download is claimed.
+create function public.geomap_remote_processing_claim(p_owner uuid,p_device uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare j public.geomap_remote_jobs%rowtype;
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('geomap-remote:'||p_device::text,0));
+ select * into j from public.geomap_remote_jobs where owner_id=p_owner and device_id=p_device and (state='staged' or (state='processing' and lease_until<=clock_timestamp())) for update;
+ if not found then return null; end if;
+ update public.geomap_remote_jobs set state='processing',lease=gen_random_uuid(),lease_until=clock_timestamp()+interval '120 seconds',updated_at=clock_timestamp() where id=j.id returning * into j;
+ return jsonb_build_object('job',j.id,'lease',j.lease,'project',j.local_project);
+end $$;
+create function public.geomap_remote_processing_finish(p_owner uuid,p_device uuid,p_job text,p_lease uuid,p_state text)
+returns boolean language sql security invoker set search_path='' as $$
+ with changed as (
+ update public.geomap_remote_jobs set state=p_state,lease=null,lease_until=null,updated_at=clock_timestamp()
+ where id=p_job and owner_id=p_owner and device_id=p_device and lease=p_lease and state='processing' and lease_until>clock_timestamp()
+ and p_state in ('local_ready','local_partial','review_required') returning 1
+ ) select exists(select 1 from changed);
+$$;
+revoke all on function public.geomap_remote_processing_claim(uuid,uuid) from public,anon,authenticated;
+revoke all on function public.geomap_remote_processing_finish(uuid,uuid,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.geomap_remote_processing_claim(uuid,uuid) to service_role;
+grant execute on function public.geomap_remote_processing_finish(uuid,uuid,text,uuid,text) to service_role;

@@ -86,11 +86,12 @@ def receive(stream,length,project,name="Levantamento GeoMap",*,job_id=None):
         raise
     return job
 class WebODM:
-    def __init__(self,port,cookie,csrf):self.port=port;self.cookie=cookie;self.csrf=csrf
+    def __init__(self,port,cookie,csrf,*,token_provider=None):self.port=port;self.cookie=cookie;self.csrf=csrf;self.token_provider=token_provider
     def request(self,path,method="GET",parts=None):
         c=http.client.HTTPConnection("127.0.0.1",self.port,timeout=180)
         try:
             headers={"Cookie":self.cookie,"Host":"127.0.0.1:8000","Origin":"http://127.0.0.1:8000","X-CSRFToken":self.csrf,"Referer":"http://127.0.0.1:8000/"}
+            if self.token_provider:headers["Authorization"]="JWT "+self.token_provider()
             if parts is None:c.request(method,path,headers=headers)
             else:
                 boundary="geomap-"+uuid.uuid4().hex

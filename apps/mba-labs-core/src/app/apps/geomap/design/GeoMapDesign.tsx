@@ -17,9 +17,9 @@ import { Link } from "./lib/navigation";
 import { GeoMapWorkspace } from "../GeoMapWorkspace";
 import type { ProjectList } from "../project-model";
 const labels:Record<string,string>={"planejamento":"Planejamento de voo","processamento":"Central de processamento","geostudio":"GeoStudio","topografia":"Topografia","visualizador-3d":"Visualizador 3D","agricultura":"Agricultura de precisão","relatorios":"Relatórios","exportacoes":"Exportações","equipamentos":"Equipamentos","servidores":"Servidores","armazenamento":"Armazenamento","notificacoes":"Notificações","configuracoes":"Configurações"};
-export function GeoMapDesign({segments=[],data,saved={ready:false,plans:[]}}:{segments?:string[];data:ProjectList;saved?:{ready:boolean;plans:SavedPlan[]}}) {
+export function GeoMapDesign({segments=[],data,remoteEnabled=false,saved={ready:false,plans:[]}}:{segments?:string[];data:ProjectList;remoteEnabled?:boolean;saved?:{ready:boolean;plans:SavedPlan[]}}) {
  const [section,project]=segments;
- if(!section)return <RealDashboard data={data}/>;
+ if(!section)return <RealDashboard data={data} remoteEnabled={remoteEnabled}/>;
  if(section==="planejamento")return <FlightPage/>;
  if(section==="topografia")return project==="superficies"?<SurfacePage/>:project==="analise"?<TerrainAnalysis/>:<TerrainPage/>;
  if(section==="visualizador-3d")return project==="malha"?<MeshPage/>:<Geo3DPage/>;

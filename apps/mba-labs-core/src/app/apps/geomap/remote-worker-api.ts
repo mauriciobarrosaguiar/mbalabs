@@ -35,9 +35,20 @@ export async function handleRemoteWorker(req:Request,env:Env,rpc:Rpc,sign:Sign){
  const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.get("Authorization")??"");
  if(!match||!timingSafeEqual(createHash("sha256").update(match[1]).digest(),Buffer.from(config.hash,"hex")))return reply({error:"Unauthorized"},401);
  let body:unknown;try{body=await readBody(req);}catch{return reply({error:"Invalid request"},400);}
- if(!object(body)||!["claim","heartbeat","staged"].includes(String(body.action)))return reply({error:"Invalid action"},400);
+ if(!object(body)||!["claim","heartbeat","staged","processing_claim","processing_finish"].includes(String(body.action)))return reply({error:"Invalid action"},400);
  const base={p_owner:config.owner,p_device:config.device};
  try{
+  if(body.action==="processing_claim"||body.action==="processing_finish"){
+   if(env.GEOMAP_REMOTE_PROCESS_ENABLE!=="yes")return reply({error:"Unavailable"},404);
+   if(body.action==="processing_claim"){
+    if(Object.keys(body).length!==1)return reply({error:"Invalid request"},400);
+    const r=await rpc("geomap_remote_processing_claim",base);if(r.error)throw Error("queue");if(r.data===null)return reply({claim:null});
+    const c=r.data;if(!object(c)||typeof c.job!=="string"||!jobPattern.test(c.job)||typeof c.lease!=="string"||!uuid.test(c.lease)||c.project!==config.project)throw Error("Invalid claim");
+    return reply({claim:{job:c.job,lease:c.lease,project:c.project}});
+   }
+   if(Object.keys(body).length!==4||typeof body.job!=="string"||!jobPattern.test(body.job)||typeof body.lease!=="string"||!uuid.test(body.lease)||!["local_ready","local_partial","review_required"].includes(String(body.state)))return reply({error:"Invalid request"},400);
+   const r=await rpc("geomap_remote_processing_finish",{...base,p_job:body.job,p_lease:body.lease,p_state:body.state});if(r.error||typeof r.data!=="boolean")throw Error("queue");return reply({ok:r.data});
+  }
   if(body.action==="claim"){
    if(Object.keys(body).length!==1)return reply({error:"Invalid request"},400);
    const result=await rpc("geomap_remote_claim",base);

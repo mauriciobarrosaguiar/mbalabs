@@ -361,5 +361,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     automatic_jobs.interrupt_previous()
+    if os.environ.get("GEOMAP_REMOTE_ENABLE")=="yes" and os.environ.get("GEOMAP_REMOTE_PROCESS_ENABLE")=="yes":
+        import remote_processing
+        threading.Thread(target=remote_processing.loop,args=(ADMISSION,lambda:snapshot()["node"].get("taskQueueCount")==0),daemon=True).start()
     print(f"MBA GeoMap Local {VERSION}: {ORIGIN}/geomap-local/", flush=True)
     server.serve_forever()

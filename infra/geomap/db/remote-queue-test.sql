@@ -45,3 +45,33 @@ begin
  if public.geomap_remote_enqueue(o,d,repeat('e',32),7,'QA',m) then raise exception 'queue cap exceeded'; end if;
  raise notice 'ENQUEUE QA PASSED: private ACL, sealed manifest, idempotency, duplicate rejection, owner cap';
 end $$;
+
+do $$
+declare o uuid:='77777777-7777-4777-8777-777777777777'; d uuid:='88888888-8888-4888-8888-888888888888'; j text:=repeat('f',32); m jsonb;
+begin
+ select jsonb_agg(jsonb_build_object('size',1024,'sha256',repeat(x::text,64)) order by x) into m from generate_series(1,5) x;
+ if not public.geomap_remote_reserve(o,d,j,7,'QA',m) then raise exception 'reserve'; end if;
+ if not public.geomap_remote_reserve(o,d,j,7,'QA',m) then raise exception 'reserve retry'; end if;
+ if public.geomap_remote_claim(o,d) is not null then raise exception 'unconfirmed claimed'; end if;
+ if public.geomap_remote_finalize(o,'99999999-9999-4999-8999-999999999999',j) then raise exception 'cross device'; end if;
+ if not public.geomap_remote_finalize(o,d,j) or not public.geomap_remote_finalize(o,d,j) then raise exception 'finalize'; end if;
+ if public.geomap_remote_reserve(o,d,j,7,'QA',m) then raise exception 'reservation reopened'; end if;
+ if (public.geomap_remote_claim(o,d)->>'job') is distinct from j then raise exception 'confirmed not claimed'; end if;
+ raise notice 'MOBILE QA PASSED: reservation, resume, pending exclusion, ownership, confirmation, claim';
+end $$;
+
+do $$
+declare o uuid:='11111111-1111-4111-8111-111111111111'; d uuid:='33333333-3333-4333-8333-333333333333'; j text:=repeat('a',32); c jsonb; l uuid; l2 uuid;
+begin
+ c:=public.geomap_remote_processing_claim(o,d);l:=(c->>'lease')::uuid;
+ if c->>'job' is distinct from j or l is null then raise exception 'processing claim'; end if;
+ if public.geomap_remote_processing_claim(o,d) is not null or public.geomap_remote_claim(o,d) is not null then raise exception 'double processing'; end if;
+ if not public.geomap_remote_heartbeat(o,d,j,l) then raise exception 'processing heartbeat'; end if;
+ update public.geomap_remote_jobs set lease_until=clock_timestamp()-interval '1 second' where id=j;
+ c:=public.geomap_remote_processing_claim(o,d);l2:=(c->>'lease')::uuid;
+ if l2 is null or l2=l then raise exception 'processing recovery'; end if;
+ if public.geomap_remote_processing_finish(o,d,j,l,'local_ready') then raise exception 'stale finish'; end if;
+ if not public.geomap_remote_processing_finish(o,d,j,l2,'local_ready') then raise exception 'finish'; end if;
+ if (public.geomap_remote_claim(o,d)->>'job') is distinct from repeat('b',32) then raise exception 'next job not available'; end if;
+ raise notice 'PROCESS QA PASSED: exclusive processing, heartbeat, recovery, fenced completion, next job';
+end $$;

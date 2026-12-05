@@ -27,3 +27,13 @@ test("no client-selected scope, invalid body or action",async()=>{
 test("heartbeat and staged fence, no credential echo",async()=>{
  for(const action of ["heartbeat","staged"]){const r=await handleRemoteWorker(request({action,job,lease:id}),env,async(n,a)=>{assert.equal(n,"geomap_remote_"+action);assert.deepEqual(a,{p_owner:id,p_device:device,p_job:job,p_lease:id});return {data:false,error:null};},no);assert.deepEqual(await r.json(),{ok:false});}
 });
+
+test("processing actions gated, scoped and fenced",async()=>{
+ const e={...env,GEOMAP_REMOTE_PROCESS_ENABLE:"yes"};
+ assert.equal((await handleRemoteWorker(request({action:"processing_claim"}),env,no,no)).status,404);
+ const c=await handleRemoteWorker(request({action:"processing_claim"}),e,async(n,a)=>{assert.equal(n,"geomap_remote_processing_claim");assert.deepEqual(a,{p_owner:id,p_device:device});return {data:{job,lease:id,project:7},error:null};},no);
+ assert.deepEqual(await c.json(),{claim:{job,lease:id,project:7}});
+ const f=await handleRemoteWorker(request({action:"processing_finish",job,lease:id,state:"local_ready"}),e,async(n,a)=>{assert.equal(n,"geomap_remote_processing_finish");assert.deepEqual(a,{p_owner:id,p_device:device,p_job:job,p_lease:id,p_state:"local_ready"});return {data:true,error:null};},no);
+ assert.deepEqual(await f.json(),{ok:true});
+ assert.equal((await handleRemoteWorker(request({action:"processing_finish",job,lease:id,state:"completed"}),e,no,no)).status,400);
+});
