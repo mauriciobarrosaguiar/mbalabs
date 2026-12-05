@@ -42,8 +42,12 @@ def snapshot():
     disk = shutil.disk_usage(Path.home())
     memory = None
     if os.name == "nt":
-        memory = json.loads(command(["powershell.exe", "-NoProfile", "-Command",
-            "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"]))
+        try:
+            memory = json.loads(command(["powershell.exe", "-NoProfile", "-Command",
+                "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize,FreePhysicalMemory | ConvertTo-Json -Compress"]))
+        except (OSError,RuntimeError,ValueError,subprocess.TimeoutExpired):
+            # Optional Windows diagnostics must not disable the available motor.
+            memory = None
     cpu = None
     if os.name == "nt":
         try:
