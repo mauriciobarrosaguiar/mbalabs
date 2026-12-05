@@ -116,7 +116,11 @@ def pipeline(source,out,photos=None,context=None):
     if "Ortomosaico" in metrics:step("Índices RGB",lambda:indices_rgb.run(ortho,out/"RGB"))
     if "MDT" in metrics:
         def terrain():
-            p=subprocess.run([os.sys.executable,str(ROOT/"gerar_terreno.py"),"--mdt",str(mdt),"--confirm-meters","--output-dir",str(out/"Terreno")],capture_output=True,timeout=240)
+            # QGIS site initialization may rewrite sys.executable to its vendor
+            # interpreter. Keep child processing on the verified local launcher.
+            wrapper=ROOT/"qgis_runtime.cmd"
+            executable=str(wrapper) if os.name=="nt" and wrapper.is_file() else os.sys.executable
+            p=subprocess.run([executable,str(ROOT/"gerar_terreno.py"),"--mdt",str(mdt),"--confirm-meters","--output-dir",str(out/"Terreno")],capture_output=True,timeout=240)
             if p.returncode:raise RuntimeError("Derivados MDT indisponíveis; verificar resolução, máscara e amplitude")
             return json.loads((out/"Terreno"/"validacao.json").read_text(encoding="utf-8"))
         step("Curvas e declividade",terrain)
