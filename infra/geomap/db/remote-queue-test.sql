@@ -1,0 +1,47 @@
+-- Run only in a scratch database inside a transaction that is rolled back.
+do $$
+declare
+  o uuid := '11111111-1111-4111-8111-111111111111';
+  o2 uuid := '22222222-2222-4222-8222-222222222222';
+  d uuid := '33333333-3333-4333-8333-333333333333';
+  d2 uuid := '44444444-4444-4444-8444-444444444444';
+  j text := repeat('a',32); j2 text := repeat('b',32);
+  c jsonb; l uuid; l2 uuid;
+begin
+  if has_table_privilege('authenticated','public.geomap_remote_jobs','SELECT') or has_function_privilege('anon','public.geomap_remote_claim(uuid,uuid)','EXECUTE') then raise exception 'public access'; end if;
+  insert into public.geomap_remote_jobs(id,owner_id,device_id,local_project,name,photos,created_at)
+    values(j,o,d,1,'QA','[1,2,3,4,5]',clock_timestamp()-interval '1 second'),(j2,o,d,1,'QA2','[1,2,3,4,5]',clock_timestamp());
+  if public.geomap_remote_claim(o2,d) is not null or public.geomap_remote_claim(o,d2) is not null then raise exception 'wrong scope'; end if;
+  c:=public.geomap_remote_claim(o,d); l:=(c->>'lease')::uuid;
+  if c->>'job'<>j or l is null then raise exception 'first claim'; end if;
+  if public.geomap_remote_claim(o,d) is not null then raise exception 'double claim'; end if;
+  if not public.geomap_remote_heartbeat(o,d,j,l) then raise exception 'heartbeat'; end if;
+  if public.geomap_remote_heartbeat(o2,d,j,l) or public.geomap_remote_staged(o,d2,j,l) then raise exception 'scope escape'; end if;
+  update public.geomap_remote_jobs set lease_until=clock_timestamp()-interval '1 second' where id=j;
+  if public.geomap_remote_heartbeat(o,d,j,l) then raise exception 'expired lease renewed'; end if;
+  c:=public.geomap_remote_claim(o,d);l2:=(c->>'lease')::uuid;
+  if c->>'job'<>j or l2 is null or l=l2 then raise exception 'recovery'; end if;
+  if public.geomap_remote_staged(o,d,j,l) then raise exception 'stale lease accepted'; end if;
+  if not public.geomap_remote_staged(o,d,j,l2) then raise exception 'stage failed'; end if;
+  if public.geomap_remote_claim(o,d) is not null then raise exception 'staged job must block next claim'; end if;
+  if (select state from public.geomap_remote_jobs where id=j2)<>'queued' then raise exception 'next job lost'; end if;
+  raise notice 'QUEUE QA PASSED: ACL, owner/device, FIFO, exclusive claim, heartbeat, expiry, fencing, staging, pending preservation';
+end $$;
+
+do $$
+declare
+ o uuid:='55555555-5555-4555-8555-555555555555'; d uuid:='66666666-6666-4666-8666-666666666666';
+ m jsonb; i integer; j text:=repeat('c',32);
+begin
+ select jsonb_agg(jsonb_build_object('size',1024,'sha256',repeat(x::text,64)) order by x) into m from generate_series(1,5) x;
+ if has_function_privilege('authenticated','public.geomap_remote_enqueue(uuid,uuid,text,integer,text,jsonb)','EXECUTE') then raise exception 'enqueue public'; end if;
+ if not public.geomap_remote_enqueue(o,d,j,7,'QA',m) then raise exception 'enqueue'; end if;
+ if not public.geomap_remote_enqueue(o,d,j,7,'QA',m) then raise exception 'idempotency'; end if;
+ if public.geomap_remote_enqueue(o,d,j,8,'QA',m) then raise exception 'overwrite'; end if;
+ if public.geomap_remote_enqueue(o,d,repeat('d',32),7,'QA',jsonb_build_array(m->0,m->0,m->0,m->0,m->0)) then raise exception 'duplicate photo'; end if;
+ for i in 1..4 loop
+   if not public.geomap_remote_enqueue(o,d,repeat(i::text,32),7,'QA',m) then raise exception 'quota underflow'; end if;
+ end loop;
+ if public.geomap_remote_enqueue(o,d,repeat('e',32),7,'QA',m) then raise exception 'queue cap exceeded'; end if;
+ raise notice 'ENQUEUE QA PASSED: private ACL, sealed manifest, idempotency, duplicate rejection, owner cap';
+end $$;
