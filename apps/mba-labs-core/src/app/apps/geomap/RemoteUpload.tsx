@@ -6,15 +6,19 @@ const states:Record<string,string>={uploading:"Envio pendente",queued:"Na fila d
 async function api(body:Record<string,unknown>){
  const r=await fetch("/api/geomap/remote-mobile",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
  const data=await r.json().catch(()=>({}));
- if(!r.ok)throw Error(typeof data.error==="string"?data.error:"Serviço indisponível. Confira sua sessão.");
+ if(!r.ok){
+  const fallback=r.status===401?"Sua sessão expirou. Entre novamente antes de retomar o envio.":r.status===403?"Acesso ou origem não autorizado. Abra o endereço de homologação e confira sua sessão.":"Serviço indisponível. Tente novamente com as mesmas fotos.";
+  throw Error((typeof data.error==="string"?data.error:fallback)+" (HTTP "+r.status+")");
+ }
+ if(!data||typeof data!=="object"||Array.isArray(data))throw Error("Resposta inválida do servidor. Confira sua conexão e sessão.");
  return data;
 }
 export function RemoteUpload(){
  const [name,setName]=useState("");const [files,setFiles]=useState<File[]>([]);const [jobs,setJobs]=useState<Job[]>([]);
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState("");const [progress,setProgress]=useState(0);
  const [resume,setResume]=useState<string|null>(null);const active=useRef(false);
- async function refresh(){try{const data=await api({action:"list"});setJobs(data.jobs);}catch{setMessage("Não foi possível consultar a fila.");}}
- useEffect(()=>{void refresh();const t=setInterval(()=>{if(!active.current)void refresh();},20000);return()=>clearInterval(t);},[]);
+ async function refresh(preserveMessage=false){try{const data=await api({action:"list"});if(!Array.isArray(data.jobs))throw Error("Resposta inválida ao consultar a fila. Confira sua sessão.");setJobs(data.jobs);}catch(e){if(!preserveMessage)setMessage("Não foi possível consultar a fila. "+(e instanceof Error?e.message:"Confira sua conexão."));}}
+ useEffect(()=>{void refresh();const t=setInterval(()=>{if(!active.current)void refresh(true);},20000);return()=>clearInterval(t);},[]);
  async function download(job:string){
   try{const data=await api({action:"download",job});const a=document.createElement("a");a.href=data.url;a.rel="noreferrer";a.referrerPolicy="no-referrer";document.body.appendChild(a);a.click();a.remove();}
   catch(e){setMessage(e instanceof Error?e.message:"Download indisponível.");}
@@ -44,7 +48,7 @@ export function RemoteUpload(){
    setMessage("Confirmando os arquivos…");
    await api({action:"finalize",job});setMessage("Levantamento enviado à fila. Acompanhe abaixo.");setResume(null);setFiles([]);setName("");
    await refresh();
-  }catch(e){setMessage(e instanceof Error?e.message:"Não foi possível concluir o envio.");await refresh();}
+  }catch(e){setMessage(e instanceof Error?e.message:"Não foi possível concluir o envio.");await refresh(true);}
   finally{active.current=false;setBusy(false);}
  }
  return <div className="space-y-3">
