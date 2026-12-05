@@ -1,8 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Button} from "./design/components/ui/button";
-type Job={id:string;name:string;state:string;photos:number;updatedAt:string};
-const states:Record<string,string>={uploading:"Envio pendente",queued:"Na fila do notebook",receiving:"Recebendo no notebook",staged:"Fotos verificadas — aguardando motor",processing:"Processamento no notebook",local_ready:"Resultados locais prontos — download remoto pendente",local_partial:"Resultados locais parciais",review_required:"Revisão necessária"};
+type Job={id:string;name:string;state:string;photos:number;updatedAt:string;progress?:number|null;stage?:string|null;expiresAt?:string|null;resultBytes?:number|null};
+const states:Record<string,string>={uploading:"Envio pendente",queued:"Na fila do notebook",receiving:"Recebendo no notebook",staged:"Fotos verificadas — aguardando motor",processing:"Processamento no notebook",local_ready:"Resultados locais prontos — download remoto pendente",local_partial:"Resultados locais parciais",review_required:"Revisão necessária",available:"Resultados disponíveis",available_partial:"Resultados parciais disponíveis",expired:"Prazo de download encerrado"};
 async function api(body:Record<string,unknown>){
  const r=await fetch("/api/geomap/remote-mobile",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
  const data=await r.json().catch(()=>({}));
@@ -15,6 +15,10 @@ export function RemoteUpload(){
  const [resume,setResume]=useState<string|null>(null);const active=useRef(false);
  async function refresh(){try{const data=await api({action:"list"});setJobs(data.jobs);}catch{setMessage("Não foi possível consultar a fila.");}}
  useEffect(()=>{void refresh();const t=setInterval(()=>{if(!active.current)void refresh();},20000);return()=>clearInterval(t);},[]);
+ async function download(job:string){
+  try{const data=await api({action:"download",job});const a=document.createElement("a");a.href=data.url;a.rel="noreferrer";a.referrerPolicy="no-referrer";document.body.appendChild(a);a.click();a.remove();}
+  catch(e){setMessage(e instanceof Error?e.message:"Download indisponível.");}
+ }
  async function submit(){
   if(active.current)return;
   if(!name.trim()||files.length<5||files.length>30||files.some(f=>f.size<4||f.size>64*1024**2)||files.reduce((a,f)=>a+f.size,0)>500*1024**2){setMessage("Informe o nome e selecione de 5 a 30 fotos JPEG, até 500 MiB.");return;}
@@ -56,7 +60,7 @@ export function RemoteUpload(){
   <p role="status" className="break-words text-sm">{message}</p>
   <div className="border-t pt-3"><div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Meus levantamentos remotos</h3><Button size="sm" variant="outline" disabled={busy} onClick={()=>void refresh()}>Atualizar</Button></div>
    {jobs.length===0&&<p className="mt-2 text-sm text-muted-foreground">Nenhum levantamento na fila.</p>}
-   {jobs.map(j=><div key={j.id} className="mt-2 rounded-md border p-3"><p className="break-words font-medium">{j.name}</p><p className="text-sm">{states[j.state]??"Estado desconhecido"} • {j.photos} fotos</p>{j.state==="uploading"&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>{setResume(j.id);setName(j.name);setFiles([]);setMessage("Selecione novamente as mesmas fotos, na mesma ordem.");}}>Retomar envio</Button>}</div>)}
+   {jobs.map(j=><div key={j.id} className="mt-2 rounded-md border p-3"><p className="break-words font-medium">{j.name}</p><p className="text-sm">{states[j.state]??"Estado desconhecido"} • {j.photos} fotos</p>{j.state==="processing"&&<div className="mt-2 text-xs">{j.stage==="uploading_results"?"Transferindo resultados":j.progress!=null?<><progress className="w-full" max={100} value={j.progress}/> {j.progress}% no motor</>:"Preparando ou processando…"}</div>}{["available","available_partial"].includes(j.state)&&j.expiresAt&&<div className="mt-2 space-y-1"><p className="text-xs">Disponível até {new Date(j.expiresAt).toLocaleString("pt-BR")}</p><Button size="sm" disabled={Date.parse(j.expiresAt)<=Date.now()} onClick={()=>void download(j.id)}>Baixar resultados (ZIP)</Button></div>}{j.state==="uploading"&&<Button size="sm" variant="outline" disabled={busy} onClick={()=>{setResume(j.id);setName(j.name);setFiles([]);setMessage("Selecione novamente as mesmas fotos, na mesma ordem.");}}>Retomar envio</Button>}</div>)}
   </div>
  </div>;
 }

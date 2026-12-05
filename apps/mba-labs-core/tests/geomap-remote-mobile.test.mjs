@@ -39,3 +39,13 @@ test("list returns only summary and never manifests",async()=>{
  const r=await mobileRequest(req({action:"list"}),env,owner,{...db,list:async(o,d)=>{assert.deepEqual([o,d],[owner,device]);return [row];}},storage);
  assert.deepEqual((await r.json()).jobs,[{id:job,name:"QA",state:"uploading",photos:5,updatedAt:"now"}]);
 });
+
+test("result download is scoped and expires at the retention boundary",async()=>{
+ const row2={...row,state:"available",expires_at:new Date(Date.now()+60000).toISOString(),result_bytes:1024,result_sha:"a".repeat(64)};
+ let calls=0;
+ const s={...storage,resultLink:(j,size,sha,ttl)=>{calls++;assert.equal(j,job);assert.equal(size,1024);assert.equal(sha,"a".repeat(64));assert.ok(ttl>0&&ttl<=60);return "signed-result";}};
+ assert.deepEqual(await (await mobileRequest(req({action:"download",job}),env,owner,{...db,get:async()=>row2},s)).json(),{url:"signed-result"});
+ assert.equal((await mobileRequest(req({action:"download",job}),env,owner,{...db,get:async()=>({...row2,expires_at:new Date(Date.now()-1000).toISOString()})},s)).status,409);
+ assert.equal((await mobileRequest(req({action:"download",job}),env,owner,{...db,get:async()=>({...row2,state:"processing"})},s)).status,409);
+ assert.equal(calls,1);
+});

@@ -37,3 +37,18 @@ test("processing actions gated, scoped and fenced",async()=>{
  assert.deepEqual(await f.json(),{ok:true});
  assert.equal((await handleRemoteWorker(request({action:"processing_finish",job,lease:id,state:"completed"}),e,no,no)).status,400);
 });
+
+test("result publication requires reservation and existing object, cleanup requires confirmation",async()=>{
+ const e={...env,GEOMAP_REMOTE_RESULTS_ENABLE:"yes"},sha="a".repeat(64),base={job,lease:id,bytes:1024,sha};
+ let published=0;
+ const rs={sign:(m,j,b,h)=>{assert.equal(j,job);assert.equal(b,1024);assert.equal(h,sha);return m;},head:async()=>false,cleanup:async()=>false};
+ const reserve=await handleRemoteWorker(request({action:"result_reserve",...base}),e,async(n,a)=>{assert.equal(n,"geomap_remote_result_reserve");return {data:true,error:null};},no,rs);
+ assert.deepEqual(await reserve.json(),{ok:true,put:"PUT",get:"GET"});
+ const publish=async(n,a)=>{if(n==="geomap_remote_result_reserve")return {data:true,error:null};published++;assert.equal(n,"geomap_remote_result_publish");return {data:true,error:null};};
+ assert.deepEqual(await (await handleRemoteWorker(request({action:"result_publish",...base,partial:false}),e,publish,no,rs)).json(),{ok:false});
+ assert.equal(published,0);
+ assert.deepEqual(await (await handleRemoteWorker(request({action:"result_publish",...base,partial:false}),e,publish,no,{...rs,head:async()=>true})).json(),{ok:true});
+ assert.equal(published,1);
+ const rpc=async(n)=>{assert.equal(n,"geomap_remote_cleanup_next");return {data:{job,count:5,bytes:1024,sha},error:null};};
+ assert.equal((await handleRemoteWorker(request({action:"cleanup"}),e,rpc,no,rs)).status,503);
+});

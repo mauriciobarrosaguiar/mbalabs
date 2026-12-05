@@ -75,3 +75,26 @@ begin
  if (public.geomap_remote_claim(o,d)->>'job') is distinct from repeat('b',32) then raise exception 'next job not available'; end if;
  raise notice 'PROCESS QA PASSED: exclusive processing, heartbeat, recovery, fenced completion, next job';
 end $$;
+
+do $$
+declare o uuid:='11111111-1111-4111-8111-111111111111'; d uuid:='33333333-3333-4333-8333-333333333333'; j text:=repeat('b',32); c jsonb; l uuid; h text:=repeat('a',64); t timestamptz;
+begin
+ select lease into l from public.geomap_remote_jobs where id=j;
+ if not public.geomap_remote_staged(o,d,j,l) then raise exception 'stage'; end if;
+ c:=public.geomap_remote_processing_claim(o,d); l:=(c->>'lease')::uuid;
+ if not public.geomap_remote_progress(o,d,j,l,'processing',45) then raise exception 'progress'; end if;
+ if public.geomap_remote_progress(o,d,j,l,'checking',45) then raise exception 'fabricated progress'; end if;
+ if not public.geomap_remote_result_reserve(o,d,j,l,1024,h) then raise exception 'reserve result'; end if;
+ if public.geomap_remote_result_reserve(o,d,j,l,1024,repeat('b',64)) then raise exception 'replace result'; end if;
+ if public.geomap_remote_result_publish(o,d,j,l,1025,h,false) then raise exception 'size mismatch'; end if;
+ if not public.geomap_remote_result_publish(o,d,j,l,1024,h,false) then raise exception 'publish'; end if;
+ select expires_at-interval '168 hours' into t from public.geomap_remote_jobs where id=j;
+ if abs(extract(epoch from clock_timestamp()-t))>5 then raise exception 'retention'; end if;
+ if public.geomap_remote_cleanup_next(o,d) is not null then raise exception 'premature cleanup'; end if;
+ update public.geomap_remote_jobs set expires_at=clock_timestamp()-interval '1 second' where id=j;
+ c:=public.geomap_remote_cleanup_next(o,d);
+ if c->>'job' is distinct from j or c->>'sha' is distinct from h then raise exception 'cleanup claim'; end if;
+ if not public.geomap_remote_cleanup_done(o,d,j) then raise exception 'cleanup done'; end if;
+ if public.geomap_remote_cleanup_next(o,d) is not null then raise exception 'cleanup repeat'; end if;
+ raise notice 'RESULT QA PASSED: progress, immutable reservation, publication, expiry, cleanup';
+end $$;

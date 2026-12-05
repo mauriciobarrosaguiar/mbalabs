@@ -1,8 +1,8 @@
 import {validateRemotePhotos} from "./remote-worker-api";
 type Env=Record<string,string|undefined>;
-type Row={id:string;name:string;state:string;photos:unknown;updated_at:string};
+type Row={id:string;name:string;state:string;photos:unknown;updated_at:string;progress?:number|null;stage?:string|null;expires_at?:string|null;result_bytes?:number|null;result_sha?:string|null};
 type Db={rpc:(name:string,args:Record<string,unknown>)=>Promise<{data:unknown;error:unknown}>;get:(owner:string,device:string,job:string)=>Promise<Row|null>;list:(owner:string,device:string)=>Promise<Row[]>};
-type Storage={sign:(method:"PUT"|"HEAD",job:string,index:number,size:number)=>string;head:(url:string,size:number)=>Promise<boolean>};
+type Storage={resultLink?:(job:string,size:number,sha:string,ttl:number)=>string;sign:(method:"PUT"|"HEAD",job:string,index:number,size:number)=>string;head:(url:string,size:number)=>Promise<boolean>};
 const hex=/^[0-9a-f]{32}$/;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const out=(body:unknown,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
@@ -15,7 +15,7 @@ async function body(req:Request){
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();throw Error("size");}chunks.push(value);}}finally{reader.releaseLock();}
  const v=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!v||typeof v!=="object"||Array.isArray(v))throw Error("body");return v as Record<string,unknown>;
 }
-const publicRow=(r:Row)=>({id:r.id,name:r.name,state:r.state,photos:Array.isArray(r.photos)?r.photos.length:0,updatedAt:r.updated_at});
+const publicRow=(r:Row)=>({id:r.id,name:r.name,state:r.state,photos:Array.isArray(r.photos)?r.photos.length:0,updatedAt:r.updated_at,...(r.progress!==undefined?{progress:r.progress,stage:r.stage,expiresAt:r.expires_at,resultBytes:r.result_bytes}:{} )});
 export async function mobileRequest(req:Request,env:Env,owner:string,db:Db,storage:Storage){
  if(!remoteMobileEnabled(env,owner))return out({error:"Envio remoto indisponível."},404);
  if(req.headers.get("origin")!==env.GEOMAP_REMOTE_WEB_ORIGIN)return out({error:"Origem não autorizada."},403);
@@ -34,7 +34,12 @@ export async function mobileRequest(req:Request,env:Env,owner:string,db:Db,stora
   }
   const row=await db.get(owner,device,job);
   if(!row)return out({error:"Levantamento indisponível."},404);
-  if(b.action==="finalize"&&Object.keys(b).length===2&&row.state!=="uploading")return ["queued","receiving","staged","processing","local_ready","local_partial","review_required"].includes(row.state)?out({ok:true,state:row.state}):out({error:"Estado inválido."},409);
+  if(b.action==="download"&&Object.keys(b).length===2){
+   const remaining=Math.floor((Date.parse(row.expires_at??"")-Date.now())/1000);
+   if(!storage.resultLink||!["available","available_partial"].includes(row.state)||!Number.isFinite(remaining)||remaining<1||!row.result_bytes||!row.result_sha)return out({error:"Download indisponível ou expirado."},409);
+   return out({url:storage.resultLink(job,row.result_bytes,row.result_sha,Math.min(300,remaining))});
+  }
+  if(b.action==="finalize"&&Object.keys(b).length===2&&row.state!=="uploading")return ["queued","receiving","staged","processing","local_ready","local_partial","review_required","available","available_partial","expired"].includes(row.state)?out({ok:true,state:row.state}):out({error:"Estado inválido."},409);
   if(row.state!=="uploading")return out({error:"Envio já encerrado."},409);
   const photos=validateRemotePhotos(row.photos);
   if(b.action==="link"&&Object.keys(b).length===3&&typeof b.index==="number"&&Number.isInteger(b.index)&&b.index>=1&&b.index<=photos.length){

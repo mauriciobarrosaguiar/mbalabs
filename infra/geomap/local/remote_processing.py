@@ -3,6 +3,7 @@ import hashlib, http.client, json, os, re, threading, time
 from pathlib import Path
 import automatic_jobs as local
 import remote_queue as remote
+import remote_results
 
 class ServiceAuth:
     def __init__(self, username, password):
@@ -56,7 +57,7 @@ def other_unresolved(job):
         if data.get("state") in local.ACTIVE or data.get("recoverable"):return True
     return False
 
-def process_once(queue,project,client,node_idle,*,interval=30,lock_path=None):
+def process_once(queue,project,client,node_idle,*,interval=30,lock_path=None,result_host=None):
     path=lock_path or (Path.home()/"Documents"/"MBA-GeoMap-Local"/"Configuracao"/"remote-intake.lock")
     with remote.exclusive(path):
         c=queue.call("processing_claim").get("claim")
@@ -69,7 +70,14 @@ def process_once(queue,project,client,node_idle,*,interval=30,lock_path=None):
         def pulse():
             while not stop.wait(interval):
                 try:
-                    if beat():continue
+                    if beat():
+                        if result_host:
+                            try:
+                                snapshot=local.get(job);stage=snapshot.get("state");p=snapshot.get("progress")
+                                if stage in ("checking","submitting","queued","processing","collecting","generating","reporting","organizing"):
+                                    queue.call("progress",job=job,lease=lease,stage=stage,progress=round(p) if stage=="processing" and type(p) in (int,float) and 0<=p<=100 else None)
+                            except Exception:pass
+                        continue
                 except Exception:pass
                 lost.set();return
         thread=threading.Thread(target=pulse,daemon=True);thread.start()
@@ -89,6 +97,9 @@ def process_once(queue,project,client,node_idle,*,interval=30,lock_path=None):
                 lock=threading.Lock();lock.acquire()
                 local.run(job,client,lock,resume)
                 state=local.get(job)
+            if result_host and state["state"] in ("completed","partial"):
+                if lost.is_set() or not beat():return "lease_lost"
+                return remote_results.publish(queue,result_host,job,lease,state)
             target={"completed":"local_ready","partial":"local_partial"}.get(state["state"],"review_required")
         except (FileNotFoundError,ValueError):
             target="review_required"
@@ -106,14 +117,23 @@ def stage_for_processing(manifest,host,project,name):
         return local.update(local.job_dir(manifest["job"]),"checking")
     return state
 
+def cleanup_loop(queue):
+    while True:
+        try:queue.call("cleanup")
+        except Exception as exc:print("GeoMap cleanup:",type(exc).__name__,flush=True)
+        time.sleep(60)
+
 def loop(admission,node_idle):
     queue=remote.Queue(os.environ["GEOMAP_REMOTE_QUEUE_URL"],os.environ["GEOMAP_REMOTE_WORKER_TOKEN"])
     host=os.environ["GEOMAP_REMOTE_R2_HOST"];project=int(os.environ["GEOMAP_REMOTE_LOCAL_PROJECT"])
     client=local.WebODM(8000,"","",token_provider=ServiceAuth(os.environ["GEOMAP_REMOTE_WEBODM_USER"],os.environ["GEOMAP_REMOTE_WEBODM_PASSWORD"]))
+    if os.environ.get("GEOMAP_REMOTE_RESULTS_ENABLE")=="yes":
+        threading.Thread(target=cleanup_loop,args=(queue,),daemon=True).start()
     while True:
         if admission.acquire(blocking=False):
             try:
-                status=process_once(queue,project,client,node_idle)
+                result_host=host if os.environ.get("GEOMAP_REMOTE_RESULTS_ENABLE")=="yes" else None
+                status=process_once(queue,project,client,node_idle,result_host=result_host)
                 if status=="idle" and idle(client,project,node_idle):
                     remote.poll_once(queue,host,project,stage=stage_for_processing)
             except Exception as exc:
