@@ -24,7 +24,7 @@ async function readBody(req:Request){
  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 export function validateRemotePhotos(value:unknown):Photo[]{
- if(!Array.isArray(value)||value.length<5||value.length>30)throw Error("Invalid manifest");
+ if(!Array.isArray(value)||value.length<5||value.length>90)throw Error("Invalid manifest");
  let total=0;const hashes=new Set<string>();
  return value.map(p=>{
   if(!object(p)||typeof p.size!=="number"||!Number.isSafeInteger(p.size)||p.size<4||p.size>64*1024**2||typeof p.sha256!=="string"||!shaPattern.test(p.sha256)||hashes.has(p.sha256))throw Error("Invalid photo");
@@ -45,7 +45,7 @@ export async function handleRemoteWorker(req:Request,env:Env,rpc:Rpc,sign:Sign,r
    if(body.action==="cleanup"){
     if(Object.keys(body).length!==1)return reply({error:"Invalid request"},400);
     const r=await rpc("geomap_remote_cleanup_next",base);if(r.error)throw Error("queue");if(r.data===null)return reply({ok:true});
-    const c=r.data;if(!object(c)||typeof c.job!=="string"||!jobPattern.test(c.job)||typeof c.count!=="number"||!Number.isInteger(c.count)||c.count<5||c.count>30||!validResult(c.bytes,c.sha))throw Error("cleanup");
+    const c=r.data;if(!object(c)||typeof c.job!=="string"||!jobPattern.test(c.job)||typeof c.count!=="number"||!Number.isInteger(c.count)||c.count<5||c.count>90||!validResult(c.bytes,c.sha))throw Error("cleanup");
     if(!await results.cleanup(c.job,c.count,c.bytes as number,c.sha as string))throw Error("cleanup incomplete");
     const done=await rpc("geomap_remote_cleanup_done",{...base,p_job:c.job});if(done.error)throw Error("queue");return reply({ok:done.data===true});
    }

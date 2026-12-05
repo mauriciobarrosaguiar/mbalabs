@@ -21,7 +21,7 @@ export function RemoteUpload(){
  }
  async function submit(){
   if(active.current)return;
-  if(!name.trim()||files.length<5||files.length>30||files.some(f=>f.size<4||f.size>64*1024**2)||files.reduce((a,f)=>a+f.size,0)>500*1024**2){setMessage("Informe o nome e selecione de 5 a 30 fotos JPEG, até 500 MiB.");return;}
+  if(!name.trim()||files.length<5||files.length>90||files.some(f=>f.size<4||f.size>64*1024**2)||files.reduce((a,f)=>a+f.size,0)>500*1024**2){setMessage("Informe o nome e selecione de 5 a 90 fotos JPEG, até 500 MiB.");return;}
   active.current=true;setBusy(true);setProgress(0);
   try{
    setMessage("Verificando as fotografias…");
@@ -51,7 +51,7 @@ export function RemoteUpload(){
   <p className="text-sm text-muted-foreground">Envie JPEGs originais, sem compactar. O notebook recebe as fotos quando estiver conectado. O acionamento remoto depende da ativação do conector de homologação.</p>
   <label className="block text-sm font-medium" htmlFor="geo-remote-name">Nome do levantamento</label>
   <input id="geo-remote-name" className="w-full rounded-md border bg-background p-2" maxLength={150} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-  <label className="block text-sm font-medium" htmlFor="geo-remote-files">Fotografias (5–30)</label>
+  <label className="block text-sm font-medium" htmlFor="geo-remote-files">Fotografias (5–90)</label>
   <input id="geo-remote-files" className="block w-full min-w-0 text-sm" type="file" multiple accept="image/jpeg,.jpg,.jpeg" disabled={busy} onChange={e=>setFiles(Array.from(e.target.files??[]))}/>
   <p className="text-xs">{files.length} fotos • {(files.reduce((a,f)=>a+f.size,0)/1048576).toFixed(1)} MiB</p>
   <Button className="w-full" disabled={busy||files.length<5||!name.trim()} onClick={()=>void submit()}>{busy?"Enviando…":resume?"Reenviar e confirmar":"Enviar fotos"}</Button>

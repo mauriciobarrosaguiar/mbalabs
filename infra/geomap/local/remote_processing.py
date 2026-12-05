@@ -27,7 +27,7 @@ def check_originals(job,state):
     folder=local.job_dir(job)/"fotos"
     if folder.is_symlink() or not folder.is_dir():raise RuntimeError("Invalid photo folder")
     files=sorted(folder.glob("*.jpg"))
-    if not 5<=len(files)<=30 or any(p.is_symlink() or not p.is_file() or p.name!=f"{i+1:03d}.jpg" for i,p in enumerate(files)):
+    if not 5<=len(files)<=90 or any(p.is_symlink() or not p.is_file() or p.name!=f"{i+1:03d}.jpg" for i,p in enumerate(files)):
         raise RuntimeError("Local originals invalid")
     pairs=[(p.stat().st_size,local.file_hash(p)) for p in files]
     fingerprint=hashlib.sha256(json.dumps(pairs,separators=(",",":")).encode()).hexdigest()

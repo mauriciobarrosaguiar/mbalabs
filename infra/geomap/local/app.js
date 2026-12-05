@@ -152,7 +152,7 @@ $("auto-photos").onchange=()=>{const f=[...$("auto-photos").files];$("auto-selec
 $("auto-form").onsubmit=async e=>{
  e.preventDefault();if(busy||!autoReady||autoActive||autoUnresolved||resuming)return;
  const photos=[...$("auto-photos").files],total=photos.reduce((s,f)=>s+f.size,0);
- if(photos.length<5||photos.length>30||total>500*1048576||photos.some(f=>!(/\.jpe?g$/i.test(f.name))||f.size>64*1048576)){$("auto-message").textContent="Selecione 5 a 30 JPEGs originais, até 500 MiB e 64 MiB por foto.";return;}
+ if(photos.length<5||photos.length>90||total>500*1048576||photos.some(f=>!(/\.jpe?g$/i.test(f.name))||f.size>64*1048576)){$("auto-message").textContent="Selecione 5 a 90 JPEGs originais, até 500 MiB e 64 MiB por foto.";return;}
  busy=true;syncAutoButton();
  try{
  const form=new FormData();form.append("name",$("auto-name").value.trim()||"Levantamento GeoMap "+new Date().toLocaleString("pt-BR"));

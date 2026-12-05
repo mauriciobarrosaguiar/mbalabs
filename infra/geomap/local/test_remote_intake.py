@@ -34,6 +34,12 @@ class RemoteIntakeTests(unittest.TestCase):
             self.assertEqual(remote.stage(manifest(), HOST, 1, opener=lambda _: self.fail("must not redownload")), state)
         with self.assertRaises(RuntimeError):
             remote.stage(manifest(), HOST, 2, opener=fetch)
+    def test_ninety_photo_boundary(self):
+        m=manifest()
+        m["photos"]=[{"size":13,"sha256":format(i,"064x"),"url":f"https://{HOST}/mba-geomap/remote/{JOB}/photos/{i+1:03d}.jpg?signature=test"} for i in range(90)]
+        self.assertEqual(len(remote.validate(m,HOST)[0]),90)
+        m["photos"].append(m["photos"][0])
+        with self.assertRaises(ValueError):remote.validate(m,HOST)
     def test_bad_content(self):
         for content in [FILES[0][:-1], FILES[0]+b"x", b"x"*len(FILES[0])]:
             with self.assertRaises(ValueError):

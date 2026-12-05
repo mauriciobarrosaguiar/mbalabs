@@ -12,7 +12,7 @@ export function remoteMobileEnabled(env:Env,owner:string){
 async function body(req:Request){
  if(!req.body||req.headers.get("content-type")?.split(";")[0]!=="application/json")throw Error("body");
  const reader=req.body.getReader();const chunks:Uint8Array[]=[];let size=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8192){await reader.cancel();throw Error("size");}chunks.push(value);}}finally{reader.releaseLock();}
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>16384){await reader.cancel();throw Error("size");}chunks.push(value);}}finally{reader.releaseLock();}
  const v=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!v||typeof v!=="object"||Array.isArray(v))throw Error("body");return v as Record<string,unknown>;
 }
 const publicRow=(r:Row)=>({id:r.id,name:r.name,state:r.state,photos:Array.isArray(r.photos)?r.photos.length:0,updatedAt:r.updated_at,...(r.progress!==undefined?{progress:r.progress,stage:r.stage,expiresAt:r.expires_at,resultBytes:r.result_bytes}:{} )});
@@ -27,7 +27,7 @@ export async function mobileRequest(req:Request,env:Env,owner:string,db:Db,stora
   const job=b.job;
   if(b.action==="reserve"){
    if(Object.keys(b).length!==4||typeof b.name!=="string"||b.name.trim().length<1||b.name.trim().length>150)return out({error:"Nome inválido."},400);
-   let photos;try{photos=validateRemotePhotos(b.photos);}catch{return out({error:"Selecione 5 a 30 JPEGs distintos, até 500 MiB."},400);}
+   let photos;try{photos=validateRemotePhotos(b.photos);}catch{return out({error:"Selecione 5 a 90 JPEGs distintos, até 500 MiB."},400);}
    const r=await db.rpc("geomap_remote_reserve",{...base,p_job:job,p_project:Number(env.GEOMAP_REMOTE_LOCAL_PROJECT),p_name:b.name.trim(),p_photos:photos});
    if(r.error)throw Error("queue");
    return r.data===true?out({ok:true}):out({error:"Limite de levantamentos atingido ou reserva incompatível."},409);

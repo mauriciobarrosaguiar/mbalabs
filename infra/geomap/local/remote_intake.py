@@ -31,8 +31,8 @@ def validate(manifest, host):
     if not isinstance(manifest, dict) or not isinstance(manifest.get("job"), str) or not HEX.fullmatch(manifest["job"]):
         raise ValueError("Invalid remote job")
     photos = manifest.get("photos")
-    if not isinstance(photos, list) or not 5 <= len(photos) <= 30:
-        raise ValueError("Expected 5 to 30 photos")
+    if not isinstance(photos, list) or not 5 <= len(photos) <= 90:
+        raise ValueError("Expected 5 to 90 photos")
     sizes, hashes = [], []
     for index, photo in enumerate(photos):
         if not isinstance(photo, dict):

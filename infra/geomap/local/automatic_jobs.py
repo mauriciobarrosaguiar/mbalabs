@@ -64,7 +64,7 @@ def receive(stream,length,project,name="Levantamento GeoMap",*,job_id=None):
     n=struct.unpack(">I",exact(stream,4))[0]
     if not 2<=n<=65536 or n+4>length:raise ValueError("Manifesto inválido")
     sizes=json.loads(exact(stream,n))
-    if not isinstance(sizes,list) or not 5<=len(sizes)<=30 or any(type(s) is not int or not 4<=s<=64*1024**2 for s in sizes) or sum(sizes)!=length-n-4 or sum(sizes)>MAX_BYTES:raise ValueError("Selecione de 5 a 30 JPEGs, até 500 MiB")
+    if not isinstance(sizes,list) or not 5<=len(sizes)<=90 or any(type(s) is not int or not 4<=s<=64*1024**2 for s in sizes) or sum(sizes)!=length-n-4 or sum(sizes)>MAX_BYTES:raise ValueError("Selecione de 5 a 90 JPEGs, até 500 MiB")
     if shutil.disk_usage(Path.home()).free<8*1024**3+sum(sizes):raise RuntimeError("Espaço insuficiente")
     job=job_id if job_id is not None else uuid.uuid4().hex;folder=job_dir(job);folder.mkdir(parents=True,exist_ok=False)
     incoming=folder/"fotos";incoming.mkdir();seen=set()

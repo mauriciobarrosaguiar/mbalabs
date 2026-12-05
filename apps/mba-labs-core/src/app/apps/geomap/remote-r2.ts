@@ -7,7 +7,7 @@ const sha = (s:string)=>createHash("sha256").update(s).digest("hex");
 const mac = (k:string|Buffer,s:string)=>createHmac("sha256",k).update(s).digest();
 const enc = (s:string)=>encodeURIComponent(s).replace(/[!'()*]/g,c=>"%"+c.charCodeAt(0).toString(16).toUpperCase());
 export function remotePhotoUrl(env:Record<string,string|undefined>,method:Method,job:string,index:number,size:number,now=new Date()){
- if(!["PUT","GET","HEAD"].includes(method)||!(/^[a-f0-9]{32}$/).test(job)||!Number.isInteger(index)||index<1||index>30||!Number.isInteger(size)||size<4||size>64*1024**2)throw Error("Invalid remote photo");
+ if(!["PUT","GET","HEAD"].includes(method)||!(/^[a-f0-9]{32}$/).test(job)||!Number.isInteger(index)||index<1||index>90||!Number.isInteger(size)||size<4||size>64*1024**2)throw Error("Invalid remote photo");
  return signPath(env,method,"/mba-geomap/remote/"+job+"/photos/"+String(index).padStart(3,"0")+".jpg",size,"image/jpeg",now,300);
 }
 export function remoteResultUrl(env:Record<string,string|undefined>,method:Method,job:string,size:number,digest:string,now=new Date(),ttl=300){
@@ -15,7 +15,7 @@ export function remoteResultUrl(env:Record<string,string|undefined>,method:Metho
  return signPath(env,method,"/mba-geomap/remote/"+job+"/results/"+digest+".zip",size,"application/zip",now,ttl);
 }
 export function remotePhotoCleanupUrl(env:Record<string,string|undefined>,method:"DELETE"|"HEAD",job:string,index:number,now=new Date()){
- if(!["DELETE","HEAD"].includes(method)||!/^[a-f0-9]{32}$/.test(job)||!Number.isInteger(index)||index<1||index>30)throw Error("Invalid cleanup");
+ if(!["DELETE","HEAD"].includes(method)||!/^[a-f0-9]{32}$/.test(job)||!Number.isInteger(index)||index<1||index>90)throw Error("Invalid cleanup");
  return signPath(env,method,"/mba-geomap/remote/"+job+"/photos/"+String(index).padStart(3,"0")+".jpg",0,"image/jpeg",now,300);
 }
 function signPath(env:Record<string,string|undefined>,method:Method,path:string,size:number,contentType:string,now:Date,ttl:number){

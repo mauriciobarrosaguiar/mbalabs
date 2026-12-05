@@ -6,7 +6,7 @@ create table public.geomap_remote_jobs (
   device_id uuid not null,
   local_project integer not null check (local_project > 0),
   name text not null check (length(btrim(name)) between 1 and 150),
-  photos jsonb not null check (jsonb_typeof(photos) = 'array' and jsonb_array_length(photos) between 5 and 30),
+  photos jsonb not null check (jsonb_typeof(photos) = 'array' and jsonb_array_length(photos) between 5 and 90),
   state text not null default 'queued' check (state in ('uploading','queued','receiving','staged','processing','local_ready','local_partial','review_required','available','available_partial','expired')),
   lease uuid,
   lease_until timestamptz,
@@ -83,7 +83,7 @@ returns boolean language plpgsql security invoker set search_path='' as $$
 declare photo jsonb; bytes bigint:=0; n integer; hashes text[]:='{}'; h text; j public.geomap_remote_jobs%rowtype;
 begin
   if p_owner is null or p_device is null or p_job is null or p_job !~ '^[0-9a-f]{32}$' or p_project is null or p_project<1 or p_name is null or length(btrim(p_name)) not between 1 and 150 or p_photos is null or jsonb_typeof(p_photos)<>'array' then return false; end if;
-  if jsonb_array_length(p_photos) not between 5 and 30 then return false; end if;
+  if jsonb_array_length(p_photos) not between 5 and 90 then return false; end if;
   for photo in select value from jsonb_array_elements(p_photos) loop
     if jsonb_typeof(photo)<>'object' then return false; end if;
     if not (photo ? 'size' and photo ? 'sha256') or (photo - 'size' - 'sha256')<>'{}'::jsonb or jsonb_typeof(photo->'size')<>'number' or jsonb_typeof(photo->'sha256')<>'string' or (photo->>'size') !~ '^[0-9]{1,8}$' then return false; end if;

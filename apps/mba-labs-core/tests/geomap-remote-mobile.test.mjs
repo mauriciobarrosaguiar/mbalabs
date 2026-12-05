@@ -49,3 +49,10 @@ test("result download is scoped and expires at the retention boundary",async()=>
  assert.equal((await mobileRequest(req({action:"download",job}),env,owner,{...db,get:async()=>({...row2,state:"processing"})},s)).status,409);
  assert.equal(calls,1);
 });
+
+test("90-photo bounded request passes; 91 fails",async()=>{
+ const many=Array.from({length:90},(_,i)=>({size:1024,sha256:i.toString(16).padStart(64,"0")}));
+ const scoped={...db,rpc:async(n,a)=>{assert.equal(a.p_photos.length,90);return {data:true,error:null};}};
+ assert.equal((await mobileRequest(req({action:"reserve",job,name:"90 photos",photos:many}),env,owner,scoped,storage)).status,200);
+ assert.equal((await mobileRequest(req({action:"reserve",job,name:"91 photos",photos:[...many,{size:1024,sha256:"f".repeat(64)}]}),env,owner,db,storage)).status,400);
+});

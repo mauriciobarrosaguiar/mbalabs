@@ -18,6 +18,8 @@ test("short, scoped URLs and signed upload length and content type",()=>{
 });
 test("rejects production, untrusted endpoint, arbitrary path and invalid size",()=>{
  for(const bad of [{VERCEL_ENV:"production"},{R2_ENDPOINT:"https://evil.example"},{R2_BUCKET_NAME:"other"}])assert.throws(()=>remotePhotoUrl({...env,...bad},"PUT",job,1,1024,date));
- for(const [j,i,s] of [["../secret",1,10],[job,31,10],[job,1,64*1024**2+1]])assert.throws(()=>remotePhotoUrl(env,"PUT",j,i,s,date));
+ for(const [j,i,s] of [["../secret",1,10],[job,91,10],[job,1,64*1024**2+1]])assert.throws(()=>remotePhotoUrl(env,"PUT",j,i,s,date));
  assert.throws(()=>remotePhotoUrl(env,"DELETE",job,1,1024,date));
 });
+
+test("photo 90 uses its fixed object key",()=>{assert.ok(new URL(remotePhotoUrl(env,"PUT",job,90,1024,date).url).pathname.endsWith("/090.jpg"));});
