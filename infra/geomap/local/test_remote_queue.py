@@ -42,4 +42,14 @@ class Tests(unittest.TestCase):
         for url in ["http://example.com/api/geomap/remote-worker","https://example.com/other","https://user@example.com/api/geomap/remote-worker","https://example.com/api/geomap/remote-worker?x=1"]:
             with self.assertRaises(ValueError):r.Queue(url,"b"*64)
         with self.assertRaises(ValueError):r.Queue("https://example.com/api/geomap/remote-worker","short")
+    def test_official_protection_credential_only_in_fixed_endpoint_header(self):
+        response=Mock();response.__enter__=Mock(return_value=response);response.__exit__=Mock(return_value=False)
+        response.status=200;response.read.return_value=b'{"claim":null}'
+        opener=Mock(return_value=response)
+        q=r.Queue("https://example.com/api/geomap/remote-worker","b"*64,opener=opener,protection_token="c"*32)
+        self.assertEqual(q.call("claim"),{"claim":None})
+        request=opener.call_args.args[0]
+        self.assertEqual(request.get_header("X-vercel-protection-bypass"),"c"*32)
+        self.assertNotIn("c"*32,request.full_url)
+        with self.assertRaises(ValueError):r.Queue(q.endpoint,"b"*64,protection_token="bad\r\nheader")
 if __name__=="__main__":unittest.main()

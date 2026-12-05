@@ -124,7 +124,7 @@ def cleanup_loop(queue):
         time.sleep(60)
 
 def loop(admission,node_idle):
-    queue=remote.Queue(os.environ["GEOMAP_REMOTE_QUEUE_URL"],os.environ["GEOMAP_REMOTE_WORKER_TOKEN"])
+    queue=remote.Queue(os.environ["GEOMAP_REMOTE_QUEUE_URL"],os.environ["GEOMAP_REMOTE_WORKER_TOKEN"],protection_token=os.environ.get("GEOMAP_REMOTE_VERCEL_AUTOMATION_TOKEN"))
     host=os.environ["GEOMAP_REMOTE_R2_HOST"];project=int(os.environ["GEOMAP_REMOTE_LOCAL_PROJECT"])
     client=local.WebODM(8000,"","",token_provider=ServiceAuth(os.environ["GEOMAP_REMOTE_WEBODM_USER"],os.environ["GEOMAP_REMOTE_WEBODM_PASSWORD"]))
     if os.environ.get("GEOMAP_REMOTE_RESULTS_ENABLE")=="yes":

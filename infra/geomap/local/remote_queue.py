@@ -13,17 +13,22 @@ UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 TOKEN = re.compile(r"[0-9a-f]{64}")
 
 class Queue:
-    def __init__(self, endpoint, token, *, opener=None):
+    def __init__(self, endpoint, token, *, opener=None, protection_token=None):
         u = urlsplit(endpoint)
         if u.scheme != "https" or not u.hostname or u.netloc != u.hostname or u.path != "/api/geomap/remote-worker" or u.query or u.fragment:
             raise ValueError("Expected fixed HTTPS queue endpoint")
         if not TOKEN.fullmatch(token):
             raise ValueError("Invalid worker credential")
         self.endpoint, self.token = endpoint, token
+        if protection_token is not None and (not isinstance(protection_token,str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,512}",protection_token)):
+            raise ValueError("Invalid deployment automation credential")
+        self.protection_token=protection_token
         self.opener = opener or build_opener(remote_intake.NoRedirect()).open
     def call(self, action, **fields):
         body = json.dumps(dict(action=action, **fields)).encode()
-        req = Request(self.endpoint, data=body, headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"}, method="POST")
+        headers={"Authorization":"Bearer "+self.token,"Content-Type":"application/json"}
+        if self.protection_token:headers["x-vercel-protection-bypass"]=self.protection_token
+        req = Request(self.endpoint, data=body, headers=headers, method="POST")
         with self.opener(req, timeout=20) as res:
             if res.status != 200:
                 raise RuntimeError("Queue unavailable")

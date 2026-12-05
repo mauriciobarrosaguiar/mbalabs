@@ -116,6 +116,11 @@ class WebODM:
         finally:c.close()
 def qgis(args,log,timeout):
     exe=Path(os.environ.get("ProgramFiles",r"C:\Program Files"))/"QGIS 3.44.15"/"bin"/"python-qgis-ltr.bat"
+    # Keep vendor files intact; use the installed user Python with QGIS's SDK
+    # environment when an application-local dependency repair is required.
+    wrapper=ROOT/"qgis_runtime.cmd"
+    user_python=Path(os.environ.get("LOCALAPPDATA",""))/"Programs"/"Python"/"Python312"/"python.exe"
+    if wrapper.is_file() and user_python.is_file():exe=wrapper
     if os.name!="nt" or not exe.is_file():raise RuntimeError("QGIS local indisponível")
     with log.open("ab") as f:
         p=subprocess.run([str(exe),str(ROOT/"automatic_products.py"),*map(str,args)],stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,timeout=timeout,env=dict(os.environ,GDAL_PAM_ENABLED="NO",GDAL_CACHEMAX="128"))
