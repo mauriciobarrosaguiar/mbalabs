@@ -17,7 +17,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   if(!e)return fail("Matrícula não localizada.",404);
   const [st,se]=await Promise.all([
     db.from("mba_training_students").select("id,full_name,ra,rg,cpf,birth_date,nationality,civil_status,profession,email,phone,postal_code,street,address_number,complement,district,municipality,state").eq("id",e.student_id).maybeSingle(),
-    db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,aircraft_model").eq("id",e.session_id).maybeSingle()
+    db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,aircraft_model,total_hours").eq("id",e.session_id).maybeSingle()
   ]);
   if(st.error||se.error)return fail("Consulta indisponível.",503);
   const s=st.data,t=se.data;
@@ -67,24 +67,24 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("Endereço: "+[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")+".");
     if(s.email||s.phone)text("Contato: "+[s.email,s.phone].filter(Boolean).map(safe).join(" | "));
     text("2. Curso, turma e condições comerciais",true);
-    text("Curso livre de Pilotagem e Operação de Drones Agrícolas, com 20 horas líquidas (4h teóricas, 8h prática técnica e 8h prática operacional). Turma: "+safe(t.title)+". Município: "+safe(t.city)+". Período: "+date(t.starts_on)+" a "+date(t.ends_on)+". Aeronave: "+safe(t.aircraft_model||"a definir")+".");
+    text("Curso livre de Pilotagem e Operação de Drones Agrícolas, com "+t.total_hours+" horas (4h teóricas presenciais, 8h prática técnica, 8h prática operacional"+(t.total_hours===40?", 20h de estudo dirigido com atividades comprovadas":"")+"). Turma: "+safe(t.title)+". Município: "+safe(t.city)+". Período: "+date(t.starts_on)+" a "+date(t.ends_on)+". Aeronave: "+safe(t.aircraft_model||"a definir")+".");
     text("Valor total acordado: "+currency(e.agreed_price_cents)+". Forma: "+payment[1]+". Parcelas: "+e.payment_installments+". Primeiro vencimento/pagamento: "+(e.payment_due_on?date(e.payment_due_on):"a definir")+".");
     if(e.payment_terms)text("Condições registradas: "+safe(e.payment_terms));
     text("Entrada, saldo, cronograma de vencimentos e local detalhado: confirmar antes da contratação.");
     text("3. Objeto, carga horária e horários",true);
-    text("O contratado ministrará o curso presencial conforme programação informada à turma: teoria de campo (4h), prática técnica (8h) e prática operacional (8h). As atividades práticas são coletivas e supervisionadas; pausas não integram a carga líquida. Local, horários e aeronave serão confirmados antes da realização.");
+    text("O contratado ministrará o curso conforme programação informada à turma: teoria de campo (4h), prática técnica (8h) e prática operacional (8h)."+(t.total_hours===40?" O estudo dirigido de 20h deverá ser efetivamente realizado, acompanhado e comprovado.":"")+" As atividades práticas são coletivas e supervisionadas; pausas não integram a carga líquida. Local, horários e aeronave serão confirmados antes da realização.");
     text("4. Materiais, deslocamento e alimentação",true);
     text("Serão disponibilizados os recursos didáticos e a estrutura previstos na oferta. Transporte, hospedagem e alimentação somente integram o preço quando expressamente informados nas condições comerciais. Nenhuma cobrança adicional poderá ser imposta sem informação e concordância prévias.");
     text("5. Pagamento",true);
-    text("O valor total, entrada, saldo e vencimentos deverão constar das condições comerciais. Em caso de atraso, quando aplicável e expressamente pactuada, a multa moratória será limitada a 2% da prestação vencida. A cobrança observará a legislação consumerista, sem constrangimento. Não há multa rescisória fixa automática.");
+    text("O valor total, entrada, saldo e vencimentos deverão constar das condições comerciais. Em caso de atraso, quando aplicável e expressamente pactuada, a multa moratória será limitada a 2% da prestação vencida. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
     text("6. Frequência, avaliação e segurança",true);
     text("O aluno deverá participar dos blocos obrigatórios, respeitar as orientações do instrutor, utilizar os EPIs indicados e não operar sem autorização e supervisão. Atividades inseguras serão interrompidas. Ausências e reposições serão registradas. Nenhuma disposição exclui a responsabilidade legal das partes.");
     text("7. Certificação",true);
-    text("O certificado próprio de curso livre depende da conclusão, frequência de 100%, nota teórica mínima de 70%, prática mínima de 80% e aprovação em segurança operacional. A emissão acadêmica não fica condicionada a quitação de dívida. Não equivale a licença, habilitação pública, autorização de voo ou CAAR, nem garante emprego. Eventual CAAR será objeto de contratação separada com entidade devidamente habilitada.");
+    text("O certificado próprio de curso livre depende da conclusão, frequência de 100%, nota teórica mínima de 70%, prática mínima de 80% e aprovação em segurança operacional."+(t.total_hours===40?" Exige também comprovação de 20 horas de estudo dirigido.":"")+" A emissão acadêmica não fica condicionada a quitação de dívida. Não equivale a licença, habilitação pública, autorização de voo ou CAAR, nem garante emprego. Eventual CAAR será objeto de contratação separada com entidade devidamente habilitada.");
     text("8. Alterações de datas, locais e cancelamento pelo contratado",true);
     text("Em caso de clima adverso, indisponibilidade de aeronave, ausência de autorização, segurança ou número insuficiente de alunos, o contratado informará o motivo e proporá nova data ou solução adequada. Em alteração relevante ou cancelamento, o aluno poderá optar pelas alternativas legais cabíveis, incluindo restituição dos valores relativos ao serviço não prestado.");
     text("9. Desistência e rescisão pelo contratante",true);
-    text("O aluno poderá solicitar cancelamento pelo canal de contato informado. Nas contratações fora do estabelecimento, aplica-se o direito de arrependimento de sete dias, quando cabível, com restituição dos valores pagos. Fora desse prazo, será apurada a parte efetivamente prestada e eventual despesa comprovada, razoável e previamente informada, vedada retenção abusiva. Ausência não implica perda automática de todo valor pago.");
+    text("O aluno poderá solicitar cancelamento pelo canal de contato informado. Nas contratações fora do estabelecimento, aplica-se o direito de arrependimento de sete dias, quando cabível, com restituição dos valores pagos. Fora do direito de arrependimento, em desistência imotivada imputável ao contratante, poderá incidir multa rescisória de até 20% sobre o valor dos serviços ainda não prestados, limitada ao montante proporcional e razoável diante do caso concreto, sem duplicidade de cobrança ou retenção abusiva, observados os arts. 408 a 413 do Código Civil e 51 do CDC. A multa não se aplica quando houver descumprimento do fornecedor ou outra hipótese legal de isenção. A ausência não implica perda automática de todo valor pago.");
     text("10. Dados pessoais e imagens",true);
     text("Dados utilizados para matrícula, comunicação, execução, segurança, registro e certificação, com acesso restrito. A consulta pública não divulga CPF integral, RG, nascimento, telefone ou endereço. Publicidade com imagem dependerá de autorização específica, facultativa e separada.");
     text("11. Ciência, foro e assinaturas",true);
