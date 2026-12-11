@@ -8,7 +8,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const {db}=await requireTrainingAdmin();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return new Response("Registro inválido",{status:400});
-  const {data:c,error}=await db.from("mba_training_certificates").select("student_name,public_name,course_title,theory_hours,practice_hours,started_on,completed_on,city,aircraft_model,instructor,status,verification_code").eq("id",id).maybeSingle();
+  const {data:c,error}=await db.from("mba_training_certificates").select("student_name,public_name,course_title,theory_hours,practice_hours,started_on,completed_on,city,aircraft_model,instructor,status,verification_code,student_ra,enrollment_rm,student_cpf,student_birth_date,attendance_snapshot,theory_snapshot,practice_snapshot,safety_snapshot,issued_at").eq("id",id).maybeSingle();
   if(error)return new Response("Consulta indisponível",{status:503});
   if(!c||c.status!=="issued")return new Response("Certificado não disponível",{status:404});
   const canonical=process.env.MBA_TRAINING_PUBLIC_URL;
@@ -43,34 +43,42 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     center(front,"DE CONCLUSÃO DE CURSO LIVRE",423,17,bold,gold);
     center(front,"Certifico que",384,17);
     center(front,c.student_name,347,30,bold);
-    center(front,"concluiu com aproveitamento o curso de",316,16);
-    center(front,c.course_title,288,24,bold);
+    center(front,c.student_cpf?"CPF: "+c.student_cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):"Identificação não registrada (certificado legado)",327,11);
+    center(front,"concluiu com aproveitamento o curso de",305,14);
+    center(front,c.course_title,279,24,bold);
     center(front,"20 horas  •  4h teóricas e 16h práticas",254,19,bold);
     center(front,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  "+c.city,220,13);
     center(front,"Aeronave: "+(c.aircraft_model||"Não informada"),198,13);
     center(front,"Registro: "+c.verification_code,170,12);
+    center(front,"Emissão: "+fmt(c.issued_at.slice(0,10)),151,10);
     const image=await pdf.embedPng(qr);front.drawImage(image,{x:680,y:48,width:112,height:112});
     front.drawLine({start:{x:150,y:105},end:{x:640,y:105},thickness:1,color:gold});
     front.drawText(c.instructor,{x:150,y:87,size:14,font:bold,color:green});
     front.drawText("Instrutor de Drones Agrícolas",{x:150,y:70,size:12,font:regular,color:green});
     center(front,"Curso livre. Não substitui o CAAR nem os requisitos aplicáveis da ANAC.",36,10);
     const back=frame();
-    center(back,"CONTEÚDO PROGRAMÁTICO",462,29,serif);
-    center(back,c.course_title,430,17,bold);
+    center(back,"REGISTRO ACADÊMICO E CONTEÚDO PROGRAMÁTICO",473,24,serif);
+    center(back,c.student_name,447,17,bold);
+    center(back,"RA: "+(c.student_ra==null?"Não registrado":String(c.student_ra).padStart(6,"0"))+" | RM: "+(c.enrollment_rm==null?"Não registrado":String(c.enrollment_rm).padStart(6,"0"))+" | Nascimento: "+(c.student_birth_date?fmt(c.student_birth_date):"Não registrado"),426,12);
+    center(back,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+" | "+c.city,408,11);
     const modules=[
-      ["01 | Teoria de campo • 4h","Legislação, segurança operacional, planejamento de voo, SARPAS e tecnologia de aplicação."],
-      ["02 | Prática técnica • 8h","Inspeção, equipamentos, baterias, configuração, mapeamento, calibração e manutenção preventiva."],
-      ["03 | Prática operacional • 8h","Pilotagem supervisionada, missões, aplicação simulada com água, segurança e avaliação prática."]
+      ["01 | Teoria de campo • 4h","Legislação, SARPAS, segurança, EPI, planejamento, meteorologia, tecnologia de aplicação e deriva."],
+      ["02 | Prática técnica • 8h","Inspeção, componentes, rádio controle, baterias, configuração, mapeamento, calibração, limpeza e manutenção."],
+      ["03 | Prática operacional • 8h","Missões, comandos manuais, pilotagem supervisionada, simulação com água, procedimentos pós-operação e avaliação."]
     ];
     modules.forEach(([title,description],i)=>{
-      const y=374-i*75;back.drawRectangle({x:50,y,width:w-100,height:31,color:green});
+      const y=364-i*61;back.drawRectangle({x:50,y,width:w-100,height:31,color:green});
       back.drawText(title,{x:64,y:y+9,size:15,font:bold,color:cream});
       back.drawText(description,{x:64,y:y-20,size:11,font:regular,color:green});
     });
-    center(back,"CARGA HORÁRIA TOTAL: 20 HORAS",153,20,bold);
-    center(back,"Frequência: 100%  |  Teoria: 70%  |  Prática: 80%  |  Segurança obrigatória",119,13);
-    center(back,c.student_name,77,15,bold);
-    center(back,c.verification_code,55,11);
+    center(back,"CARGA HORÁRIA TOTAL: 20 HORAS",182,18,bold);
+    const pct=(v:number|null)=>v==null?"Não registrado":String(v).replace(".",",")+"%";
+    const average=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
+    center(back,"Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(average),153,12,bold);
+    center(back,"Segurança: "+(c.safety_snapshot==null?"Não registrada":c.safety_snapshot?"Aprovada":"Não aprovada")+" | Critérios: presença 100%, teoria >= 70%, prática >= 80%",130,11);
+    center(back,"Registro individual: "+c.verification_code,105,11,bold);
+    center(back,"Emissor: "+c.instructor+" | Data de emissão: "+fmt(c.issued_at.slice(0,10)),82,11);
+    center(back,"Carga prática coletiva não equivale a tempo individual de pilotagem.",55,10);
     const bytes=await pdf.save();
     return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
   } catch {return new Response("Não foi possível gerar o PDF. Confira o nome, os dados e a URL pública.",{status:422});}
