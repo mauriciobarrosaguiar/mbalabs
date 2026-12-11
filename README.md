@@ -7,13 +7,9 @@ Portal central e monorepo dos sistemas MBA Labs.
 - `apps/mba-labs-core`: aplicação principal do MBA Labs. Contém landing page, login central, administração e os módulos integrados, incluindo o MBA Cotações.
 - `apps/mba-labs-core/src/modules/cotacoes`: **implementação canônica do MBA Cotações**.
 - `apps/mba-cotacoes`: workspace **legado temporário** do MBA Cotações, mantido apenas durante a Fase 1 para comparação, rollback e preservação de fixtures úteis. Não deve receber novas funcionalidades.
-- `apps/lavagestor`: workspace do LavaGestor.
-- `apps/mba-labs-core/public/bikecomanda-static`: protótipo funcional do BikeComanda integrado ao portal central.
-- `apps/mba-labs-core/src/app/portal-associativo`: Portal Associativo integrado ao login central do MBA Labs.
 - `packages/shared`: pacote compartilhado com clientes Supabase e tipos do banco.
 - `supabase/migrations`: migrations do banco central do MBA Labs, incluindo as migrations operacionais do Cotações.
 - `supabase/seed.sql`: seed do catálogo/base central.
-- `docs/BIKECOMANDA_SCHEMA.sql`: schema de referência das tabelas operacionais do BikeComanda.
 - `docs/GUIA_IMPLANTACAO.md`: guia de implantação.
 
 ## Requisitos
@@ -59,7 +55,6 @@ npm.cmd run dev:cotacoes:legacy
 O LavaGestor pode ser iniciado pelo comando próprio:
 
 ```powershell
-npm.cmd run dev:lavagestor
 ```
 
 ### Rotas locais principais
@@ -67,8 +62,6 @@ npm.cmd run dev:lavagestor
 - MBA Labs Core: `http://localhost:3000`
 - MBA Cotações: `http://localhost:3000/cotacoes`
 - Entrada do catálogo do Cotações: `http://localhost:3000/apps/mbacotacoes`
-- BikeComanda: `http://localhost:3000/apps/bikecomanda` ou `http://localhost:3000/bikecomanda`
-- Portal Associativo: `http://localhost:3000/portal-associativo` ou `http://localhost:3000/apps/portal-associativo`
 
 ## MBA Cotações
 
@@ -81,11 +74,8 @@ Consulte também:
 - `apps/mba-labs-core/src/modules/cotacoes/README.md`
 - `apps/mba-labs-core/src/modules/cotacoes/PHASE1_VALIDATION.md`
 
-## Portal Associativo
 
-O Portal Associativo é um app interno do MBA Labs para associações, condomínios rurais, loteamentos, chácaras, comunidades, sindicatos, cooperativas e outras entidades que precisam gerir pessoas, unidades, transferências, cobranças, reuniões, avisos, documentos, projetos e painel do associado.
 
-O app usa a rota `/portal-associativo`, slug `portal-associativo` e tabelas Supabase com prefixo `assoc_`.
 
 ## Variáveis de ambiente
 
@@ -113,12 +103,6 @@ PORTAL_ASSOCIATIVO_BB_CLIENT_SECRET=
 ```
 
 Nunca exponha `SUPABASE_SERVICE_ROLE_KEY`, tokens, client secrets, certificados ou credenciais bancárias em componente client-side ou no repositório.
-
-## Dropbox do LexGestor
-
-O LexGestor usa OAuth do Dropbox do próprio escritório. A MBA Labs salva metadados no Supabase; os arquivos reais ficam na conta conectada do advogado.
-
-A URL de retorno de produção deve usar o domínio atual do MBA Labs, conforme a configuração efetivamente cadastrada no provedor e na Vercel. Segredos de OAuth permanecem somente nas variáveis server-side.
 
 ## Banco central
 

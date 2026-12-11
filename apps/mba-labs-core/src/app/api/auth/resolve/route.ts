@@ -2,12 +2,8 @@ import { NextResponse } from "next/server";
 import { getLoginDestination, getSessionProfile, isSuperAdminType, normalizeAppSlug } from "@/lib/core-data";
 
 const DIRECT_APP_PATHS: Array<{ prefix: string; slug: string; adminOnly?: boolean }> = [
-  { prefix: "/conteudo-ia", slug: "conteudo-ia" },
-  { prefix: "/apps/conteudo-ia", slug: "conteudo-ia" },
   { prefix: "/apps/dronegestor", slug: "dronegestor" },
   { prefix: "/dronegestor", slug: "dronegestor" },
-  { prefix: "/mba-escola", slug: "mba-escola" },
-  { prefix: "/google-empresas", slug: "google-empresas", adminOnly: true }
 ];
 
 export async function GET(request: Request) {

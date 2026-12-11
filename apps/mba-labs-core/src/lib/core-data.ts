@@ -4,6 +4,9 @@ import { getCurrentUserProfileFromSupabase, type SharedAppAccess, type SharedPer
 import { getInternalAppBySlug, internalAppRouteOptions, internalAppSlugOptions, internalApps } from "./app-registry";
 import { getSupabaseServer } from "./supabase";
 
+const retiredSlugs = new Set(["lavagestor","bikecomanda","bike-comanda","portal-associativo","lexgestor","lex-gestor","conteudo-ia","mba-escola","elshaday","google-empresas"]);
+const isRetired = (slug: string) => retiredSlugs.has(slug);
+
 export type CoreProfile = {
   id: string;
   nome: string;
@@ -44,38 +47,6 @@ export const fallbackApps: SystemCard[] = [
     status: "sem_assinatura",
     canAccess: false
   },
-  {
-    slug: "lavagestor",
-    nome: "LavaGestor",
-    descricao: "Lavagens, clientes, veículos, funcionÃ¡rios e comissÃµes.",
-    url_path: "/apps/lavagestor",
-    status: "sem_assinatura",
-    canAccess: false
-  },
-  {
-    slug: "bikecomanda",
-    nome: "BikeComanda",
-    descricao: "Comandas, serviços, orçamentos, pagamentos e comissÃµes para bicicletarias.",
-    url_path: "/apps/bikecomanda",
-    status: "sem_assinatura",
-    canAccess: false
-  },
-  {
-    slug: "portal-associativo",
-    nome: "Portal Associativo",
-    descricao: "Gestao completa para associacoes, associados, unidades, cobrancas, reunioes, avisos, documentos e projetos.",
-    url_path: "/portal-associativo",
-    status: "sem_assinatura",
-    canAccess: false
-  },
-  {
-    slug: "lexgestor",
-    nome: "LexGestor",
-    descricao: "GestÃ£o jurídica inteligente para escritórios de advocacia.",
-    url_path: "/lexgestor",
-    status: "sem_assinatura",
-    canAccess: false
-  }
 ];
 
 export async function getSessionProfile() {
@@ -93,7 +64,7 @@ export async function getSessionProfile() {
       profile: current.usuario as CoreProfile | null,
       empresa: current.empresa,
       permissoes: current.permissoes,
-      appsLiberados: current.appsLiberados,
+      appsLiberados: current.appsLiberados.filter((app) => !isRetired(app.slug)),
       error: current.error
     };
   } catch (error) {
@@ -271,7 +242,7 @@ export async function getDashboardData() {
   if (current.isAdminMaster) {
     return {
       profile,
-      apps: withRegisteredApps(apps.filter(isActiveApp)).map((app: any) => ({
+      apps: withRegisteredApps(apps.filter((app: any) => !isRetired(app.slug) && isActiveApp(app))).map((app: any) => ({
         slug: app.slug,
         nome: app.nome,
         descricao: app.descricao ?? "Sistema MBA Labs.",
@@ -285,7 +256,7 @@ export async function getDashboardData() {
 
   const accessBySlug = new Map(current.appsLiberados.map((app) => [normalizeAppSlug(app.slug), app]));
 
-  const systemCards = apps.filter(isActiveApp).map((app: any) => {
+  const systemCards = apps.filter((app: any) => !isRetired(app.slug) && isActiveApp(app)).map((app: any) => {
     const access = accessBySlug.get(normalizeAppSlug(app.slug));
     return {
       slug: app.slug,
@@ -1174,6 +1145,8 @@ function sanitizeInternalPath(path: string) {
 
 function canAccessRequestedPath(path: string, profile: CoreProfile, appsLiberados: SharedAppAccess[]) {
   const pathname = path.split("?")[0] ?? path;
+  const segments = pathname.split('/').filter(Boolean);
+  if (isRetired(segments[0] ?? '') || (segments[0] === 'apps' && isRetired(segments[1] ?? ''))) return false;
 
   if (pathname === "/" || pathname === "/login") {
     return false;
