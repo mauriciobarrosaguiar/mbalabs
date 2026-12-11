@@ -74,7 +74,7 @@ async function finishPayment(form:FormData,isNew:boolean){
      : await db.rpc("mba_training_save_payment",{p_enrollment:uuid(form,"enrollment"),...payment,p_actor:userId});
    if(result.error||typeof result.data!=="string")throw new Error("invalid");
    id=result.data;
- }catch{redirect(panel+"?tab=matriculas&status=pagamento-erro");}
+ }catch{const existing=String(form.get("enrollment")??"");if(!isNew&&/^[0-9a-f-]{36}$/i.test(existing))redirect(panel+"?tab=contratos&status=pagamento-erro&editar="+encodeURIComponent(existing));redirect(panel+"?tab=matriculas&status=pagamento-erro");}
  revalidatePath(panel);
  redirect(panel+"?tab=contratos&status=ok&gerar="+encodeURIComponent(id!));
 }
