@@ -16,7 +16,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   if(ee)return fail("Consulta indisponível.",503);
   if(!e)return fail("Matrícula não localizada.",404);
   const [st,se]=await Promise.all([
-    db.from("mba_training_students").select("id,full_name,cpf,birth_date,nationality,civil_status,profession,email,phone,postal_code,street,address_number,complement,district,municipality,state").eq("id",e.student_id).maybeSingle(),
+    db.from("mba_training_students").select("id,full_name,ra,rg,cpf,birth_date,nationality,civil_status,profession,email,phone,postal_code,street,address_number,complement,district,municipality,state").eq("id",e.student_id).maybeSingle(),
     db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,aircraft_model").eq("id",e.session_id).maybeSingle()
   ]);
   if(st.error||se.error)return fail("Consulta indisponível.",503);
@@ -63,7 +63,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("1. Identificação das partes",true);
     text("CONTRATADO: Maurício Barros de Aguiar, responsável pelo MBA Treinamentos. CPF/CNPJ e endereço do contratado: a confirmar antes da versão definitiva.");
     const civil=CIVIL.find(([v])=>v===s.civil_status)?.[1];
-    text("CONTRATANTE: "+safe(s.full_name)+", CPF "+safe(s.cpf)+", nascido(a) em "+date(s.birth_date)+". "+[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", "));
+    text("CONTRATANTE: "+safe(s.full_name)+", CPF "+safe(s.cpf)+(s.rg?", RG "+safe(s.rg):"")+", nascido(a) em "+date(s.birth_date)+". "+[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", "));
     text("Endereço: "+[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")+".");
     if(s.email||s.phone)text("Contato: "+[s.email,s.phone].filter(Boolean).map(safe).join(" | "));
     text("2. Curso, turma e condições comerciais",true);
