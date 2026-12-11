@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTrainingAdmin } from "./access";
 import { getCanvaTemplate, templateBucket, templatePath, validateCanvaPdf } from "./canva-template";
-import { CIVIL, UFS, PAYMENTS, normalizeCpf, parsePrice } from "./student-fields";
+import { CIVIL, UFS, normalizeCpf } from "./student-fields";
+import { parsePayment } from "./payment-plan";
 
 const panel = "/mba-treinamentos/admin";
 function field(form: FormData, key: string, max: number, optional = false) {
@@ -50,10 +51,12 @@ function studentData(form:FormData) {
   return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
 }
 export async function createStudent(form:FormData) {
-  await perform(async ({db,userId})=>{
-    const {error}=await db.from("mba_training_students").insert({...studentData(form),created_by:userId});
-    if(error)throw error;
-  },"alunos");
+ const {db,userId}=await requireTrainingAdmin();
+ let id:string|null=null;
+ try{const {data,error}=await db.from("mba_training_students").insert({...studentData(form),created_by:userId}).select("id").single();
+ if(error||!data)throw new Error("invalid");id=data.id;}catch{redirect(panel+"?tab=alunos&status=erro");}
+ revalidatePath(panel);
+ redirect(panel+"?tab=matriculas&status=aluno&student="+encodeURIComponent(id!));
 }
 export async function updateStudent(form:FormData) {
   await perform(async ({db,userId})=>{
@@ -61,17 +64,21 @@ export async function updateStudent(form:FormData) {
     if(error)throw error;
   },"alunos");
 }
-export async function saveCommercialTerms(form:FormData) {
-  await perform(async ({db,userId})=>{
-    const price=parsePrice(field(form,"price",16));
-    const method=field(form,"payment_method",30);
-    const installments=Number(field(form,"installments",2));
-    if(price===null||!PAYMENTS.some(([v])=>v===method)||!Number.isInteger(installments)||installments<1||installments>60||method==="cortesia"&&price!==0||price===0&&method!=="cortesia")throw new Error("invalid");
-    const due=field(form,"payment_due_on",10,true)?date(form,"payment_due_on"):null;
-    const {error}=await db.from("mba_training_enrollments").update({agreed_price_cents:price,payment_method:method,payment_installments:installments,payment_due_on:due,payment_terms:field(form,"payment_terms",500,true)||null,commercial_updated_by:userId,commercial_updated_at:new Date().toISOString()}).eq("id",uuid(form,"enrollment")).select("id").single();
-    if(error)throw error;
-  },"matriculas");
+async function finishPayment(form:FormData,isNew:boolean){
+ const {db,userId}=await requireTrainingAdmin();
+ let id:string|null=null;
+ try{
+   const payment=parsePayment(form);
+   const result=isNew
+     ? await db.rpc("mba_training_enroll_with_payment",{p_student:uuid(form,"student"),p_session:uuid(form,"session"),...payment,p_actor:userId})
+     : await db.rpc("mba_training_save_payment",{p_enrollment:uuid(form,"enrollment"),...payment,p_actor:userId});
+   if(result.error||typeof result.data!=="string")throw new Error("invalid");
+   id=result.data;
+ }catch{redirect(panel+"?tab=matriculas&status=pagamento-erro");}
+ revalidatePath(panel);
+ redirect(panel+"?tab=contratos&status=ok&gerar="+encodeURIComponent(id!));
 }
+export async function saveCommercialTerms(form:FormData){await finishPayment(form,false);}
 export async function createSession(form:FormData) {
   await perform(async ({db,userId})=>{
     const starts=date(form,"starts"), ends=date(form,"ends");
@@ -82,12 +89,7 @@ export async function createSession(form:FormData) {
     if(error) throw error;
   },"agenda");
 }
-export async function enrollStudent(form:FormData) {
-  await perform(async ({db,userId})=>{
-    const {error}=await db.rpc("mba_training_enroll",{p_student:uuid(form,"student"),p_session:uuid(form,"session"),p_actor:userId});
-    if(error) throw error;
-  },"matriculas");
-}
+export async function enrollStudent(form:FormData){await finishPayment(form,true);}
 export async function recordAssessment(form:FormData) {
   await perform(async ({db,userId})=>{
     const {error}=await db.rpc("mba_training_assess",{p_enrollment:uuid(form,"enrollment"),p_attendance:percent(form,"attendance"),p_theory:percent(form,"theory"),p_practice:percent(form,"practice"),p_safety:form.get("safety")==="on",p_actor:userId});
