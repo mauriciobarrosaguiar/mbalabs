@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTrainingAdmin } from "./access";
+import { getCanvaTemplate, templateBucket, templatePath, validateCanvaPdf } from "./canva-template";
 import { CIVIL, UFS, PAYMENTS, normalizeCpf, parsePrice } from "./student-fields";
 
 const panel = "/mba-treinamentos/admin";
@@ -101,9 +102,32 @@ export async function recordComplementary(form:FormData) {
     if(error)throw error;
   },"matriculas");
 }
+export async function uploadCanvaTemplate(form:FormData) {
+  await perform(async ({db})=>{
+    if(form.get("confirm_template")!=="on")throw new Error("invalid");
+    const file=form.get("template");
+    if(!(file instanceof File)||file.size<100||file.size>7*1024*1024||!file.name.toLowerCase().endsWith(".pdf"))throw new Error("invalid");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    await validateCanvaPdf(bytes);
+    let bucket=await db.storage.getBucket(templateBucket);
+    if(bucket.error){
+      const created=await db.storage.createBucket(templateBucket,{public:false,fileSizeLimit:7*1024*1024,allowedMimeTypes:["application/pdf"]});
+      if(created.error)throw created.error;
+      bucket=await db.storage.getBucket(templateBucket);
+    }
+    if(bucket.error||!bucket.data||bucket.data.public)throw new Error("invalid");
+    const {error}=await db.storage.from(templateBucket).upload(templatePath,bytes,{contentType:"application/pdf",upsert:true,cacheControl:"0"});
+    if(error)throw error;
+  },"certificados");
+}
 export async function issueCertificate(form:FormData) {
   await perform(async ({db,userId})=>{
     if(form.get("confirm")!=="on") throw new Error("invalid");
+    const {data:enrollment,error:lookup}=await db.from("mba_training_enrollments").select("session_id").eq("id",uuid(form,"enrollment")).single();
+    if(lookup||!enrollment)throw new Error("invalid");
+    const {data:session,error:sessionError}=await db.from("mba_training_sessions").select("total_hours").eq("id",enrollment.session_id).single();
+    if(sessionError||!session)throw new Error("invalid");
+    if(session.total_hours===40&&!(await getCanvaTemplate(db)))throw new Error("Matriz Canva ainda não configurada");
     const {error}=await db.rpc("mba_training_issue",{p_enrollment:uuid(form,"enrollment"),p_public_name:field(form,"public_name",150),p_actor:userId});
     if(error) throw error;
   },"certificados");
