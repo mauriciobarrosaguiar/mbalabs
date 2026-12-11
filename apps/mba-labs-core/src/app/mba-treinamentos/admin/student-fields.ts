@@ -15,5 +15,5 @@ export function parsePrice(input:string):number|null {
  const cents=Number(whole)*100+Number(decimal.padEnd(2,"0"));
  return Number.isSafeInteger(cents)&&cents<=100000000?cents:null;
 }
-export type StudentDetails={id:string;full_name:string;email:string|null;phone:string|null;cpf?:string|null;birth_date?:string|null;nationality?:string|null;civil_status?:string|null;profession?:string|null;postal_code?:string|null;street?:string|null;address_number?:string|null;complement?:string|null;district?:string|null;municipality?:string|null;state?:string|null};
+export type StudentDetails={id:string;ra?:number;rg?:string|null;full_name:string;email:string|null;phone:string|null;cpf?:string|null;birth_date?:string|null;nationality?:string|null;civil_status?:string|null;profession?:string|null;postal_code?:string|null;street?:string|null;address_number?:string|null;complement?:string|null;district?:string|null;municipality?:string|null;state?:string|null};
 export function contractIdentityComplete(s:StudentDetails){return Boolean(s.full_name&&s.cpf&&s.birth_date&&s.street&&s.address_number&&s.district&&s.municipality&&s.state&&s.postal_code);}
