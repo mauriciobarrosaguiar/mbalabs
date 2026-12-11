@@ -6,6 +6,8 @@ import { requireTrainingAdmin } from "./access";
 import { getCanvaTemplate, templateBucket, templatePath, validateCanvaPdf } from "./canva-template";
 import { CIVIL, UFS, normalizeCpf } from "./student-fields";
 import { parsePayment } from "./payment-plan";
+import { PDFDocument } from "pdf-lib";
+import { signedBucket, signedPath } from "./contract-storage";
 
 const panel = "/mba-treinamentos/admin";
 function field(form: FormData, key: string, max: number, optional = false) {
@@ -140,4 +142,34 @@ export async function revokeCertificate(form:FormData) {
     const {error}=await db.from("mba_training_certificates").update({status:"revoked",revoked_at:new Date().toISOString(),revoked_by:userId,revocation_reason:field(form,"reason",300)}).eq("id",uuid(form,"certificate")).eq("status","issued").select("id").single();
     if(error) throw error;
   },"certificados");
+}
+
+export async function saveContractProvider(form:FormData){
+ await perform(async ({db,userId})=>{
+  const cpf=normalizeCpf(field(form,"provider_cpf",18));
+  if(!cpf)throw new Error("CPF inválido");
+  const {error}=await db.from("mba_training_contract_settings").upsert({id:true,provider_cpf:cpf,provider_address:field(form,"provider_address",350),provider_contact:field(form,"provider_contact",200),updated_by:userId,updated_at:new Date().toISOString()});
+  if(error)throw error;
+ },"contratos");
+}
+export async function archiveSignedContract(form:FormData){
+ await perform(async ({db})=>{
+  if(form.get("confirm_signed")!=="on")throw new Error("invalid");
+  const id=uuid(form,"enrollment"),file=form.get("signed_pdf");
+  if(!(file instanceof File)||file.size<100||file.size>4*1024*1024||!file.name.toLowerCase().endsWith(".pdf"))throw new Error("invalid");
+  const {data:e,error:lookup}=await db.from("mba_training_enrollments").select("id,payment_plan_version").eq("id",id).single();
+  if(lookup||!e||e.payment_plan_version!==1)throw new Error("invalid");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const doc=await PDFDocument.load(bytes,{updateMetadata:false});
+  if(doc.getPageCount()<1||doc.getPageCount()>100)throw new Error("invalid");
+  let bucket=await db.storage.getBucket(signedBucket);
+  if(bucket.error){
+   const created=await db.storage.createBucket(signedBucket,{public:false,fileSizeLimit:4*1024*1024,allowedMimeTypes:["application/pdf"]});
+   if(created.error)throw created.error;
+   bucket=await db.storage.getBucket(signedBucket);
+  }
+  if(bucket.error||!bucket.data||bucket.data.public)throw new Error("invalid");
+  const {error}=await db.storage.from(signedBucket).upload(signedPath(id),bytes,{contentType:"application/pdf",upsert:false,cacheControl:"0"});
+  if(error)throw error;
+ },"contratos");
 }
