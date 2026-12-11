@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 import { requireTrainingAdmin } from "../../access";
+import { getCanvaTemplate, renderCanvaCertificate } from "../../canva-template";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -17,6 +18,13 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     const verification=new URL("/mba-treinamentos/validar",canonical);
     if(verification.protocol!=="https:"||verification.username||verification.password)throw new Error("URL inválida");
     verification.searchParams.set("codigo",c.verification_code);
+    const total=Number(c.theory_hours)+Number(c.practice_hours);
+    if(total===40){
+      const template=await getCanvaTemplate(db);
+      if(!template)return new Response("A matriz original de 40h do Canva ainda não foi configurada.",{status:503});
+      const bytes=await renderCanvaCertificate(template,c,verification.toString());
+      return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+    }
     const qr=await QRCode.toDataURL(verification.toString(),{width:360,margin:4,errorCorrectionLevel:"M"});
     const pdf=await PDFDocument.create();
     const regular=await pdf.embedFont(StandardFonts.Helvetica), bold=await pdf.embedFont(StandardFonts.HelveticaBold), serif=await pdf.embedFont(StandardFonts.TimesRomanBold);
@@ -46,7 +54,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     center(front,c.student_cpf?"CPF: "+c.student_cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):"Identificação não registrada (certificado legado)",327,11);
     center(front,"concluiu com aproveitamento o curso de",305,14);
     center(front,c.course_title,279,24,bold);
-    center(front,"20 horas  •  4h teóricas e 16h práticas",254,19,bold);
+    center(front,total+" horas  •  "+c.theory_hours+"h teóricas e "+c.practice_hours+"h práticas",254,19,bold);
     center(front,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  "+c.city,220,13);
     center(front,"Aeronave: "+(c.aircraft_model||"Não informada"),198,13);
     center(front,"Registro: "+c.verification_code,170,12);
@@ -71,7 +79,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
       back.drawText(title,{x:64,y:y+9,size:15,font:bold,color:cream});
       back.drawText(description,{x:64,y:y-20,size:11,font:regular,color:green});
     });
-    center(back,"CARGA HORÁRIA TOTAL: 20 HORAS",182,18,bold);
+    center(back,"CARGA HORÁRIA TOTAL: "+total+" HORAS",182,18,bold);
     const pct=(v:number|null)=>v==null?"Não registrado":String(v).replace(".",",")+"%";
     const average=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
     center(back,"Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(average),153,12,bold);
