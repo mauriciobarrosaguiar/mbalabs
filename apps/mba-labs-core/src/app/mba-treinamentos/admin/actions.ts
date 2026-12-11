@@ -8,6 +8,7 @@ import { CIVIL, UFS, normalizeCpf } from "./student-fields";
 import { parsePayment } from "./payment-plan";
 import { PDFDocument } from "pdf-lib";
 import { signedBucket, signedPath } from "./contract-storage";
+import { getCanvaTemplate, validateCanvaPdf, templateBucket, templatePath } from "./canva-template";
 
 const panel = "/mba-treinamentos/admin";
 function field(form: FormData, key: string, max: number, optional = false) {
@@ -105,6 +106,16 @@ export async function recordComplementary(form:FormData) {
     const {error}=await db.rpc("mba_training_record_complementary",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});
     if(error)throw error;
   },"matriculas");
+}
+export async function configureCanvaTemplate(form:FormData){
+ await perform(async ({db})=>{
+  const file=form.get("template");if(!(file instanceof File)||file.size>4*1024*1024||file.size<100)throw Error("Arquivo inválido");
+  const bytes=new Uint8Array(await file.arrayBuffer());await validateCanvaPdf(bytes);
+  let bucket=await db.storage.getBucket(templateBucket);
+  if(bucket.error){const created=await db.storage.createBucket(templateBucket,{public:false,fileSizeLimit:4*1024*1024,allowedMimeTypes:["application/pdf"]});if(created.error)throw created.error;bucket=await db.storage.getBucket(templateBucket);}
+  if(bucket.error||!bucket.data||bucket.data.public)throw Error("Armazenamento indisponível");
+  const {error}=await db.storage.from(templateBucket).upload(templatePath,bytes,{contentType:"application/pdf",upsert:true,cacheControl:"0"});if(error)throw error;
+ },"certificados");
 }
 export async function prepareCertificate(form:FormData){
  const {db}=await requireTrainingAdmin();

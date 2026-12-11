@@ -1,5 +1,6 @@
 import {requireTrainingAdmin} from "../../../access";
-import {renderFixedCertificate} from "../../../certificate-renderer";
+import {renderFixedCertificate,certificateUrl} from "../../../certificate-renderer";
+import {getCanvaTemplate,renderCanvaCertificate} from "../../../canva-template";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
@@ -15,7 +16,10 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  if(cr.data)return fail("Registro revogado.",409);
  const s=sr.data,t=tr.data;
  try{
- const bytes=await renderFixedCertificate({student_name:s.full_name,student_cpf:s.cpf,student_birth_date:s.birth_date,student_ra:s.ra,enrollment_rm:e.rm,attendance_snapshot:null,theory_snapshot:null,practice_snapshot:null,safety_snapshot:null,verification_code:e.certificate_preview_code,started_on:t.starts_on,completed_on:t.ends_on,city:t.city,aircraft_model:t.aircraft_model,issued_at:null,theory_hours:t.total_hours-16,practice_hours:16,instructor:"Maurício Barros de Aguiar",course_title:"Pilotagem e Operação de Drones Agrícolas"},true);
+ const certificate={student_name:s.full_name,student_cpf:s.cpf,student_birth_date:s.birth_date,student_ra:s.ra,enrollment_rm:e.rm,attendance_snapshot:null,theory_snapshot:null,practice_snapshot:null,safety_snapshot:null,verification_code:e.certificate_preview_code,started_on:t.starts_on,completed_on:t.ends_on,city:t.city,aircraft_model:t.aircraft_model,issued_at:null,theory_hours:t.total_hours-16,practice_hours:16,instructor:"Maurício Barros de Aguiar",course_title:"Pilotagem e Operação de Drones Agrícolas"};
+ const template=t.total_hours===40?await getCanvaTemplate(db):null;
+ if(t.total_hours===40&&!template)return fail("Ative o modelo original do Canva uma única vez no painel.",503);
+ const bytes=template?await renderCanvaCertificate(template,certificate,certificateUrl(e.certificate_preview_code),true):await renderFixedCertificate(certificate,true);
  return new Response(Buffer.from(bytes),{headers:{...headers,"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-preparado-mba-"+id+".pdf\""}});
  }catch{return fail("Não foi possível preparar o certificado.",422);}
 }
