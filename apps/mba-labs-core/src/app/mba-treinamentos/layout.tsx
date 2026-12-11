@@ -21,6 +21,6 @@ export default function TrainingLayout({ children }: { children: React.ReactNode
       <nav aria-label="Navegação principal"><Link href="/mba-treinamentos#curso">O curso</Link><Link className={styles.navButton} href="/mba-treinamentos/validar">Validar certificado</Link></nav>
     </header>
     {children}
-    <footer className={styles.footer}><strong>MBA • Treinamentos em Drones Agrícolas</strong><span>Curso livre. Não substitui o CAAR nem os requisitos aplicáveis da ANAC.</span><span>Tocantins • Brasil</span></footer>
+    <footer className={styles.footer}><strong>MBA • Treinamentos em Drones Agrícolas</strong><span>Curso livre. Não substitui o CAAR nem os requisitos aplicáveis da ANAC.</span><span>Tocantins • Brasil</span><Link href="/mba-treinamentos/admin" style={{color:"#173e32",fontWeight:700}}>Acesso administrativo</Link></footer>
   </div>;
 }
