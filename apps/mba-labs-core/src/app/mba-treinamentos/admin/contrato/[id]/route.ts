@@ -2,6 +2,8 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { requireTrainingAdmin } from "../../access";
 import { CIVIL, PAYMENTS, contractIdentityComplete, normalizeCpf } from "../../student-fields";
 import { monthlyDate, planDescription, splitBalance, paymentLabel } from "../../payment-plan";
+import { getProvider } from "../../contract-storage";
+const LOGO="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";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -23,21 +25,28 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   if(st.error||se.error)return fail("Consulta indisponível.",503);
   const s=st.data,t=se.data;
   if(!s||!t)return fail("Cadastro ou turma não localizada.",404);
-  if(!contractIdentityComplete(s)||!normalizeCpf(s.cpf??""))return fail("Complete o CPF, nascimento e endereço do aluno antes de gerar a minuta.",422);
+  if(!contractIdentityComplete(s)||!normalizeCpf(s.cpf??""))return fail("Complete o CPF, nascimento e endereço do aluno antes de gerar o contrato.",422);
   const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Araguaina"});
   const adultLimit=new Date(today+"T12:00:00Z");adultLimit.setUTCFullYear(adultLimit.getUTCFullYear()-18);
   if(!s.birth_date||s.birth_date>adultLimit.toISOString().slice(0,10))return fail("Aluno menor de 18 anos: contrato exige fluxo específico com responsável legal, ainda não implementado.",422);
   const payment=PAYMENTS.find(([v])=>v===e.payment_method);
-  if(e.payment_plan_version!==1||e.agreed_price_cents==null||!payment||!e.payment_installments)return fail("Salve as condições comerciais na matrícula antes de gerar a minuta.",422);
+  if(e.payment_plan_version!==1||e.agreed_price_cents==null||!payment||!e.payment_installments)return fail("Salve as condições comerciais na matrícula antes de gerar o contrato.",422);
   try{
+    const provider=await getProvider(db);
     const pdf=await PDFDocument.create();
+    pdf.setTitle("Contrato de Prestação de Serviços - MBA Treinamentos");
+    pdf.setAuthor("MBA Treinamentos em Drones Agrícolas");
+    const logo=await pdf.embedJpg(LOGO);
     const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     const green=rgb(.09,.24,.19),gold=rgb(.69,.54,.24),ink=rgb(.15,.18,.16),muted=rgb(.38,.40,.38);
     const w=595.28,h=841.89,margin=48,contentWidth=w-2*margin;
     let page=pdf.addPage([w,h]),y=0;
     function header(){
-      page.drawText("MBA TREINAMENTOS",{x:margin,y:h-50,size:17,font:bold,color:green});
-      page.drawText("MINUTA - SEM ASSINATURA - SUJEITA A REVISÃO",{x:margin,y:h-70,size:9,font:bold,color:gold});
+      page.drawImage(logo,{x:margin,y:h-79,width:104,height:53.25});
+      const right=(v:string,size:number,strong=false,offset=40)=>{const f=strong?bold:font;page.drawText(v,{x:w-margin-f.widthOfTextAtSize(v,size),y:h-offset,size,font:f,color:green});};
+      right("MBA Treinamentos em Drones Agrícolas",11,true,40);
+      right("Maurício Barros de Aguiar",10,false,56);
+      right("Responsável pelo treinamento / Instrutor",9,false,70);
       page.drawLine({start:{x:margin,y:h-82},end:{x:w-margin,y:h-82},thickness:1,color:gold});
       y=h-105;
     }
@@ -55,14 +64,17 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
         if(selected.widthOfTextAtSize(next,size)>contentWidth){lines.push(line);line=word;}else line=next;
       }
       if(line)lines.push(line);
-      if(heading)ensure(lines.length*17+24);
-      for(const item of lines){ensure(17);page.drawText(item,{x:margin,y,size,font:selected,color:heading?green:ink});y-=17;}
-      y-=heading?3:8;
+      if(heading){ensure(lines.length*17+34);page.drawRectangle({x:margin,y:y-lines.length*17+4,width:contentWidth,height:lines.length*17+11,color:rgb(.90,.94,.90)});}
+      for(const item of lines){ensure(17);page.drawText(item,{x:margin+(heading?8:0),y,size,font:selected,color:heading?green:ink});y-=17;}
+      y-=heading?9:8;
     }
-    text("MINUTA DE CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS",true);
-    text("Documento preliminar para conferência dos dados. Não comprova contratação, pagamento, assinatura, matrícula definitiva ou habilitação profissional.");
+    page.drawText("Contrato de prestação de serviços",{x:margin,y,size:20,font:bold,color:green});y-=23;
+    text("Curso de Pilotagem e Operação de Drones Agrícolas");
+    text("Pelo presente instrumento particular, as partes abaixo identificadas celebram contrato de prestação de serviços educacionais, mediante as condições seguintes.");
     text("1. Identificação das partes",true);
-    text("CONTRATADO: Maurício Barros de Aguiar, responsável pelo MBA Treinamentos. CPF/CNPJ e endereço do contratado: a confirmar antes da versão definitiva.");
+    text("CONTRATADO: Maurício Barros de Aguiar, pessoa física, atuando sob a marca MBA Treinamentos em Drones Agrícolas.");
+    text("CPF: "+(provider?.provider_cpf??"________________________")+" | Contato: "+(provider?.provider_contact??"_______________________________"));
+    text("Endereço do contratado: "+(provider?.provider_address??"________________________________________________________"));
     const civil=CIVIL.find(([v])=>v===s.civil_status)?.[1];
     text("CONTRATANTE: "+safe(s.full_name)+", CPF "+safe(s.cpf)+(s.rg?", RG "+safe(s.rg):"")+", nascido(a) em "+date(s.birth_date)+". "+[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", "));
     text("Endereço: "+[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")+".");
@@ -87,13 +99,13 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
       }
     }
     if(e.payment_terms)text("Condições registradas: "+safe(e.payment_terms));
-    text("Os valores acima representam o compromisso acordado, não comprovam recebimento ou autorização de cobrança. Local detalhado: confirmar antes da contratação.");
+    text("As partes obrigam-se ao cumprimento das condições comerciais acima estabelecidas.");
     text("3. Objeto, carga horária e horários",true);
     text("O contratado ministrará o curso conforme programação informada à turma: teoria de campo (4h), prática técnica (8h) e prática operacional (8h)."+(t.total_hours===40?" O estudo dirigido de 20h deverá ser efetivamente realizado, acompanhado e comprovado.":"")+" As atividades práticas são coletivas e supervisionadas; pausas não integram a carga líquida. Local, horários e aeronave serão confirmados antes da realização.");
     text("4. Materiais, deslocamento e alimentação",true);
     text("Serão disponibilizados os recursos didáticos e a estrutura previstos na oferta. Transporte, hospedagem e alimentação somente integram o preço quando expressamente informados nas condições comerciais. Nenhuma cobrança adicional poderá ser imposta sem informação e concordância prévias.");
     text("5. Pagamento",true);
-    text("O valor total, entrada, saldo e vencimentos deverão constar das condições comerciais. Em caso de atraso, quando aplicável e expressamente pactuada, a multa moratória será limitada a 2% da prestação vencida. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
+    text("O contratante pagará o valor total, entrada, saldo e parcelas nas condições estabelecidas na cláusula 2. Em caso de atraso, incidirá multa moratória de 2% sobre a prestação vencida, quando legalmente aplicável. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
     text("6. Frequência, avaliação e segurança",true);
     text("O aluno deverá participar dos blocos obrigatórios, respeitar as orientações do instrutor, utilizar os EPIs indicados e não operar sem autorização e supervisão. Atividades inseguras serão interrompidas. Ausências e reposições serão registradas. Nenhuma disposição exclui a responsabilidade legal das partes.");
     text("7. Certificação",true);
@@ -105,9 +117,16 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("10. Dados pessoais e imagens",true);
     text("Dados utilizados para matrícula, comunicação, execução, segurança, registro e certificação, com acesso restrito. A consulta pública não divulga CPF integral, RG, nascimento, telefone ou endereço. Publicidade com imagem dependerá de autorização específica, facultativa e separada.");
     text("11. Ciência, foro e assinaturas",true);
-    text("As partes deverão receber e compreender o contrato antes da contratação, conferir as lacunas e observar o foro legalmente competente, preservados os direitos do consumidor. Cada parte receberá uma via do documento final. Minuta não assinável nesta etapa; não comprova aceitação.");
-    pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:margin,y:44},end:{x:w-margin,y:44},thickness:.6,color:gold});p.drawText("Uso privado | Minuta gerada em "+date(today),{x:margin,y:29,size:9,font,color:muted});p.drawText(String(i+1)+"/"+pdf.getPageCount(),{x:w-margin-30,y:29,size:9,font,color:muted});});
+    text("As partes declaram ter lido e compreendido o presente instrumento e concordam com suas condições. Eventuais controvérsias observarão o foro legalmente competente, preservados os direitos do consumidor. E, por estarem justas e contratadas, assinam o presente contrato em duas vias de igual teor, em papel ou por meio eletrônico que permita verificar autoria e integridade.");
+    ensure(115);
+    text("Local: "+safe(t.city)+" | Data: ____/____/________");
+    y-=34;
+    const gap=24,sw=(contentWidth-gap)/2;
+    for(const x of [margin,margin+sw+gap])page.drawLine({start:{x,y},end:{x:x+sw,y},thickness:.7,color:green});
+    const signature=(v:string,label:string,x:number)=>{const size=Math.min(10,(sw-4)/Math.max(1,bold.widthOfTextAtSize(v,10))*10);page.drawText(v,{x:x+(sw-bold.widthOfTextAtSize(v,size))/2,y:y-15,size,font:bold,color:green});page.drawText(label,{x:x+(sw-font.widthOfTextAtSize(label,9))/2,y:y-29,size:9,font,color:ink});};
+    signature(safe(s.full_name),"Contratante",margin);signature("Maurício Barros de Aguiar","Contratado / Instrutor",margin+sw+gap);
+    pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:margin,y:44},end:{x:w-margin,y:44},thickness:.6,color:gold});p.drawText("MBA Treinamentos | RM "+String(e.rm).padStart(6,"0"),{x:margin,y:29,size:9,font,color:muted});p.drawText(String(i+1)+"/"+pdf.getPageCount(),{x:w-margin-30,y:29,size:9,font,color:muted});});
     const bytes=await pdf.save();
-    return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"minuta-contrato-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
-  }catch{return fail("Não foi possível gerar a minuta. Confira os dados e os caracteres do cadastro.",422);}
+    return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"contrato-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+  }catch{return fail("Não foi possível gerar o contrato. Confira os dados e os caracteres do cadastro.",422);}
 }
