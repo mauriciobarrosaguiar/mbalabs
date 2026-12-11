@@ -1,0 +1,12 @@
+# MBA Treinamentos — fase 1
+- Rota pública: `/mba-treinamentos`.
+- Validação: `/mba-treinamentos/validar?codigo=MBA-<32 caracteres hexadecimais>`.
+- A tela consulta a tabela real pelo código; não há certificados fictícios.
+- A consulta é dinâmica, sem cache e sem indexação. O servidor usa a chave já existente apenas no backend.
+- `public_name` deve conter somente a informação cuja divulgação ao portador do código foi autorizada (pode ser nome abreviado). Não cadastrar CPF, telefone, e-mail ou documentos na tabela pública de verificação.
+- O código é um UUID aleatório formatado. Não usar matrícula sequencial como código de consulta. QR Code só deve ser impresso com URL final confirmada.
+- A identidade visual inicial usa um símbolo SVG inspirado na marca aprovada. Substituir pelo PNG original antes da publicação.
+- Não anunciar data, valor, vagas ou parceria CAAR sem confirmação.
+- SQL proposto em `docs/mba-treinamentos-schema.sql`. Aplicar somente após revisão e teste em ambiente controlado; não aplicar automaticamente no Supabase compartilhado.
+- Antes de publicar: build e typecheck; teste em dispositivos 360/390/768/1366; verificar tema global, navegação, formulário vazio, código inválido, inexistente, emitido, revogado, falha de conexão, negação de acesso anônimo direto à tabela e ausência de informações privadas. Configurar limitação de requisições na rota de validação antes da exposição pública.
+- Próxima etapa: painel autenticado com autorização de proprietário, cadastro de turmas e alunos, avaliações, emissão/revogação auditável, PDF a partir do modelo aprovado, QR Code e assinatura eletrônica. Nenhuma emissão deve ocorrer sem aprovação real do aluno.
