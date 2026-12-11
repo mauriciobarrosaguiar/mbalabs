@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 import { requireTrainingAdmin } from "../../access";
-import { getCanvaTemplate, renderCanvaCertificate } from "../../canva-template";
+import { renderFixedCertificate } from "../../certificate-renderer";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -20,9 +20,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     verification.searchParams.set("codigo",c.verification_code);
     const total=Number(c.theory_hours)+Number(c.practice_hours);
     if(total===40){
-      const template=await getCanvaTemplate(db);
-      if(!template)return new Response("A matriz original de 40h do Canva ainda não foi configurada.",{status:503});
-      const bytes=await renderCanvaCertificate(template,c,verification.toString());
+      const bytes=await renderFixedCertificate(c);
       return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
     }
     const qr=await QRCode.toDataURL(verification.toString(),{width:360,margin:4,errorCorrectionLevel:"M"});

@@ -1,0 +1,21 @@
+import {requireTrainingAdmin} from "../../../access";
+import {renderFixedCertificate} from "../../../certificate-renderer";
+export const dynamic="force-dynamic";
+export const runtime="nodejs";
+const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
+const fail=(s:string,status:number)=>new Response(s,{status,headers});
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
+ const {db}=await requireTrainingAdmin();const {id}=await params;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida",400);
+ const {data:e,error}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,certificate_preview_code").eq("id",id).maybeSingle();
+ if(error||!e||!e.certificate_preview_code)return fail("Certificado não preparado.",404);
+ const [sr,tr,cr]=await Promise.all([db.from("mba_training_students").select("full_name,cpf,birth_date,ra").eq("id",e.student_id).single(),db.from("mba_training_sessions").select("title,city,starts_on,ends_on,aircraft_model,total_hours").eq("id",e.session_id).single(),db.from("mba_training_certificates").select("id,status").eq("enrollment_id",id).maybeSingle()]);
+ if(sr.error||tr.error||cr.error||!sr.data||!tr.data)return fail("Dados indisponíveis",503);
+ if(cr.data?.status==="issued")return Response.redirect(new URL("/mba-treinamentos/admin/certificado/"+cr.data.id,_request.url));
+ if(cr.data)return fail("Registro revogado.",409);
+ const s=sr.data,t=tr.data;
+ try{
+ const bytes=await renderFixedCertificate({student_name:s.full_name,student_cpf:s.cpf,student_birth_date:s.birth_date,student_ra:s.ra,enrollment_rm:e.rm,attendance_snapshot:null,theory_snapshot:null,practice_snapshot:null,safety_snapshot:null,verification_code:e.certificate_preview_code,started_on:t.starts_on,completed_on:t.ends_on,city:t.city,aircraft_model:t.aircraft_model,issued_at:null,theory_hours:t.total_hours-16,practice_hours:16,instructor:"Maurício Barros de Aguiar",course_title:"Pilotagem e Operação de Drones Agrícolas"},true);
+ return new Response(Buffer.from(bytes),{headers:{...headers,"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-preparado-mba-"+id+".pdf\""}});
+ }catch{return fail("Não foi possível preparar o certificado.",422);}
+}
