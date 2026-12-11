@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTrainingAdmin } from "./access";
+import { CIVIL, UFS, PAYMENTS, normalizeCpf, parsePrice } from "./student-fields";
 
 const panel = "/mba-treinamentos/admin";
 function field(form: FormData, key: string, max: number, optional = false) {
@@ -32,14 +33,43 @@ async function perform(action:(context:Awaited<ReturnType<typeof requireTraining
   revalidatePath(panel);
   redirect(panel+"?tab="+tab+"&status="+status);
 }
+function studentData(form:FormData) {
+  const email=field(form,"email",200,true);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("invalid");
+  const rawCpf=field(form,"cpf",18,true),cpf=rawCpf?normalizeCpf(rawCpf):null;
+  if(rawCpf&&!cpf)throw new Error("invalid");
+  const rawCep=field(form,"postal_code",12,true);
+  const cep=rawCep.replace(/[\s-]/g,"");
+  if(rawCep&&!/^\d{8}$/.test(cep))throw new Error("invalid");
+  const birth=field(form,"birth_date",10,true)?date(form,"birth_date"):null;
+  if(birth&&birth>new Date().toLocaleDateString("en-CA",{timeZone:"America/Araguaina"}))throw new Error("invalid");
+  const civil=field(form,"civil_status",20,true),state=field(form,"state",2,true).toUpperCase();
+  if(civil&&!CIVIL.some(([v])=>v===civil))throw new Error("invalid");
+  if(state&&!UFS.some(v=>v===state))throw new Error("invalid");
+  return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
+}
 export async function createStudent(form:FormData) {
   await perform(async ({db,userId})=>{
-    const name=field(form,"name",150);
-    const email=field(form,"email",200,true);
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("invalid");
-    const {error}=await db.from("mba_training_students").insert({full_name:name,email:email||null,phone:field(form,"phone",30,true)||null,created_by:userId});
-    if(error) throw error;
+    const {error}=await db.from("mba_training_students").insert({...studentData(form),created_by:userId});
+    if(error)throw error;
   },"alunos");
+}
+export async function updateStudent(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const {error}=await db.from("mba_training_students").update({...studentData(form),updated_by:userId,updated_at:new Date().toISOString()}).eq("id",uuid(form,"student_id")).select("id").single();
+    if(error)throw error;
+  },"alunos");
+}
+export async function saveCommercialTerms(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const price=parsePrice(field(form,"price",16));
+    const method=field(form,"payment_method",30);
+    const installments=Number(field(form,"installments",2));
+    if(price===null||!PAYMENTS.some(([v])=>v===method)||!Number.isInteger(installments)||installments<1||installments>60||method==="cortesia"&&price!==0||price===0&&method!=="cortesia")throw new Error("invalid");
+    const due=field(form,"payment_due_on",10,true)?date(form,"payment_due_on"):null;
+    const {error}=await db.from("mba_training_enrollments").update({agreed_price_cents:price,payment_method:method,payment_installments:installments,payment_due_on:due,payment_terms:field(form,"payment_terms",500,true)||null,commercial_updated_by:userId,commercial_updated_at:new Date().toISOString()}).eq("id",uuid(form,"enrollment")).select("id").single();
+    if(error)throw error;
+  },"matriculas");
 }
 export async function createSession(form:FormData) {
   await perform(async ({db,userId})=>{
