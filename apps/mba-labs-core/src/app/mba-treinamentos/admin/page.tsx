@@ -17,7 +17,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
   const {db}=await requireTrainingAdmin();
   const params=await searchParams;const tab=tabs.some(([key])=>key===params.tab)?params.tab:"inicio";
   const [st,se,en,ce]=await Promise.all([
-    db.from("mba_training_students").select(tab==="alunos"?"id,full_name,email,phone,cpf,birth_date,nationality,civil_status,profession,postal_code,street,address_number,complement,district,municipality,state":"id,full_name,email,phone").order("full_name").limit(1000),
+    (tab==="alunos" ? db.from("mba_training_students").select("id,full_name,email,phone,cpf,birth_date,nationality,civil_status,profession,postal_code,street,address_number,complement,district,municipality,state") : db.from("mba_training_students").select("id,full_name,email,phone")).order("full_name").limit(1000),
     db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,capacity,aircraft_model").order("starts_on").limit(1000),
     db.from("mba_training_enrollments").select("id,student_id,session_id,attendance,theory,practice,safety,approved,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms").limit(1000),
     db.from("mba_training_certificates").select("id,enrollment_id,public_name,verification_code,course_title,status,issued_at").order("issued_at",{ascending:false}).limit(1000)
