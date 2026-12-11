@@ -1,0 +1,84 @@
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { requireTrainingAdmin } from "../../access";
+import { CIVIL, PAYMENTS, contractIdentityComplete, normalizeCpf } from "../../student-fields";
+
+export const dynamic="force-dynamic";
+export const runtime="nodejs";
+const fail=(message:string,status:number)=>new Response(message,{status,headers:{"Cache-Control":"private, no-store","Content-Type":"text/plain; charset=utf-8"}});
+const date=(v:string)=>v.split("-").reverse().join("/");
+const currency=(v:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(v/100).replace(/\u00a0/g," ");
+const safe=(v:unknown)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim();
+export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
+  const {db}=await requireTrainingAdmin();
+  const {id}=await params;
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida.",400);
+  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms").eq("id",id).maybeSingle();
+  if(ee)return fail("Consulta indisponível.",503);
+  if(!e)return fail("Matrícula não localizada.",404);
+  const [st,se]=await Promise.all([
+    db.from("mba_training_students").select("id,full_name,cpf,birth_date,nationality,civil_status,profession,email,phone,postal_code,street,address_number,complement,district,municipality,state").eq("id",e.student_id).maybeSingle(),
+    db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,aircraft_model").eq("id",e.session_id).maybeSingle()
+  ]);
+  if(st.error||se.error)return fail("Consulta indisponível.",503);
+  const s=st.data,t=se.data;
+  if(!s||!t)return fail("Cadastro ou turma não localizada.",404);
+  if(!contractIdentityComplete(s)||!normalizeCpf(s.cpf??""))return fail("Complete o CPF, nascimento e endereço do aluno antes de gerar a minuta.",422);
+  const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Araguaina"});
+  const adultLimit=new Date(today+"T12:00:00Z");adultLimit.setUTCFullYear(adultLimit.getUTCFullYear()-18);
+  if(!s.birth_date||s.birth_date>adultLimit.toISOString().slice(0,10))return fail("Aluno menor de 18 anos: contrato exige fluxo específico com responsável legal, ainda não implementado.",422);
+  const payment=PAYMENTS.find(([v])=>v===e.payment_method);
+  if(e.agreed_price_cents==null||!payment||!e.payment_installments)return fail("Salve as condições comerciais na matrícula antes de gerar a minuta.",422);
+  try{
+    const pdf=await PDFDocument.create();
+    const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+    const green=rgb(.09,.24,.19),gold=rgb(.69,.54,.24),ink=rgb(.15,.18,.16),muted=rgb(.38,.40,.38);
+    const w=595.28,h=841.89,margin=48,contentWidth=w-2*margin;
+    let page=pdf.addPage([w,h]),y=0;
+    function header(){
+      page.drawText("MBA TREINAMENTOS",{x:margin,y:h-50,size:17,font:bold,color:green});
+      page.drawText("MINUTA - SEM ASSINATURA - SUJEITA A REVISÃO",{x:margin,y:h-70,size:9,font:bold,color:gold});
+      page.drawLine({start:{x:margin,y:h-82},end:{x:w-margin,y:h-82},thickness:1,color:gold});
+      y=h-105;
+    }
+    header();
+    function ensure(height:number){if(y-height<62){page=pdf.addPage([w,h]);header();}}
+    function text(value:string,heading=false){
+      const selected=heading?bold:font,size=heading?12:11;
+      const lines:string[]=[];let line="";
+      for(const word of value.split(/\s+/)){
+        if(selected.widthOfTextAtSize(word,size)>contentWidth){
+          if(line){lines.push(line);line="";}
+          let part="";for(const ch of word){if(selected.widthOfTextAtSize(part+ch,size)>contentWidth){lines.push(part);part=ch;}else part+=ch;}line=part;continue;
+        }
+        const next=line?line+" "+word:word;
+        if(selected.widthOfTextAtSize(next,size)>contentWidth){lines.push(line);line=word;}else line=next;
+      }
+      if(line)lines.push(line);
+      if(heading)ensure(lines.length*17+24);
+      for(const item of lines){ensure(17);page.drawText(item,{x:margin,y,size,font:selected,color:heading?green:ink});y-=17;}
+      y-=heading?3:8;
+    }
+    text("MINUTA DE CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS",true);
+    text("Documento preliminar para conferência dos dados. Não comprova contratação, pagamento, assinatura, matrícula definitiva ou habilitação profissional.");
+    text("1. Identificação das partes",true);
+    text("CONTRATADO: Maurício Barros de Aguiar, responsável pelo MBA Treinamentos. CPF/CNPJ e endereço do contratado: a confirmar antes da versão definitiva.");
+    const civil=CIVIL.find(([v])=>v===s.civil_status)?.[1];
+    text("CONTRATANTE: "+safe(s.full_name)+", CPF "+safe(s.cpf)+", nascido(a) em "+date(s.birth_date)+". "+[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", "));
+    text("Endereço: "+[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")+".");
+    if(s.email||s.phone)text("Contato: "+[s.email,s.phone].filter(Boolean).map(safe).join(" | "));
+    text("2. Objeto e programação",true);
+    text("Curso livre de Pilotagem e Operação de Drones Agrícolas, carga horária total de 20 horas: teoria (4h), prática técnica (8h) e prática operacional (8h).");
+    text("Turma: "+safe(t.title)+". Município: "+safe(t.city)+". Período: "+date(t.starts_on)+" a "+date(t.ends_on)+". Aeronave: "+safe(t.aircraft_model||"a definir")+".");
+    text("O certificado de conclusão depende de frequência integral, avaliação teórica mínima de 70%, prática mínima de 80% e aprovação em segurança operacional. Não substitui CAAR ou autorizações exigidas para operação.");
+    text("3. Condições comerciais registradas",true);
+    text("Valor acordado: "+currency(e.agreed_price_cents)+". Forma: "+payment[1]+". Parcelas: "+e.payment_installments+". Primeiro vencimento/pagamento: "+(e.payment_due_on?date(e.payment_due_on):"a definir")+".");
+    if(e.payment_terms)text("Condições registradas: "+safe(e.payment_terms));
+    text("4. Condições pendentes de aprovação",true);
+    text("Definir local detalhado, horários, regras de reagendamento, cancelamento e reembolso, deveres das partes, segurança das atividades, tratamento de dados e condições de eventual parceria CAAR. Nenhuma cláusula adicional é presumida nesta minuta.");
+    text("5. Assinaturas",true);
+    text("Minuta não assinável nesta etapa. A versão definitiva deverá ser aprovada pelas partes antes da assinatura.");
+    pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:margin,y:44},end:{x:w-margin,y:44},thickness:.6,color:gold});p.drawText("Uso privado | Minuta gerada em "+date(today),{x:margin,y:29,size:9,font,color:muted});p.drawText(String(i+1)+"/"+pdf.getPageCount(),{x:w-margin-30,y:29,size:9,font,color:muted});});
+    const bytes=await pdf.save();
+    return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"minuta-contrato-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
+  }catch{return fail("Não foi possível gerar a minuta. Confira os dados e os caracteres do cadastro.",422);}
+}
