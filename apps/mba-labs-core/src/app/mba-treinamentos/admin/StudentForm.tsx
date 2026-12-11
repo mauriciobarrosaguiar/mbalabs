@@ -6,6 +6,7 @@ export default function StudentForm({student,action}:{student?:StudentDetails;ac
  <h3 className={styles.full}>Identificação</h3>
  <label className={styles.full}>Nome completo conforme documento<input name="name" required maxLength={150} defaultValue={student?.full_name} autoComplete="off"/></label>
  <label>CPF<input name="cpf" inputMode="numeric" placeholder="000.000.000-00" maxLength={18} defaultValue={student?.cpf??""}/></label>
+ <label>RG / documento (opcional)<input name="rg" maxLength={40} defaultValue={student?.rg??""}/></label>
  <label>Data de nascimento<input name="birth_date" type="date" defaultValue={student?.birth_date??""}/></label>
  <label>Nacionalidade (opcional)<input name="nationality" maxLength={60} defaultValue={student?.nationality??""}/></label>
  <label>Estado civil (opcional)<select name="civil_status" defaultValue={student?.civil_status??""}><option value="">Não informado</option>{CIVIL.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
