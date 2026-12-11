@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import styles from "../treinamentos.module.css";
+import CertificateScanner from "./CertificateScanner";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -45,6 +46,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
     <div className={styles.verifyCard}>
       <p className={styles.eyebrow}>REGISTRO DE CERTIFICADOS</p><h1>Validação de autenticidade</h1>
       <p>Digite o código individual do certificado ou acesse esta página pelo QR Code.</p>
+      <CertificateScanner/>
       <form method="get" action="/mba-treinamentos/validar" className={styles.form}>
         <label htmlFor="codigo">Código do certificado</label>
         <input id="codigo" name="codigo" defaultValue={raw} placeholder="MBA-…" required maxLength={36} autoComplete="off" spellCheck={false} autoCapitalize="characters"/>
