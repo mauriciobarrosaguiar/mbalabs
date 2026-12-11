@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { requireTrainingAdmin } from "../../access";
 import { CIVIL, PAYMENTS, contractIdentityComplete, normalizeCpf } from "../../student-fields";
+import { monthlyDate, planDescription, splitBalance, paymentLabel } from "../../payment-plan";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -12,7 +13,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const {db}=await requireTrainingAdmin();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida.",400);
-  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms").eq("id",id).maybeSingle();
+  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,payment_plan_version").eq("id",id).maybeSingle();
   if(ee)return fail("Consulta indisponível.",503);
   if(!e)return fail("Matrícula não localizada.",404);
   const [st,se]=await Promise.all([
@@ -27,7 +28,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const adultLimit=new Date(today+"T12:00:00Z");adultLimit.setUTCFullYear(adultLimit.getUTCFullYear()-18);
   if(!s.birth_date||s.birth_date>adultLimit.toISOString().slice(0,10))return fail("Aluno menor de 18 anos: contrato exige fluxo específico com responsável legal, ainda não implementado.",422);
   const payment=PAYMENTS.find(([v])=>v===e.payment_method);
-  if(e.agreed_price_cents==null||!payment||!e.payment_installments)return fail("Salve as condições comerciais na matrícula antes de gerar a minuta.",422);
+  if(e.payment_plan_version!==1||e.agreed_price_cents==null||!payment||!e.payment_installments)return fail("Salve as condições comerciais na matrícula antes de gerar a minuta.",422);
   try{
     const pdf=await PDFDocument.create();
     const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -68,9 +69,25 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     if(s.email||s.phone)text("Contato: "+[s.email,s.phone].filter(Boolean).map(safe).join(" | "));
     text("2. Curso, turma e condições comerciais",true);
     text("Curso livre de Pilotagem e Operação de Drones Agrícolas, com "+t.total_hours+" horas (4h teóricas presenciais, 8h prática técnica, 8h prática operacional"+(t.total_hours===40?", 20h de estudo dirigido com atividades comprovadas":"")+"). Turma: "+safe(t.title)+". Município: "+safe(t.city)+". Período: "+date(t.starts_on)+" a "+date(t.ends_on)+". Aeronave: "+safe(t.aircraft_model||"a definir")+".");
-    text("Valor total acordado: "+currency(e.agreed_price_cents)+". Forma: "+payment[1]+". Parcelas: "+e.payment_installments+". Primeiro vencimento/pagamento: "+(e.payment_due_on?date(e.payment_due_on):"a definir")+".");
+    text("RA: "+String(s.ra).padStart(6,"0")+" | RM: "+String(e.rm).padStart(6,"0"));
+    text("Valor total acordado: "+currency(e.agreed_price_cents)+".");
+    text(planDescription(e));
+    if(e.entry_cents>0)text("Entrada: "+currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+", com pagamento previsto para "+date(e.entry_due_on!)+".");
+    const balance=e.agreed_price_cents-e.entry_cents;
+    if(e.payment_method!=="cortesia"){
+      text("Saldo após entrada: "+currency(balance)+".");
+      const parts=splitBalance(balance,e.payment_installments);
+      if(!parts.length||!e.payment_due_on)throw new Error("Plano incompleto");
+      if(e.payment_method==="cartao_credito"){
+        text("Compra prevista no cartão em "+date(e.payment_due_on)+", no total de "+currency(balance)+", em "+parts.length+" parcela(s). Os vencimentos da fatura são definidos pelo emissor do cartão.");
+        text("Valores previstos das parcelas: "+(parts.every(x=>x===parts[0])?parts.length+" x "+currency(parts[0]):(parts.length-1)+" x "+currency(parts[0])+" + última de "+currency(parts[parts.length-1]))+".");
+      }else{
+        text("Cronograma de pagamento do saldo:",true);
+        for(let i=0;i<parts.length;i++)text("Parcela "+(i+1)+"/"+parts.length+" - "+date(monthlyDate(e.payment_due_on,i))+" - "+currency(parts[i]));
+      }
+    }
     if(e.payment_terms)text("Condições registradas: "+safe(e.payment_terms));
-    text("Entrada, saldo, cronograma de vencimentos e local detalhado: confirmar antes da contratação.");
+    text("Os valores acima representam o compromisso acordado, não comprovam recebimento ou autorização de cobrança. Local detalhado: confirmar antes da contratação.");
     text("3. Objeto, carga horária e horários",true);
     text("O contratado ministrará o curso conforme programação informada à turma: teoria de campo (4h), prática técnica (8h) e prática operacional (8h)."+(t.total_hours===40?" O estudo dirigido de 20h deverá ser efetivamente realizado, acompanhado e comprovado.":"")+" As atividades práticas são coletivas e supervisionadas; pausas não integram a carga líquida. Local, horários e aeronave serão confirmados antes da realização.");
     text("4. Materiais, deslocamento e alimentação",true);
