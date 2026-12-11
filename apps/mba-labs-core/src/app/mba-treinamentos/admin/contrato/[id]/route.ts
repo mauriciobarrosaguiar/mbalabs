@@ -68,24 +68,39 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
       for(const item of lines){ensure(17);page.drawText(item,{x:margin+(heading?8:0),y,size,font:selected,color:heading?green:ink});y-=17;}
       y-=heading?9:8;
     }
+    function boxes(fields:{label:string;value:string;weight?:number}[]){
+      const gap=6, weights=fields.reduce((sum,f)=>sum+(f.weight??1),0), usable=contentWidth-gap*(fields.length-1);
+      const rows=fields.map(f=>{const width=usable*(f.weight??1)/weights;const lines:string[]=[];let line="";
+        for(const word of (f.value||" ").split(/\s+/)){const next=line?line+" "+word:word;if(font.widthOfTextAtSize(next,10)>width-14&&line){lines.push(line);line=word;}else line=next;}
+        if(line)lines.push(line);return {...f,width,lines};});
+      const height=Math.max(36,...rows.map(r=>22+12*r.lines.length));ensure(height+8);
+      let x=margin;for(const f of rows){page.drawRectangle({x,y:y-height,width:f.width,height,borderColor:rgb(.76,.81,.76),borderWidth:.7,color:rgb(.985,.99,.985)});
+        page.drawText(f.label,{x:x+7,y:y-12,size:8,font:bold,color:green});
+        f.lines.forEach((line,i)=>{const size=Math.min(10,10*(f.width-14)/Math.max(1,font.widthOfTextAtSize(line,10)));page.drawText(line,{x:x+7,y:y-26-i*12,size,font,color:ink});});x+=f.width+gap;}
+      y-=height+6;
+    }
+    function sectionPage(title:string){page=pdf.addPage([w,h]);header();page.drawText(title,{x:margin,y,size:20,font:bold,color:green});y-=27;}
     page.drawText("Contrato de prestação de serviços",{x:margin,y,size:20,font:bold,color:green});y-=23;
     text("Curso de Pilotagem e Operação de Drones Agrícolas");
     text("Pelo presente instrumento particular, as partes abaixo identificadas celebram contrato de prestação de serviços educacionais, mediante as condições seguintes.");
     text("1. Identificação das partes",true);
     text("CONTRATADO: Maurício Barros de Aguiar, pessoa física, atuando sob a marca MBA Treinamentos em Drones Agrícolas.");
-    text("CPF: "+(provider?.provider_cpf??"________________________")+" | Contato: "+(provider?.provider_contact??"_______________________________"));
-    text("Endereço do contratado: "+(provider?.provider_address??"________________________________________________________"));
+    boxes([{label:"CPF do contratado",value:provider?.provider_cpf??" ",weight:1},{label:"Telefone / e-mail do contratado",value:provider?.provider_contact??" ",weight:2}]);
+    boxes([{label:"Endereço completo do contratado",value:provider?.provider_address??" "}]);
+    text("CONTRATANTE:");
     const civil=CIVIL.find(([v])=>v===s.civil_status)?.[1];
-    text("CONTRATANTE: "+safe(s.full_name)+", CPF "+safe(s.cpf)+(s.rg?", RG "+safe(s.rg):"")+", nascido(a) em "+date(s.birth_date)+". "+[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", "));
-    text("Endereço: "+[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")+".");
-    if(s.email||s.phone)text("Contato: "+[s.email,s.phone].filter(Boolean).map(safe).join(" | "));
+    boxes([{label:"Nome completo do aluno",value:safe(s.full_name)}]);
+    boxes([{label:"CPF",value:safe(s.cpf)},{label:"RG / documento",value:safe(s.rg)||"—"},{label:"Nascimento",value:date(s.birth_date)}]);
+    boxes([{label:"E-mail",value:safe(s.email)||"—"},{label:"Telefone / WhatsApp",value:safe(s.phone)||"—"}]);
+    boxes([{label:"Endereço completo, CEP, município e UF",value:[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,"CEP "+s.postal_code].filter(Boolean).map(safe).join(", ")}]);
+    if(s.nationality||civil||s.profession)boxes([{label:"Nacionalidade, estado civil e profissão",value:[s.nationality,civil,s.profession].filter(Boolean).map(safe).join(", ")}]);
     text("2. Curso, turma e condições comerciais",true);
-    text("Curso livre de Pilotagem e Operação de Drones Agrícolas, com "+t.total_hours+" horas (4h teóricas presenciais, 8h prática técnica, 8h prática operacional"+(t.total_hours===40?", 20h de estudo dirigido com atividades comprovadas":"")+"). Turma: "+safe(t.title)+". Município: "+safe(t.city)+". Período: "+date(t.starts_on)+" a "+date(t.ends_on)+". Aeronave: "+safe(t.aircraft_model||"a definir")+".");
-    text("RA: "+String(s.ra).padStart(6,"0")+" | RM: "+String(e.rm).padStart(6,"0"));
-    text("Valor total acordado: "+currency(e.agreed_price_cents)+".");
-    text(planDescription(e));
-    if(e.entry_cents>0)text("Entrada: "+currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+", com pagamento previsto para "+date(e.entry_due_on!)+".");
+    text("Curso livre de Pilotagem e Operação de Drones Agrícolas • "+t.total_hours+" horas.");
+    boxes([{label:"Turma / período / município / aeronave",value:safe(t.title)+" | "+date(t.starts_on)+" a "+date(t.ends_on)+" | "+safe(t.city)+" | "+safe(t.aircraft_model||"a definir")}]);
+    boxes([{label:"RA",value:String(s.ra).padStart(6,"0")},{label:"RM",value:String(e.rm).padStart(6,"0")}]);
+    boxes([{label:"Valor total (R$)",value:currency(e.agreed_price_cents)},{label:"Entrada incluída no total (R$)",value:e.entry_cents>0?currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+" em "+date(e.entry_due_on!):"Sem entrada"}]);
     const balance=e.agreed_price_cents-e.entry_cents;
+    boxes([{label:"Saldo / forma de pagamento / parcelas",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
     if(e.payment_method!=="cortesia"){
       text("Saldo após entrada: "+currency(balance)+".");
       const parts=splitBalance(balance,e.payment_installments);
@@ -100,6 +115,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     }
     if(e.payment_terms)text("Condições registradas: "+safe(e.payment_terms));
     text("As partes obrigam-se ao cumprimento das condições comerciais acima estabelecidas.");
+    sectionPage("Condições de realização");
     text("3. Objeto, carga horária e horários",true);
     text("O contratado ministrará o curso conforme programação informada à turma: teoria de campo (4h), prática técnica (8h) e prática operacional (8h)."+(t.total_hours===40?" O estudo dirigido de 20h deverá ser efetivamente realizado, acompanhado e comprovado.":"")+" As atividades práticas são coletivas e supervisionadas; pausas não integram a carga líquida. Local, horários e aeronave serão confirmados antes da realização.");
     text("4. Materiais, deslocamento e alimentação",true);
@@ -110,6 +126,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("O aluno deverá participar dos blocos obrigatórios, respeitar as orientações do instrutor, utilizar os EPIs indicados e não operar sem autorização e supervisão. Atividades inseguras serão interrompidas. Ausências e reposições serão registradas. Nenhuma disposição exclui a responsabilidade legal das partes.");
     text("7. Certificação",true);
     text("O certificado próprio de curso livre depende da conclusão, frequência de 100%, nota teórica mínima de 70%, prática mínima de 80% e aprovação em segurança operacional."+(t.total_hours===40?" Exige também comprovação de 20 horas de estudo dirigido.":"")+" A emissão acadêmica não fica condicionada a quitação de dívida. Não equivale a licença, habilitação pública, autorização de voo ou CAAR, nem garante emprego. Eventual CAAR será objeto de contratação separada com entidade devidamente habilitada.");
+    sectionPage("Cancelamento e assinaturas");
     text("8. Alterações de datas, locais e cancelamento pelo contratado",true);
     text("Em caso de clima adverso, indisponibilidade de aeronave, ausência de autorização, segurança ou número insuficiente de alunos, o contratado informará o motivo e proporá nova data ou solução adequada. Em alteração relevante ou cancelamento, o aluno poderá optar pelas alternativas legais cabíveis, incluindo restituição dos valores relativos ao serviço não prestado.");
     text("9. Desistência e rescisão pelo contratante",true);
