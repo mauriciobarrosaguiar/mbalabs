@@ -49,10 +49,6 @@ const nextConfig: NextConfig = {
         headers: securityHeaders
       },
       {
-        source: "/bikecomanda-static/:path*",
-        headers: noCacheHeaders
-      },
-      {
         source: "/calda-facil",
         headers: noCacheHeaders
       },
