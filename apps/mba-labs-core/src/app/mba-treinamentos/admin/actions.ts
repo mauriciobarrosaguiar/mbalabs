@@ -77,7 +77,7 @@ export async function createSession(form:FormData) {
     if(ends<starts) throw new Error("invalid");
     const capacity=Number(field(form,"capacity",4));
     if(!Number.isInteger(capacity)||capacity<1||capacity>999) throw new Error("invalid");
-    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:field(form,"city",120),starts_on:starts,ends_on:ends,capacity,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
+    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:field(form,"city",120),starts_on:starts,ends_on:ends,capacity,total_hours:40,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
     if(error) throw error;
   },"agenda");
 }
@@ -91,6 +91,14 @@ export async function recordAssessment(form:FormData) {
   await perform(async ({db,userId})=>{
     const {error}=await db.rpc("mba_training_assess",{p_enrollment:uuid(form,"enrollment"),p_attendance:percent(form,"attendance"),p_theory:percent(form,"theory"),p_practice:percent(form,"practice"),p_safety:form.get("safety")==="on",p_actor:userId});
     if(error) throw error;
+  },"matriculas");
+}
+export async function recordComplementary(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const hours=Number(field(form,"complementary_hours",6)),evidence=field(form,"complementary_evidence",1000,true);
+    if(!Number.isFinite(hours)||hours<0||hours>20||(hours>0&&!evidence))throw new Error("invalid");
+    const {error}=await db.rpc("mba_training_record_complementary",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});
+    if(error)throw error;
   },"matriculas");
 }
 export async function issueCertificate(form:FormData) {
