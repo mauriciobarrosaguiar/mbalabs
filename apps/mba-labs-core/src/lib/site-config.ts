@@ -48,7 +48,7 @@ export const defaultSiteConfig: SiteConfig = {
   sideEyebrow: "Operação sob controle",
   sideTitle: "Um app para cada frente do seu negócio",
   sideText:
-    "Cotações para farmácias, gestão para lava-jatos, comandas para bicicletarias e novas soluções sob demanda. Cada empresa acessa apenas o que contratou, com dados separados e uso simples no computador ou celular.",
+    "Cotações para farmácias e novas soluções sob demanda. Cada empresa acessa apenas o que contratou, com dados separados e uso simples no computador ou celular.",
   systemsTitle: "Sistemas",
   systems: [
     {
@@ -59,22 +59,6 @@ export const defaultSiteConfig: SiteConfig = {
       cta: "Conhecer MBA Cotações",
       visible: true
     },
-    {
-      key: "lavagestor",
-      name: "LavaGestor",
-      description: "Controle lavagens, fila de veículos, funcionários, comissões, vales, pagamentos e recibos em um painel simples.",
-      href: "/apps/lavagestor",
-      cta: "Conhecer LavaGestor",
-      visible: true
-    },
-    {
-      key: "bikecomanda",
-      name: "BikeComanda",
-      description: "Abra comandas de manutenção, cadastre clientes e bicicletas, monte orçamentos, acompanhe status e controle pagamentos.",
-      href: "/apps/bikecomanda",
-      cta: "Conhecer BikeComanda",
-      visible: true
-    }
   ],
   benefitsTitle: "Por que contratar pelo MBA Labs",
   benefits: [

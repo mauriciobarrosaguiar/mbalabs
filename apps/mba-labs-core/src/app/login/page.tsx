@@ -5,97 +5,16 @@ import { LoginForm } from "@/components/AuthForms";
 import { BrandLogo } from "@/components/BrandLogo";
 import { PwaRegister } from "@/components/PwaRegister";
 import { getLoginDestination, getSessionProfile } from "@/lib/core-data";
-import { getPublicElshadayContext } from "@/lib/elshaday";
-import { getElshadayLoginIdentity } from "@/lib/elshaday-login";
-import { createElshadayMemberRegistrationToken } from "@/lib/elshaday-member-registration";
 import { safeNextPath } from "@/lib/form-utils";
-import { ElshadayAuthView } from "./ElshadayLoginView";
+
 
 export const dynamic = "force-dynamic";
-
-export async function generateMetadata({
-  searchParams
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}): Promise<Metadata> {
-  const params = await searchParams;
-  const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
-  const nextPath = safeNextPath(params.next);
-  const isElshadayLogin =
-    appParam === "elshaday" || nextPath === "/elshaday" || nextPath.startsWith("/elshaday/");
-
-  return isElshadayLogin
-    ? {
-        title: "Entrar | Assembleia de Deus Elshaday",
-        description: "Acesso à área de membros da Assembleia de Deus Elshaday."
-      }
-    : { title: "Entrar | MBA Labs" };
-}
-
-export default async function LoginPage({
-  searchParams
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export const metadata: Metadata = { title: "Entrar | MBA Labs" };
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const nextPath = safeNextPath(params.next);
-  const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
-  const isElshadayLogin =
-    appParam === "elshaday" || nextPath === "/elshaday" || nextPath.startsWith("/elshaday/");
   const { user } = await getSessionProfile();
-
-  if (user) {
-    redirect(await getLoginDestination(isElshadayLogin ? "/elshaday" : nextPath));
-  }
-
-  if (isElshadayLogin) {
-    const identity = await getElshadayLoginIdentity();
-    let registrationHref: string | null = null;
-
-    try {
-      const { igreja } = await getPublicElshadayContext();
-      const token = createElshadayMemberRegistrationToken(igreja.id);
-      registrationHref = `/cadastro-membro?convite=${encodeURIComponent(token)}`;
-    } catch {
-      registrationHref = null;
-    }
-
-    return (
-      <ElshadayAuthView
-        churchName={identity.churchName}
-        location={identity.location}
-        subtitle="Acesse sua área de membro"
-        title="Bem-vindo"
-      >
-        {params.senha === "alterada" ? (
-          <div className="mb-4 rounded-[14px] border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-            Senha atualizada com sucesso. Entre novamente com a nova senha.
-          </div>
-        ) : null}
-        <LoginForm
-          nextPath="/elshaday"
-          recoveryHref="/recuperar-senha?app=elshaday"
-          variant="elshaday"
-        />
-
-        {registrationHref ? (
-          <div className="mt-5 border-t border-slate-200 pt-5 text-center">
-            <p className="text-sm font-semibold text-slate-600">Ainda não tem cadastro?</p>
-            <Link
-              className="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-2xl border-2 border-[#123d2d] bg-white px-5 text-sm font-black text-[#123d2d] transition active:scale-[.99]"
-              href={registrationHref}
-            >
-              Cadastre-se
-            </Link>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
-              Preencha seus dados para solicitar seu cadastro como membro da igreja.
-            </p>
-          </div>
-        ) : null}
-      </ElshadayAuthView>
-    );
-  }
-
+  if (user) redirect(await getLoginDestination(nextPath));
   return (
     <main className="page-shell grid min-h-screen content-center py-6 sm:py-10">
       <PwaRegister />
