@@ -75,15 +75,13 @@ const benefits: Benefit[] = [
   }
 ];
 
-const marqueeItems = ["Cotações", "Lava-jato", "Bicicletarias", "Jurídico", "Associações", "Gestão", "Automação"];
+const marqueeItems = ["Cotações", "Agronegócio", "Gestão", "Automação"];
 
 export default async function HomePage() {
   const config = await getSiteConfig();
   const whatsappHref = config.whatsappUrl || process.env.NEXT_PUBLIC_MBA_WHATSAPP_URL || "#";
 
   const cotacoes = config.systems.find((system) => system.key === "mbacotacoes");
-  const lavagestor = config.systems.find((system) => system.key === "lavagestor");
-  const bikecomanda = config.systems.find((system) => system.key === "bikecomanda");
 
   const products: Product[] = [
     {
@@ -97,40 +95,7 @@ export default async function HomePage() {
       tone: "tonePurple",
       wide: true
     },
-    {
-      name: "Portal Associativo",
-      category: "Associações & Clubes",
-      description: "Gestão de associados, financeiro, comprovantes, comunicados, permissões e relatórios em um único portal.",
-      href: "/portal-associativo",
-      icon: Users,
-      tone: "toneAmber"
-    },
-    {
-      name: lavagestor?.name || "LavaGestor",
-      category: "Estética Automotiva",
-      description:
-        "Fluxo de clientes, veículos, lavagens, comissões, pagamentos e relatórios para organizar a operação em um único sistema.",
-      href: lavagestor?.href || "/apps/lavagestor",
-      icon: Droplets,
-      tone: "toneCyan"
-    },
-    {
-      name: bikecomanda?.name || "BikeComanda",
-      category: "Bicicletarias & Oficinas",
-      description:
-        "Comandas, clientes, bicicletas, serviços e financeiro para organizar oficinas e bicicletarias em um único sistema.",
-      href: bikecomanda?.href || "/apps/bikecomanda",
-      icon: Bike,
-      tone: "toneGreen"
-    },
-    {
-      name: "LexGestor",
-      category: "Escritórios Jurídicos",
-      description: "Organize clientes, documentos, checklists, atendimentos e rotinas jurídicas em um ambiente centralizado.",
-      href: "/login",
-      icon: Scale,
-      tone: "tonePink"
-    }
+
   ];
 
   return (
@@ -206,7 +171,7 @@ export default async function HomePage() {
 
             <div className={styles.stats}>
               <div className={styles.stat}>
-                <strong>5</strong>
+                <strong>{products.length}</strong>
                 soluções no ecossistema
               </div>
               <span className={styles.statDivider} aria-hidden />
@@ -224,10 +189,10 @@ export default async function HomePage() {
 
           <div className={styles.floatingArea} aria-label="Sistemas da MBA Labs">
             <FloatingCard className={styles.floatCotacoes} icon={FileText} name="MBA Cotações" />
-            <FloatingCard className={styles.floatPortal} icon={Users} name="Portal Associativo" />
-            <FloatingCard className={styles.floatLava} icon={Droplets} name="LavaGestor" />
-            <FloatingCard className={styles.floatBike} icon={Bike} name="BikeComanda" />
-            <FloatingCard className={styles.floatLex} icon={Scale} name="LexGestor" />
+
+
+
+
           </div>
         </div>
       </section>

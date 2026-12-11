@@ -5,11 +5,7 @@ export const dynamic = "force-dynamic";
 
 const internalDestinations: Record<string, string> = {
   "mba-cotacoes": "/cotacoes",
-  lavagestor: "/lavagestor",
-  bikecomanda: "/bikecomanda",
-  "portal-associativo": "/portal-associativo",
-  dronegestor: "/apps/dronegestor/calculadora",
-  elshaday: "/elshaday"
+  dronegestor: "/apps/dronegestor/calculadora"
 };
 
 export default async function AppEntryPage({
