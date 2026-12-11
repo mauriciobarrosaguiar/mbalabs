@@ -46,7 +46,7 @@ function studentData(form:FormData) {
   const civil=field(form,"civil_status",20,true),state=field(form,"state",2,true).toUpperCase();
   if(civil&&!CIVIL.some(([v])=>v===civil))throw new Error("invalid");
   if(state&&!UFS.some(v=>v===state))throw new Error("invalid");
-  return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
+  return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
 }
 export async function createStudent(form:FormData) {
   await perform(async ({db,userId})=>{
