@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 type Certificate = { public_name: string; course_title: string; theory_hours: number; practice_hours: number; completed_on: string; city: string; aircraft_model: string | null; instructor: string; status: "issued" | "revoked" };
-type Lookup = { kind: "idle" | "invalid" | "missing" | "unavailable" | "revoked" } | { kind: "valid"; certificate: Certificate };
+type Lookup = { kind: "idle" | "invalid" | "missing" | "unavailable" | "revoked" | "pending" } | { kind: "valid"; certificate: Certificate };
 
 async function lookup(value: string): Promise<Lookup> {
   if (!value) return { kind: "idle" };
@@ -27,14 +27,14 @@ async function lookup(value: string): Promise<Lookup> {
       .select("public_name,course_title,theory_hours,practice_hours,completed_on,city,aircraft_model,instructor,status")
       .eq("verification_code", code).maybeSingle();
     if (error) return { kind: "unavailable" };
-    if (!data) return { kind: "missing" };
+    if (!data) { const {data:reserved,error:reservationError}=await client.from("mba_training_enrollments").select("certificate_preview_code").eq("certificate_preview_code",code).maybeSingle(); if(reservationError)return {kind:"unavailable"}; return {kind:reserved?"pending":"missing"}; }
     const certificate = data as Certificate;
     if (certificate.status === "revoked") return { kind: "revoked" };
     if (certificate.status !== "issued") return { kind: "missing" };
     return { kind: "valid", certificate };
   } catch { return { kind: "unavailable" }; }
 }
-const messages = { invalid: "Formato de código inválido. Confira o código impresso no certificado.", missing: "Nenhum certificado localizado para esse código.", unavailable: "Consulta temporariamente indisponível. Tente novamente mais tarde.", revoked: "Este certificado foi revogado. Entre em contato com o emissor." };
+const messages = { pending: "Registro preparado para impressão. A conclusão do curso ainda não foi confirmada pelo instrutor.", invalid: "Formato de código inválido. Confira o código impresso no certificado.", missing: "Nenhum certificado localizado para esse código.", unavailable: "Consulta temporariamente indisponível. Tente novamente mais tarde.", revoked: "Este certificado foi revogado. Entre em contato com o emissor." };
 
 export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ codigo?: string | string[] }> }) {
   const params = await searchParams;
