@@ -1,0 +1,141 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requireTrainingAdmin } from "./access";
+import { getCanvaTemplate, templateBucket, templatePath, validateCanvaPdf } from "./canva-template";
+import { CIVIL, UFS, PAYMENTS, normalizeCpf, parsePrice } from "./student-fields";
+
+const panel = "/mba-treinamentos/admin";
+function field(form: FormData, key: string, max: number, optional = false) {
+  const value = String(form.get(key) ?? "").trim();
+  if ((!optional && !value) || value.length > max) throw new Error("invalid");
+  return value;
+}
+function uuid(form: FormData,key: string) {
+  const value=field(form,key,36);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)) throw new Error("invalid");
+  return value;
+}
+function date(form: FormData,key: string) {
+  const value=field(form,key,10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value) throw new Error("invalid");
+  return value;
+}
+function percent(form: FormData,key: string) {
+  const value=Number(field(form,key,6));
+  if (!Number.isFinite(value) || value<0 || value>100) throw new Error("invalid");
+  return value;
+}
+async function perform(action:(context:Awaited<ReturnType<typeof requireTrainingAdmin>>)=>Promise<void>,tab:string) {
+  const context = await requireTrainingAdmin();
+  let status="ok";
+  try { await action(context); } catch { status="erro"; }
+  revalidatePath(panel);
+  redirect(panel+"?tab="+tab+"&status="+status);
+}
+function studentData(form:FormData) {
+  const email=field(form,"email",200,true);
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("invalid");
+  const rawCpf=field(form,"cpf",18,true),cpf=rawCpf?normalizeCpf(rawCpf):null;
+  if(rawCpf&&!cpf)throw new Error("invalid");
+  const rawCep=field(form,"postal_code",12,true);
+  const cep=rawCep.replace(/[\s-]/g,"");
+  if(rawCep&&!/^\d{8}$/.test(cep))throw new Error("invalid");
+  const birth=field(form,"birth_date",10,true)?date(form,"birth_date"):null;
+  if(birth&&birth>new Date().toLocaleDateString("en-CA",{timeZone:"America/Araguaina"}))throw new Error("invalid");
+  const civil=field(form,"civil_status",20,true),state=field(form,"state",2,true).toUpperCase();
+  if(civil&&!CIVIL.some(([v])=>v===civil))throw new Error("invalid");
+  if(state&&!UFS.some(v=>v===state))throw new Error("invalid");
+  return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
+}
+export async function createStudent(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const {error}=await db.from("mba_training_students").insert({...studentData(form),created_by:userId});
+    if(error)throw error;
+  },"alunos");
+}
+export async function updateStudent(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const {error}=await db.from("mba_training_students").update({...studentData(form),updated_by:userId,updated_at:new Date().toISOString()}).eq("id",uuid(form,"student_id")).select("id").single();
+    if(error)throw error;
+  },"alunos");
+}
+export async function saveCommercialTerms(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const price=parsePrice(field(form,"price",16));
+    const method=field(form,"payment_method",30);
+    const installments=Number(field(form,"installments",2));
+    if(price===null||!PAYMENTS.some(([v])=>v===method)||!Number.isInteger(installments)||installments<1||installments>60||method==="cortesia"&&price!==0||price===0&&method!=="cortesia")throw new Error("invalid");
+    const due=field(form,"payment_due_on",10,true)?date(form,"payment_due_on"):null;
+    const {error}=await db.from("mba_training_enrollments").update({agreed_price_cents:price,payment_method:method,payment_installments:installments,payment_due_on:due,payment_terms:field(form,"payment_terms",500,true)||null,commercial_updated_by:userId,commercial_updated_at:new Date().toISOString()}).eq("id",uuid(form,"enrollment")).select("id").single();
+    if(error)throw error;
+  },"matriculas");
+}
+export async function createSession(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const starts=date(form,"starts"), ends=date(form,"ends");
+    if(ends<starts) throw new Error("invalid");
+    const capacity=Number(field(form,"capacity",4));
+    if(!Number.isInteger(capacity)||capacity<1||capacity>999) throw new Error("invalid");
+    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:field(form,"city",120),starts_on:starts,ends_on:ends,capacity,total_hours:40,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
+    if(error) throw error;
+  },"agenda");
+}
+export async function enrollStudent(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const {error}=await db.rpc("mba_training_enroll",{p_student:uuid(form,"student"),p_session:uuid(form,"session"),p_actor:userId});
+    if(error) throw error;
+  },"matriculas");
+}
+export async function recordAssessment(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const {error}=await db.rpc("mba_training_assess",{p_enrollment:uuid(form,"enrollment"),p_attendance:percent(form,"attendance"),p_theory:percent(form,"theory"),p_practice:percent(form,"practice"),p_safety:form.get("safety")==="on",p_actor:userId});
+    if(error) throw error;
+  },"matriculas");
+}
+export async function recordComplementary(form:FormData) {
+  await perform(async ({db,userId})=>{
+    const hours=Number(field(form,"complementary_hours",6)),evidence=field(form,"complementary_evidence",1000,true);
+    if(!Number.isFinite(hours)||hours<0||hours>20||(hours>0&&!evidence))throw new Error("invalid");
+    const {error}=await db.rpc("mba_training_record_complementary",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});
+    if(error)throw error;
+  },"matriculas");
+}
+export async function uploadCanvaTemplate(form:FormData) {
+  await perform(async ({db})=>{
+    if(form.get("confirm_template")!=="on")throw new Error("invalid");
+    const file=form.get("template");
+    if(!(file instanceof File)||file.size<100||file.size>7*1024*1024||!file.name.toLowerCase().endsWith(".pdf"))throw new Error("invalid");
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    await validateCanvaPdf(bytes);
+    let bucket=await db.storage.getBucket(templateBucket);
+    if(bucket.error){
+      const created=await db.storage.createBucket(templateBucket,{public:false,fileSizeLimit:7*1024*1024,allowedMimeTypes:["application/pdf"]});
+      if(created.error)throw created.error;
+      bucket=await db.storage.getBucket(templateBucket);
+    }
+    if(bucket.error||!bucket.data||bucket.data.public)throw new Error("invalid");
+    const {error}=await db.storage.from(templateBucket).upload(templatePath,bytes,{contentType:"application/pdf",upsert:true,cacheControl:"0"});
+    if(error)throw error;
+  },"certificados");
+}
+export async function issueCertificate(form:FormData) {
+  await perform(async ({db,userId})=>{
+    if(form.get("confirm")!=="on") throw new Error("invalid");
+    const {data:enrollment,error:lookup}=await db.from("mba_training_enrollments").select("session_id").eq("id",uuid(form,"enrollment")).single();
+    if(lookup||!enrollment)throw new Error("invalid");
+    const {data:session,error:sessionError}=await db.from("mba_training_sessions").select("total_hours").eq("id",enrollment.session_id).single();
+    if(sessionError||!session)throw new Error("invalid");
+    if(session.total_hours===40&&!(await getCanvaTemplate(db)))throw new Error("Matriz Canva ainda não configurada");
+    const {error}=await db.rpc("mba_training_issue",{p_enrollment:uuid(form,"enrollment"),p_public_name:field(form,"public_name",150),p_actor:userId});
+    if(error) throw error;
+  },"certificados");
+}
+export async function revokeCertificate(form:FormData) {
+  await perform(async ({db,userId})=>{
+    if(form.get("confirm")!=="on") throw new Error("invalid");
+    const {error}=await db.from("mba_training_certificates").update({status:"revoked",revoked_at:new Date().toISOString(),revoked_by:userId,revocation_reason:field(form,"reason",300)}).eq("id",uuid(form,"certificate")).eq("status","issued").select("id").single();
+    if(error) throw error;
+  },"certificados");
+}
