@@ -43,6 +43,8 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
     <p className={styles.kicker}>GESTÃO INTERNA • MBA TREINAMENTOS</p><h1>Painel administrativo</h1>
     <nav className={styles.nav}>{tabs.map(([id,label])=><Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}>{label}</Link>)}</nav>
     {params.status==="ok"&&<p className={styles.success} role="status">Operação registrada com sucesso.</p>}
+    {params.status==="midia-excluida"&&<p className={styles.success} role="status">Mídia excluída com sucesso.</p>}
+    {params.status==="midia-exclusao-erro"&&<p className={styles.error} role="alert">Não foi possível concluir a exclusão. Se a mídia foi retirada do site, ela poderá permanecer na galeria até uma nova tentativa. Tente novamente.</p>}
     {params.status==="aluno"&&<p className={styles.success} role="status">Aluno cadastrado. Escolha a turma e as condições de pagamento para gerar o contrato.</p>}
     {params.status==="pagamento-erro"&&<p className={styles.error} role="alert">Não foi possível salvar os dados. Confira os valores, datas, parcelas e vagas. Nenhuma matrícula parcial foi criada.</p>}
     {params.status==="erro"&&<p className={styles.error} role="alert">Não foi possível concluir. Confira os campos, as vagas, as avaliações e as regras de emissão.</p>}
