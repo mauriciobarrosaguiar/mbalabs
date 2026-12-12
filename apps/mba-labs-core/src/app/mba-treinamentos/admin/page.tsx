@@ -45,6 +45,10 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
     <aside className={styles.sidebar}><div className={styles.sidebarTitle}><small>MBA TREINAMENTOS</small><strong>Área de gestão</strong></div><nav className={styles.nav} aria-label="Menu administrativo">{tabs.map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>})}</nav><Link href="/mba-treinamentos" target="_blank" className={styles.publicLink}><ExternalLink size={16}/> Visitar site público</Link></aside>
     <div className={styles.workspace}><div className={styles.workspaceHeading}><p className={styles.kicker}>PAINEL ADMINISTRATIVO</p><h1>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</h1><p>Gerencie seus treinamentos em um só lugar.</p></div>
     {params.status==="ok"&&<p className={styles.success} role="status">Operação registrada com sucesso.</p>}
+    {params.status==="midia-publicada"&&<p className={styles.success} role="status">Mídia publicada! Agora ela está na biblioteca de publicados.</p>}
+    {params.status==="midia-salva"&&<p className={styles.success} role="status">Alterações da mídia salvas.</p>}
+    {params.status==="midia-retirada"&&<p className={styles.success} role="status">Mídia retirada do site público e movida para rascunhos.</p>}
+    {params.status==="midia-salvar-erro"&&<p className={styles.error} role="alert">Não foi possível salvar esta mídia. Confira os dados e tente novamente.</p>}
     {params.status==="midia-excluida"&&<p className={styles.success} role="status">Mídia excluída com sucesso.</p>}
     {params.status==="midia-exclusao-erro"&&<p className={styles.error} role="alert">Não foi possível concluir a exclusão. Se a mídia foi retirada do site, ela poderá permanecer na galeria até uma nova tentativa. Tente novamente.</p>}
     {params.status==="aluno"&&<p className={styles.success} role="status">Aluno cadastrado. Escolha a turma e as condições de pagamento para gerar o contrato.</p>}
