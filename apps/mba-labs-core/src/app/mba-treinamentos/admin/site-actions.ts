@@ -66,9 +66,15 @@ export async function addYoutube(form:FormData){
 export async function updateMedia(form:FormData){
  const {db}=await requireTrainingAdmin();let ok=false;
  try{const id=itemId(field(form,"id",36)),position=Number(field(form,"position",4));if(!Number.isInteger(position)||position<0||position>9999)throw Error("Ordem inválida");
- const {data:r,error}=await db.from("mba_training_site_media").select("ready").eq("id",id).single();if(error||!r)throw Error("Registro inválido");
+ const {data:r,error}=await db.from("mba_training_site_media").select("ready,kind").eq("id",id).single();if(error||!r)throw Error("Registro inválido");
  const published=form.get("published")==="on";if(published&&!r.ready)throw Error("Arquivo pendente");
- const {error:up}=await db.from("mba_training_site_media").update({title:field(form,"title",150),caption:field(form,"caption",500,true),position,published}).eq("id",id);ok=!up;}catch{}
+ const framing:Record<string,string|number>={};
+ if(r.kind==="image"){
+  const fit=field(form,"image_fit",7),x=Number(field(form,"image_x",3)),y=Number(field(form,"image_y",3));
+  if(!["contain","cover"].includes(fit)||![x,y].every(v=>Number.isInteger(v)&&v>=0&&v<=100))throw Error("Enquadramento inválido");
+  Object.assign(framing,{image_fit:fit,image_x:x,image_y:y});
+ }
+ const {data:updated,error:up}=await db.from("mba_training_site_media").update({title:field(form,"title",150),caption:field(form,"caption",500,true),position,published,...framing}).eq("id",id).select("id").single();ok=!up&&Boolean(updated);}catch{}
  refresh();redirect(panel+"&status="+(ok?"ok":"erro"));
 }
 
