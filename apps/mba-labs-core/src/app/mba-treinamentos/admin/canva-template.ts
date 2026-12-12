@@ -37,7 +37,8 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  const xobjects=resources.lookup(PDFName.of("XObject"),PDFDict);
  const ref=xobjects.get(PDFName.of("Fm1"));
  if(!(ref instanceof PDFRef))throw Error("Forma original ausente");
- const stream=source.context.lookup(ref,PDFRawStream);
+ const stream=source.context.lookup(ref);
+ if(!(stream instanceof PDFRawStream))throw Error("Fluxo original da matriz inválido");
  if(stream.dict.get(PDFName.of("Filter"))?.toString()!=="/FlateDecode")throw Error("Formato inesperado da matriz");
  let commands=inflateSync(stream.getContents()).toString("latin1");
  for(const [before,after] of [[1666,1706],[1746,1781],[1837,1857],[1920,1931]]){
