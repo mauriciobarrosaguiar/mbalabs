@@ -1,6 +1,7 @@
 import "server-only";
 import {createHash} from "node:crypto";
-import {PDFDocument, StandardFonts, rgb} from "pdf-lib";
+import {PDFDocument, StandardFonts, rgb, PDFName, PDFDict, PDFRawStream, PDFRef} from "pdf-lib";
+import {inflateSync,deflateSync} from "node:zlib";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import QRCode from "qrcode";
 import type {CertificateData} from "./certificate-renderer";
@@ -29,6 +30,24 @@ const cpf=(v:string|null)=>v?v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$
 export async function renderCanvaCertificate(template:Uint8Array,c:CertificateData,verificationUrl:string,pending=false){
  const source=await validateCanvaPdf(template),doc=await PDFDocument.create();
  if(Number(c.theory_hours)+Number(c.practice_hours)!==40)throw Error("Carga incompatível");
+ // The hash-pinned Canva template contains an offset MediaBox and four fixed labels.
+ // Move only the label form placements, preserving the original Canva glyphs and art.
+ const resources=source.getPage(0).node.Resources();
+ if(!resources)throw Error("Recursos da matriz ausentes");
+ const xobjects=resources.lookup(PDFName.of("XObject"),PDFDict);
+ const ref=xobjects.get(PDFName.of("Fm1"));
+ if(!(ref instanceof PDFRef))throw Error("Forma original ausente");
+ const stream=source.context.lookup(ref,PDFRawStream);
+ if(stream.dict.get(PDFName.of("Filter"))?.toString()!=="/FlateDecode")throw Error("Formato inesperado da matriz");
+ let commands=inflateSync(stream.getContents()).toString("latin1");
+ for(const [before,after] of [[1666,1706],[1746,1781],[1837,1857],[1920,1931]]){
+  const token="1 0 0 1 231 "+before+" cm";
+  if(commands.split(token).length!==2)throw Error("Posição original não encontrada");
+  commands=commands.replace(token,"1 0 0 1 231 "+after+" cm");
+ }
+ const compressed=deflateSync(Buffer.from(commands,"latin1"));
+ const dict=stream.dict.clone(source.context);
+ source.context.assign(ref,PDFRawStream.of(dict,compressed));
  const pages=await doc.copyPages(source,[0,1]);pages.forEach(p=>doc.addPage(p));
  const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
  const green=rgb(45/255,71/255,57/255);
@@ -37,22 +56,23 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
   const txt=v.replace(/[\u0000-\u001f\u007f]/g," ").trim();
   const used=Math.min(size,w/Math.max(1,f.widthOfTextAtSize(txt,1)));
   if(used<5.5)throw Error("Texto demasiado longo");
-  p.drawText(txt,{x:x+(center?(w-f.widthOfTextAtSize(txt,used))/2:0),y:p.getHeight()-y,size:used,font:f,color:green});
+  p.drawText(txt,{x:x+(center?(w-f.widthOfTextAtSize(txt,used))/2:0),y:p.getCropBox().y+p.getCropBox().height-y,size:used,font:f,color:green});
  }
- put(0,pending?"Registro preparado para:":"Certifico que",55,218.84,385,13.8,false,true);
- put(0,c.student_name.toLocaleUpperCase("pt-BR"),55,248.1,385,23.6,true,true);
- put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",55,269.4,385,13.8,false,true);
- put(0,fmt(c.started_on)+" a "+fmt(c.completed_on),112,412,309,11);
- put(0,c.city,151,431,270,12);
- put(0,c.aircraft_model||"Não informada",192,453,230,12);
- put(0,c.verification_code,116,473,307,11);
- put(0,"CPF: "+cpf(c.student_cpf),55,492,365,10.5);
+ put(0,pending?"Registro preparado para:":"Certifico que",44,224,408,13.8,false,true);
+ put(0,c.student_name.toLocaleUpperCase("pt-BR"),44,251,408,23.6,true,true);
+ put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",44,273,408,12.8,false,true);
+ put(0,fmt(c.started_on)+" a "+fmt(c.completed_on),195,421.9,235,12);
+ put(0,c.city,195,439.9,235,12);
+ put(0,c.aircraft_model||"Não informada",195,458.1,235,12);
+ put(0,c.verification_code,195,475.9,235,10.5);
+ put(0,"CPF: "+cpf(c.student_cpf),55.5,496,365,11);
  const qr=await doc.embedPng(await QRCode.toDataURL(verificationUrl,{width:600,margin:4,errorCorrectionLevel:"M"}));
- pages[0].drawImage(qr,{x:443,y:pages[0].getHeight()-539,width:86,height:90});
+ const crop=pages[0].getCropBox();
+ pages[0].drawImage(qr,{x:444,y:crop.y+crop.height-537,width:84,height:84});
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
- put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,538,728,11.2,true,true);
- put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,550,728,10.5,false,true);
- put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,562,728,10,false,true);
+ put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,538,728,10.6,true,true);
+ put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,548.5,728,10,false,true);
+ put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,559,728,9.8,false,true);
  doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
  return doc.save();
 }
