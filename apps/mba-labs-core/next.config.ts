@@ -49,6 +49,10 @@ const nextConfig: NextConfig = {
         headers: securityHeaders
       },
       {
+        source: "/mba-treinamentos/admin/:path*",
+        headers: noCacheHeaders
+      },
+      {
         source: "/bikecomanda-static/:path*",
         headers: noCacheHeaders
       },
