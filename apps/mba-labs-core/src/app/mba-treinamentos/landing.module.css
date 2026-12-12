@@ -4,3 +4,5 @@
 
 /* Keep original photographs intact unless an intentional crop is selected. */
 .portrait{display:block;aspect-ratio:3/4;object-fit:contain;background:#d9d2bd;max-height:520px}.galleryItem img{object-fit:contain;background:#eae0c7}.galleryItem video{object-fit:contain}.galleryItem>a{display:block}.galleryItem>a:focus-visible{outline-offset:-4px}.instructorSection{grid-template-columns:minmax(220px,320px) minmax(0,1fr);align-items:center}@media(max-width:760px){.instructorSection{grid-template-columns:minmax(0,1fr)}.portrait{aspect-ratio:3/4;max-height:480px}.galleryItem img{aspect-ratio:4/5;max-height:540px}}@media(min-width:761px){.galleryItem img{aspect-ratio:4/3}}
+
+.certificateSample{margin:0;min-width:0;display:grid;gap:9px}.certificateSample img{display:block;width:100%;height:auto;border-radius:5px;border:1px solid #cbbb95;box-shadow:0 10px 30px #16342819}.certificateSample figcaption{font-size:11px;color:#687469;text-align:center;line-height:1.4}.certificate{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}@media(max-width:760px){.certificate{grid-template-columns:minmax(0,1fr)}.certificateSample{max-width:560px;margin:auto}}
