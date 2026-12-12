@@ -12,7 +12,7 @@ export default function TrainingHeader(){
  useEffect(()=>{setOpen(false)},[pathname]);
  return <header className={styles.brandHeader}>
   <div className={styles.brandInner}>
-   <Link href={admin?"/mba-treinamentos/admin":"/mba-treinamentos"} className={styles.brandLockup} onClick={()=>setOpen(false)} aria-label="MBA Treinamentos — início"><span className={styles.brandMark}><img src={logo} width={420} height={117} alt="MBA Treinamentos em Drones Agrícolas"/></span></Link>
+   <Link href={admin?"/mba-treinamentos/admin":"/mba-treinamentos"} className={styles.brandLockup} onClick={()=>setOpen(false)} aria-label="MBA Treinamentos — início"><span className={styles.brandMark}><img src={logo} width={420} height={117} alt="MBA"/></span><span className={styles.brandSubtitle}>Treinamentos em<br/> drones agrícolas</span></Link>
    {admin?<Link className={styles.adminPublic} href="/mba-treinamentos" target="_blank"><ArrowUpRight size={17}/> <span>Site público</span></Link>:<>
    <button type="button" className={styles.menuToggle} aria-expanded={open} aria-controls="mba-main-menu" aria-label={open?"Fechar menu":"Abrir menu"} onClick={()=>setOpen(!open)}>{open?<X size={24}/>:<Menu size={24}/>}</button>
    <nav id="mba-main-menu" className={open?styles.menuOpen:styles.menuClosed} aria-label="Navegação principal">{links.map(([id,label])=><Link key={id} href={"/mba-treinamentos#"+id} onClick={()=>setOpen(false)}>{label}</Link>)}<Link href="/mba-treinamentos/validar" className={styles.verifyNav} onClick={()=>setOpen(false)}><ScanLine size={17}/> Validar certificado</Link><Link href="/mba-treinamentos#inscricao" className={styles.enrollNav} onClick={()=>setOpen(false)}>Inscreva-se <ArrowUpRight size={16}/></Link></nav></>}
