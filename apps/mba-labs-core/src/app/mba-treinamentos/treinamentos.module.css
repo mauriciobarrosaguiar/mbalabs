@@ -8,3 +8,5 @@
 .site .form label{color:#203b31!important}.site .form input{background:#fff!important;color:#173e32!important;border-color:#9ca694!important;color-scheme:light!important}.site .form input::placeholder{color:#64746c!important;opacity:1}
 
 .verifyCard{min-width:0;overflow-wrap:anywhere}.verifyCard h1.accessTitle{font-size:clamp(25px,6vw,40px);line-height:1.15;letter-spacing:0;overflow-wrap:anywhere}.verifyCard .actions form{margin:0}.verifyCard .actions>*{max-width:100%}.verifyCard .actions button{white-space:normal}
+
+.header nav{flex-wrap:wrap;justify-content:flex-end;gap:13px}.header nav a{white-space:nowrap}.header .brand{flex-shrink:0}@media(max-width:760px){.header nav{justify-content:flex-start;gap:8px 14px;font-size:12px}.header nav .navButton{padding:7px 10px}.header .brand small{white-space:normal}}

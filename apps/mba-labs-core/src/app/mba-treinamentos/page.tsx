@@ -1,36 +1,64 @@
+import type {Metadata} from "next";
 import Link from "next/link";
-import styles from "./treinamentos.module.css";
+import {ArrowRight,ArrowDown,BookOpen,ShieldCheck,MapPin,GraduationCap,ScanLine,Users,Target,Tractor,Briefcase,Compass,MessageCircle,CheckCircle2,CalendarDays} from "lucide-react";
+import LeadForm from "./LeadForm";
+import styles from "./landing.module.css";
+import {contactUrl} from "./contact";
 
-const modules = [
-  { number: "01", title: "Teoria de campo", duration: "4h", when: "Módulo teórico", detail: "Regulamentação, segurança operacional, planejamento, SARPAS e tecnologia de aplicação." },
-  { number: "02", title: "Prática técnica", duration: "8h", when: "Módulo prático", detail: "Inspeção, configuração, baterias, calibração, mapeamento e manutenção preventiva." },
-  { number: "03", title: "Prática operacional", duration: "8h", when: "Módulo prático", detail: "Pilotagem supervisionada, missões, aplicação simulada com água e avaliação prática." },
-  { number: "04", title: "Estudo dirigido", duration: "20h", when: "Atividades complementares", detail: "Estudo do material didático, exercícios e atividades orientadas, com comprovação individual de conclusão." }
+export const metadata:Metadata={
+ title:"Curso de Piloto de Drone Agrícola no Tocantins",
+ description:"Aprenda pilotagem e operação de drones agrícolas. Formação de 40 horas com prática supervisionada, estudo dirigido e certificado verificável. Consulte as próximas turmas MBA.",
+ openGraph:{title:"MBA Treinamentos | Do solo ao céu",description:"Formação de pilotos de drones agrícolas: 40 horas de aprendizado e prática supervisionada.",images:[{url:"/mba-treinamentos/drone-field.webp",width:565,height:212,alt:"Drone agrícola em lavoura ao entardecer"}]}
+};
+const modules=[
+ {n:"01",title:"Fundamentos e teoria",hours:"4h",detail:"Legislação, segurança operacional, planejamento, SARPAS e tecnologia de aplicação.",icon:BookOpen},
+ {n:"02",title:"Prática técnica",hours:"8h",detail:"Inspeção, rádio controle, baterias, configuração, mapeamento, calibração e manutenção.",icon:Target},
+ {n:"03",title:"Prática operacional",hours:"8h",detail:"Pilotagem supervisionada, planejamento de missões, aplicação simulada com água e avaliação.",icon:Compass},
+ {n:"04",title:"Estudo dirigido",hours:"20h",detail:"Exercícios, material didático e atividades orientadas com comprovação individual.",icon:GraduationCap}
 ];
-
-export default function TrainingHome() {
-  return <main>
-    <section className={styles.hero}>
-      <div className={styles.heroContent}>
-        <p className={styles.eyebrow}>FORMAÇÃO PRESENCIAL • TOCANTINS</p>
-        <h1>Conhecimento que<br/> <em>voa mais alto.</em></h1>
-        <p>Aprenda a pilotar e operar drones agrícolas com segurança, tecnologia e prática de campo.</p>
-        <div className={styles.actions}><a className={styles.primary} href="#curso">Conheça o curso</a><Link className={styles.secondary} href="/mba-treinamentos/validar">Validar certificado</Link></div>
-        <div className={styles.heroStats}><div><strong>40h</strong><span>Formação total</span></div><div><strong>16h</strong><span>Práticas</span></div><div><strong>20h</strong><span>Estudo dirigido</span></div></div>
-      </div>
-      <div className={styles.heroArt} aria-hidden="true">
-        <svg viewBox="0 0 560 490" fill="none"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="490" gradientUnits="userSpaceOnUse"><stop stopColor="#d5bb7b"/><stop offset="1" stopColor="#173e32"/></linearGradient></defs><rect width="560" height="490" rx="24" fill="url(#sky)"/><circle cx="403" cy="113" r="65" fill="#f9df9a" opacity=".9"/><path d="M0 244 Q140 173 280 246 Q410 180 560 239 V490 H0Z" fill="#47704a"/><path d="M0 282 Q150 237 280 292 Q420 229 560 280 V490 H0Z" fill="#204a36"/>{Array.from({length:12},(_,i)=><path key={i} d={`M${280+(i-5.5)*8} 280 Q${280+(i-5.5)*36} 370 ${280+(i-5.5)*83} 490`} stroke={i%2?"#76944a":"#d3b35f"} strokeWidth="6" opacity=".7"/>)}<g stroke="#142c24" strokeWidth="9" strokeLinecap="round"><path d="M239 170 L144 133 M321 170 L416 133 M240 184 L157 214 M320 184 L403 214"/><path d="M115 133 H173 M387 133 H445 M128 214 H186 M374 214 H432"/><path d="M248 206 L232 231 H266 M312 206 L328 231 H294"/></g><rect x="237" y="148" width="86" height="62" rx="22" fill="#e9d18a" stroke="#142c24" strokeWidth="6"/><g stroke="#f8ecc6" strokeWidth="2" opacity=".65" strokeDasharray="3 7"><path d="M157 218 L94 320 M157 218 L175 320 M403 218 L385 320 M403 218 L466 320"/></g></svg>
-      </div>
-    </section>
-    <section className={styles.section} id="curso">
-      <p className={styles.eyebrow}>DO CONHECIMENTO À OPERAÇÃO</p><h2>Três dias de formação</h2>
-      <div className={styles.modules}>{modules.map(m=><article key={m.number} className={styles.module}><div className={styles.moduleTop}><span>{m.number}</span><strong>{m.duration}</strong></div><small>{m.when}</small><h3>{m.title}</h3><p>{m.detail}</p></article>)}</div>
-      <p className={styles.note}>Carga horária planejada: 40 horas, sendo 4h de teoria presencial, 16h de prática e 20h de estudo dirigido com comprovação. A certificação depende da frequência, avaliações e requisitos de segurança. As operações práticas dependem de aeronave, local e autorizações compatíveis.</p>
-    </section>
-    <section className={styles.instructor}>
-      <div><p className={styles.eyebrow}>INSTRUTOR RESPONSÁVEL</p><h2>Maurício Barros de Aguiar</h2><p>Formação de instrutores em drones agrícolas (400 horas), CAAR e aprovação na avaliação teórica de piloto de drone da ANAC.</p></div>
-      <div className={styles.instructorNote}><h3>Próximas turmas</h3><p>Calendário e inscrições serão divulgados após a confirmação das operações e da estrutura de cada turma.</p></div>
-    </section>
-    <section className={styles.verifyBanner}><div><h2>Seu certificado, verificável.</h2><p>Consulte a autenticidade de um certificado MBA pelo código individual.</p></div><Link className={styles.primary} href="/mba-treinamentos/validar">Consultar certificado</Link></section>
-  </main>;
+const audiences=[
+ {title:"Quem está começando",detail:"Aprenda os fundamentos mesmo sem experiência prévia com drones.",icon:Users},
+ {title:"Produtores rurais",detail:"Entenda a tecnologia e sua aplicação na rotina da propriedade.",icon:Tractor},
+ {title:"Prestadores de serviços",detail:"Desenvolva conhecimentos para planejar e executar operações com segurança.",icon:Briefcase},
+ {title:"Profissionais do agro",detail:"Amplie seu repertório de tecnologias e procedimentos de campo.",icon:Target}
+];
+const faq=[
+ ["Preciso saber pilotar antes?","Não. O programa começa pelos fundamentos e avança para exercícios supervisionados. Consulte os requisitos de participação antes da matrícula."],
+ ["Qual é a carga horária?","São 40 horas: 4h de teoria presencial, 16h de atividades práticas e 20h de estudo dirigido comprovado."],
+ ["Como funciona a prática?","As atividades são orientadas pelo instrutor e podem incluir configuração, planejamento, pilotagem e aplicação simulada com água, respeitando o clima, a segurança e as autorizações aplicáveis."],
+ ["O certificado inclui o CAAR?","Não. O certificado MBA é de conclusão de curso livre e possui registro individual verificável. O CAAR é uma formação separada, a ser contratada com entidade devidamente habilitada."],
+ ["Como posso pagar?","Consulte o valor da turma e as opções disponíveis. As condições combinadas, incluindo entrada e parcelamento quando aplicável, constarão no contrato."],
+ ["Onde serão as próximas turmas?","O treinamento tem foco no Tocantins. Envie sua cidade no formulário para consultar datas, locais, disponibilidade e condições de inscrição."]
+];
+export default function TrainingHome(){
+ return <main className={styles.landing}>
+  <section className={styles.hero}>
+   <div className={styles.heroImage} aria-hidden="true"/>
+   <div className={styles.heroInner}>
+    <div className={styles.heroCopy}>
+     <p className={styles.kicker}><span/> FORMAÇÃO EM TECNOLOGIA AGRÍCOLA</p>
+     <h1>O futuro do agro<br/> está <em>em suas mãos.</em></h1>
+     <p>Curso de Pilotagem e Operação de Drones Agrícolas. Aprenda os fundamentos, desenvolva habilidades de campo e prepare-se para novas oportunidades.</p>
+     <div className={styles.actions}><a href="#inscricao" className={styles.goldButton}>Quero ser piloto <ArrowRight size={20}/></a><a href="#curso" className={styles.outlineButton}>Conhecer a formação <ArrowDown size={17}/></a></div>
+     <div className={styles.heroFacts}><span><CheckCircle2 size={17}/> Prática supervisionada</span><span><CheckCircle2 size={17}/> Certificado verificável</span></div>
+    </div>
+    <div className={styles.heroTag}><MapPin size={18}/><span>TOCANTINS • BRASIL<br/><strong>Do conhecimento ao campo.</strong></span></div>
+   </div>
+   <span className={styles.imageNote}>Imagem ilustrativa de operação agrícola.</span>
+  </section>
+  <div className={styles.statStrip}><div><strong>40h</strong><span>Carga horária total</span></div><div><strong>16h</strong><span>Prática supervisionada</span></div><div><strong>20h</strong><span>Estudo dirigido</span></div><div><ScanLine size={30}/><span>Certificado com QR Code</span></div></div>
+  <section className={styles.section} id="curso">
+   <div className={styles.sectionHead}><div><p className={styles.label}>O PROGRAMA</p><h2>Aprenda com método.<br/>Evolua na prática.</h2></div><p>Uma formação organizada em quatro módulos, da preparação da aeronave à execução de missões e à avaliação da aprendizagem.</p></div>
+   <div className={styles.moduleGrid}>{modules.map(m=><article className={styles.module} key={m.n}><div className={styles.moduleTop}><m.icon size={27} strokeWidth={1.7}/><span>{m.hours}</span></div><small>MÓDULO {m.n}</small><h3>{m.title}</h3><p>{m.detail}</p></article>)}</div>
+   <p className={styles.small}>A carga prática é coletiva e supervisionada, não corresponde a 16 horas individuais de voo. A realização depende de condições operacionais e autorizações aplicáveis.</p>
+  </section>
+  <section className={styles.fieldSection}><div className={styles.fieldPhoto} role="img" aria-label="Imagem ilustrativa de lavoura"/><div className={styles.fieldCopy}><p className={styles.kicker}>O JEITO MBA DE ENSINAR</p><h2>Mais que pilotar.<br/>Entender a operação.</h2><p>Segurança, planejamento e tomada de decisão fazem parte da rotina de quem trabalha com tecnologia no campo.</p><div className={styles.checks}><span><ShieldCheck/> Segurança e procedimentos operacionais</span><span><Target/> Configuração e planejamento de missões</span><span><BookOpen/> Aprendizado orientado e material didático</span><span><GraduationCap/> Avaliação teórica e prática</span></div><a className={styles.goldButton} href="#inscricao">Quero participar <ArrowRight size={19}/></a></div></section>
+  <section className={styles.section} id="publico"><div className={styles.sectionHead}><div><p className={styles.label}>PARA QUEM É</p><h2>Seu próximo passo<br/> no agronegócio.</h2></div><p>Para quem deseja conhecer a tecnologia dos drones agrícolas, iniciar uma nova trajetória ou aprimorar conhecimentos.</p></div><div className={styles.audienceGrid}>{audiences.map(a=><article className={styles.audience} key={a.title}><a.icon size={28} strokeWidth={1.7}/><h3>{a.title}</h3><p>{a.detail}</p></article>)}</div></section>
+  <section className={styles.instructorSection} id="instrutor"><div className={styles.instructorBadge}><GraduationCap size={66} strokeWidth={1.25}/><span>MBA</span><small>FORMAÇÃO E CAMPO</small></div><div className={styles.instructorCopy}><p className={styles.label}>CONHEÇA SEU INSTRUTOR</p><h2>Maurício Barros de Aguiar</h2><p>Instrutor e piloto de drones agrícolas, com formação de instrutores de 400 horas, CAAR e aprovação na avaliação teórica de piloto de drone da ANAC.</p><div className={styles.credentials}><span>Formação de instrutores</span><span>CAAR</span><span>Teoria ANAC aprovada</span></div></div></section>
+  <section className={styles.section} id="certificado"><div className={styles.certificate}><div className={styles.certificateVisual}><ScanLine size={68} strokeWidth={1.2}/><span>MBA TREINAMENTOS</span><strong>40 HORAS</strong><small>REGISTRO INDIVIDUAL • QR CODE</small></div><div><p className={styles.label}>SEU APRENDIZADO REGISTRADO</p><h2>Certificado de conclusão com autenticidade verificável.</h2><p>Após cumprir a carga horária, a frequência, as avaliações e os critérios de segurança, o aluno recebe seu certificado de curso livre com registro único.</p><Link href="/mba-treinamentos/validar" className={styles.greenButton}><ScanLine size={19}/> Validar certificado</Link><p className={styles.small}>O certificado não substitui o CAAR nem as autorizações e requisitos aplicáveis à operação.</p></div></div></section>
+  <section className={styles.enrollment} id="inscricao"><div className={styles.enrollmentInner}><div><p className={styles.kicker}>PRÓXIMAS TURMAS</p><h2>Pronto para decolar?</h2><p>Conte para nós de onde você é. Consulte a agenda, o investimento e as condições para participar da próxima turma.</p><div className={styles.checks}><span><CalendarDays/> Datas e locais sob consulta</span><span><MapPin/> Atendimento no Tocantins</span><span><MessageCircle/> Conversa direta pelo WhatsApp</span></div><a className={styles.outlineButton} href={contactUrl("Olá! Gostaria de saber sobre as próximas turmas de piloto de drone agrícola da MBA.")}>Falar com o instrutor <ArrowRight size={18}/></a></div><LeadForm/></div></section>
+  <section className={styles.section} id="duvidas"><div className={styles.sectionHead}><div><p className={styles.label}>PERGUNTAS FREQUENTES</p><h2>Tire suas dúvidas.</h2></div><p>Informações importantes para decidir com segurança antes de se matricular.</p></div><div className={styles.faq}>{faq.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div></section>
+  <section className={styles.closing}><h2>Conhecimento que voa mais alto.</h2><p>Comece sua formação com a MBA Treinamentos em Drones Agrícolas.</p><a href="#inscricao" className={styles.goldButton}>Tenho interesse na próxima turma <ArrowRight size={18}/></a></section>
+  <a className={styles.whatsapp} href={contactUrl("Olá! Tenho interesse no curso de piloto de drone agrícola da MBA.")} aria-label="Conversar com MBA Treinamentos pelo WhatsApp"><MessageCircle size={24}/><span>WhatsApp</span></a>
+ </main>
 }
