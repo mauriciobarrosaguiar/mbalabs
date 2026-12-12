@@ -1,8 +1,12 @@
 import Link from "next/link";
+import {headers} from "next/headers";
+import {TrainingAuthShell} from "@/components/TrainingAuthShell";
 import { BookOpen, CalendarDays, CloudOff, Mic2, RotateCcw } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 
-export default function OfflinePage() {
+export default async function OfflinePage() {
+  if((await headers()).get("x-mba-training-only")==="1")return <TrainingAuthShell title="Conexão indisponível" description="Não foi possível conectar ao MBA Treinamentos. Verifique sua internet e tente novamente."><Link href="/mba-treinamentos/admin" className="button-primary">Tentar novamente</Link><Link href="/mba-treinamentos" className="text-center text-sm">Site público</Link><p className="text-xs text-slate-300">Dados de alunos e documentos não são armazenados offline.</p></TrainingAuthShell>;
+
   return (
     <main className="page-shell grid min-h-screen content-center py-10">
       <div className="mx-auto grid w-full max-w-lg gap-6">

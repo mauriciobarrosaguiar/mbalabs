@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import {headers} from "next/headers";
+import {TrainingAuthShell} from "@/components/TrainingAuthShell";
 import Link from "next/link";
 import { UpdatePasswordForm } from "@/components/AuthForms";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -12,6 +14,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
+  if((await headers()).get("x-mba-training-only")==="1")return {title:"Redefinir senha | MBA Treinamentos"};
   const params = await searchParams;
   const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
   return appParam === "elshaday"
@@ -24,6 +27,7 @@ export default async function UpdatePasswordPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if((await headers()).get("x-mba-training-only")==="1")return <TrainingAuthShell title="Redefinir senha" description="Crie uma nova senha para sua conta."><UpdatePasswordForm/><Link href="/login" className="text-center text-sm">Voltar para o login</Link></TrainingAuthShell>;
   const params = await searchParams;
   const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
 

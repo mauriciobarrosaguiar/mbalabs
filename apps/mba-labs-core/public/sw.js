@@ -1,3 +1,17 @@
+// Only the official domain changes; old hosts retain their existing worker.
+const trainingHost=["mbalabs.com.br","www.mbalabs.com.br"].includes(self.location.hostname);
+if(trainingHost){
+ self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+ self.addEventListener("activate",event=>event.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith("mba-labs-pwa-"))await caches.delete(key);
+  await self.clients.claim();
+ })()));
+ self.addEventListener("fetch",event=>{
+  const req=event.request,url=new URL(req.url);
+  if(req.method!=="GET"||req.mode!=="navigate"||url.origin!==self.location.origin)return;
+  event.respondWith(fetch(req).catch(()=>new Response("<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>MBA Treinamentos — conexão indisponível</title><body style=\"margin:0;background:#f8f7f0;color:#173e32;font-family:Arial,sans-serif\"><main style=\"max-width:440px;margin:12vh auto;padding:24px\"><strong style=\"font-size:20px\">MBA Treinamentos</strong><h1>Conexão indisponível</h1><p>Verifique a conexão com a internet e tente acessar novamente.</p><a href=\"/mba-treinamentos/admin\" style=\"display:block;background:#173e32;color:#fff;text-align:center;padding:15px;border-radius:8px;text-decoration:none;font-weight:bold\">Tentar novamente</a><p><a href=\"/mba-treinamentos\" style=\"color:#173e32\">Site público</a></p><small>Os dados de alunos e documentos não são armazenados offline.</small></main></body></html>",{status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}})));
+ });
+}else{
 const CACHE_VERSION = "mba-labs-pwa-v3";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const ELSHADAY_PAGE_CACHE = `${CACHE_VERSION}-elshaday-pages`;
@@ -176,4 +190,6 @@ async function cacheFirstMedia(request) {
   } catch {
     return cached || Response.error();
   }
+}
+
 }

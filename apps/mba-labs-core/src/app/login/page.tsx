@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import {headers} from "next/headers";
+import {TrainingAuthShell} from "@/components/TrainingAuthShell";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/AuthForms";
@@ -18,6 +20,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
+  if((await headers()).get("x-mba-training-only")==="1")return {title:"Entrar | MBA Treinamentos"};
   const params = await searchParams;
   const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
   const nextPath = safeNextPath(params.next);
@@ -37,6 +40,10 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if((await headers()).get("x-mba-training-only")==="1"){
+    const {user}=await getSessionProfile();if(user)redirect("/mba-treinamentos/admin");
+    return <TrainingAuthShell title="Entrar" description="Acesse o painel administrativo de treinamentos."><LoginForm nextPath="/mba-treinamentos/admin"/></TrainingAuthShell>;
+  }
   const params = await searchParams;
   const nextPath = safeNextPath(params.next);
   const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
