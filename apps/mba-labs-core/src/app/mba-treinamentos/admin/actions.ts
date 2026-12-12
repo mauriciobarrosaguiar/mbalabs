@@ -88,7 +88,10 @@ export async function createSession(form:FormData) {
     if(ends<starts) throw new Error("invalid");
     const capacity=Number(field(form,"capacity",4));
     if(!Number.isInteger(capacity)||capacity<1||capacity>999) throw new Error("invalid");
-    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:field(form,"city",120),starts_on:starts,ends_on:ends,capacity,total_hours:40,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
+    const municipality=field(form,"city",116).trim();
+    const uf=field(form,"session_uf",2).toUpperCase();
+    if(!municipality||!UFS.some(v=>v===uf)||/[\\/]/.test(municipality))throw new Error("invalid");
+    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:municipality+"/"+uf,starts_on:starts,ends_on:ends,capacity,total_hours:40,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
     if(error) throw error;
   },"agenda");
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import {createHash} from "node:crypto";
-import {PDFDocument, StandardFonts, rgb, PDFName, PDFDict, PDFRawStream, PDFRef} from "pdf-lib";
+import {PDFDocument, StandardFonts, rgb, PDFName, PDFDict, PDFRawStream, PDFRef, PDFArray} from "pdf-lib";
 import {inflateSync,deflateSync} from "node:zlib";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import QRCode from "qrcode";
@@ -49,6 +49,31 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  const compressed=deflateSync(Buffer.from(commands,"latin1"));
  const dict=stream.dict.clone(source.context);
  source.context.assign(ref,PDFRawStream.of(dict,compressed));
+ // Move the original approval block upward by 10 pt, including both gold line placements.
+ // The exact template hash guarantees these coordinates belong to the approved artwork.
+ const contents=source.context.lookup(source.getPage(1).node.get(PDFName.of("Contents")));
+ if(!(contents instanceof PDFArray))throw Error("Conteúdo do verso inválido");
+ const adjustments=[
+  ["218.75 1946.875 3071.875 25 re","218.75 1905.20833 3071.875 25 re"],
+  ["1 0 0 1 218 1946 cm","1 0 0 1 218 1904.33333 cm"],
+  ["3.125 0 0 3.125 218.75 1978.125 cm","3.125 0 0 3.125 218.75 1936.45833 cm"],
+  ["3.125 0 0 3.125 218.75 2056.5626 cm","3.125 0 0 3.125 218.75 2014.89593 cm"],
+  ["3.125 0 0 3.125 218.75 2135.3126 cm","3.125 0 0 3.125 218.75 2093.64593 cm"],
+  ["52.5 130.82997 737.25 6 re","52.5 140.82997 737.25 6 re"]
+ ];
+ let backPatched=false;
+ for(let i=0;i<contents.size();i++){
+  const item=contents.get(i);
+  if(!(item instanceof PDFRef))continue;
+  const raw=source.context.lookup(item);
+  if(!(raw instanceof PDFRawStream)||raw.dict.get(PDFName.of("Filter"))?.toString()!=="/FlateDecode")continue;
+  let body=inflateSync(raw.getContents()).toString("latin1");
+  if(!adjustments.every(([before])=>body.split(before).length===2))continue;
+  for(const [before,after] of adjustments)body=body.replace(before,after);
+  source.context.assign(item,PDFRawStream.of(raw.dict.clone(source.context),deflateSync(Buffer.from(body,"latin1"))));
+  backPatched=true;break;
+ }
+ if(!backPatched)throw Error("Posições originais do verso não encontradas");
  const pages=await doc.copyPages(source,[0,1]);pages.forEach(p=>doc.addPage(p));
  const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
  const green=rgb(45/255,71/255,57/255);
@@ -63,17 +88,20 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  put(0,c.student_name.toLocaleUpperCase("pt-BR"),44,251,408,23.6,true,true);
  put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",44,273,408,12.8,false,true);
  put(0,fmt(c.started_on)+" a "+fmt(c.completed_on),195,421.9,235,12);
- put(0,c.city,195,439.9,235,12);
+ // Legacy training location in Palmas, Tocantins. New sessions store the selected UF.
+ const city=c.city.trim();
+ put(0,city.toLocaleLowerCase("pt-BR")==="palmas"?"Palmas/TO":city,195,439.9,235,12);
  put(0,c.aircraft_model||"Não informada",195,458.1,235,12);
  put(0,c.verification_code,195,475.9,235,10.5);
- put(0,"CPF: "+cpf(c.student_cpf),55.5,496,365,11);
+ put(0,"CPF:",55.5,496,130,12.5);
+ put(0,cpf(c.student_cpf),195,496,235,12);
  const qr=await doc.embedPng(await QRCode.toDataURL(verificationUrl,{width:600,margin:4,errorCorrectionLevel:"M"}));
  const crop=pages[0].getCropBox();
  pages[0].drawImage(qr,{x:444,y:crop.y+crop.height-537,width:84,height:84});
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
- put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,538,728,10.6,true,true);
- put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,548.5,728,10,false,true);
- put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,559,728,9.8,false,true);
+ put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,533,728,10.6,true,true);
+ put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,547,728,10,false,true);
+ put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,561,728,9.8,false,true);
  doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
  return doc.save();
 }
