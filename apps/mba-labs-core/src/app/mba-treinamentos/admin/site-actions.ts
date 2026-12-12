@@ -71,3 +71,27 @@ export async function updateMedia(form:FormData){
  const {error:up}=await db.from("mba_training_site_media").update({title:field(form,"title",150),caption:field(form,"caption",500,true),position,published}).eq("id",id);ok=!up;}catch{}
  refresh();redirect(panel+"&status="+(ok?"ok":"erro"));
 }
+
+export async function deleteMedia(form:FormData){
+ const {db}=await requireTrainingAdmin();let ok=false;
+ try{
+  const id=itemId(field(form,"id",36));
+  if(form.get("confirm")!=="on")throw Error("Confirme a exclusão");
+  const {data:r,error}=await db.from("mba_training_site_media").select("id,kind,object_path").eq("id",id).maybeSingle();
+  if(error)throw error;
+  if(!r){ok=true;}else{
+   // Only remove the object's own path, never a path supplied by the browser.
+   if(r.kind!=="youtube"&&(!r.object_path||!["jpg","png","webp","mp4"].some(ext=>r.object_path===id+"."+ext)))throw Error("Arquivo inválido");
+   const {error:hide}=await db.from("mba_training_site_media").update(r.kind==="youtube"?{published:false}:{published:false,ready:false}).eq("id",id);
+   if(hide)throw hide;
+   if(r.kind!=="youtube"){
+    const {error:removeError}=await db.storage.from(mediaBucket).remove([r.object_path]);
+    if(removeError)throw removeError;
+   }
+   const {error:removeRow}=await db.from("mba_training_site_media").delete().eq("id",id);
+   if(removeRow)throw removeRow;
+   ok=true;
+  }
+ }catch{}
+ refresh();redirect(panel+"&status="+(ok?"midia-excluida":"midia-exclusao-erro"));
+}
