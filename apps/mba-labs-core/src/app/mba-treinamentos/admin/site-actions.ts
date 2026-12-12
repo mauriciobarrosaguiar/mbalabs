@@ -16,7 +16,7 @@ function refresh(){revalidatePath("/mba-treinamentos");revalidatePath("/mba-trei
 export async function saveSiteProfile(form:FormData){
  const {db,userId}=await requireTrainingAdmin();let ok=false;
  try{const {error}=await db.from("mba_training_site_profile").upsert({id:true,instructor_name:field(form,"instructor_name",150),biography:field(form,"biography",2500),credentials:field(form,"credentials",1200,true),partner_name:field(form,"partner_name",180,true),updated_by:userId,updated_at:new Date().toISOString()});ok=!error;}catch{}
- refresh();redirect(panel+"&status="+(ok?"ok":"erro"));
+ refresh();redirect(panel+"&view=perfil&status="+(ok?"ok":"erro"));
 }
 export async function reserveMedia(form:FormData){
  const {db,userId}=await requireTrainingAdmin();
