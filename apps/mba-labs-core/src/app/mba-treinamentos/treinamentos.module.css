@@ -10,3 +10,6 @@
 .verifyCard{min-width:0;overflow-wrap:anywhere}.verifyCard h1.accessTitle{font-size:clamp(25px,6vw,40px);line-height:1.15;letter-spacing:0;overflow-wrap:anywhere}.verifyCard .actions form{margin:0}.verifyCard .actions>*{max-width:100%}.verifyCard .actions button{white-space:normal}
 
 .header nav{flex-wrap:wrap;justify-content:flex-end;gap:13px}.header nav a{white-space:nowrap}.header .brand{flex-shrink:0}@media(max-width:760px){.header nav{justify-content:flex-start;gap:8px 14px;font-size:12px}.header nav .navButton{padding:7px 10px}.header .brand small{white-space:normal}}
+
+/* Keep account recovery controls readable at narrow widths. */
+.verifyCard .actions{display:flex;flex-wrap:wrap;align-items:stretch;gap:12px}.verifyCard .actions>a,.verifyCard .actions>form{flex:0 0 auto;min-width:0;max-width:100%;overflow-wrap:normal}.verifyCard .actions>a,.verifyCard .actions button{text-align:center;white-space:normal;word-break:normal;overflow-wrap:normal}.verifyCard .actions form button{width:100%}@media(max-width:760px){.verifyCard .actions{display:grid;grid-template-columns:minmax(0,1fr)}.verifyCard .actions>a,.verifyCard .actions>form{width:100%;max-width:none;min-height:48px}}
