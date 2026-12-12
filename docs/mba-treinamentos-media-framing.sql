@@ -1,0 +1,1 @@
+alter table public.mba_training_site_media add column if not exists image_fit text not null default 'contain' check (image_fit in ('contain','cover')), add column if not exists image_x integer not null default 50 check (image_x between 0 and 100), add column if not exists image_y integer not null default 50 check (image_y between 0 and 100);
