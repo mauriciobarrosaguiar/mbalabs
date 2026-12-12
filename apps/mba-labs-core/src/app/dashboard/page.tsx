@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
 import { InstallAppCard } from "@/components/InstallAppCard";
 import { PwaRegister } from "@/components/PwaRegister";
-import { getDashboardData, getLoginDestination, isSuperAdminType } from "@/lib/core-data";
+import { getDashboardData, getLoginDestination, getSessionProfile, isSuperAdminType } from "@/lib/core-data";
 import { getInternalAppBySlug } from "@/lib/app-registry";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +17,22 @@ export default async function DashboardPage() {
 
   const { profile, apps, error } = await getDashboardData();
   const isAdminMaster = isSuperAdminType(profile.tipo);
+  const session = isAdminMaster ? await getSessionProfile() : null;
+  const trainingOwner = process.env.MBA_TRAINING_OWNER_USER_ID?.trim();
+  const canManageTraining = Boolean(isAdminMaster && trainingOwner && session?.user?.id === trainingOwner && profile.status === "ativo");
   const visibleApps = isAdminMaster
-    ? apps
+    ? apps.filter((app) => getInternalAppBySlug(app.slug)?.slug === "mba-cotacoes").slice(0, 1)
     : apps.filter((app) => app.canAccess && Boolean(getInternalAppBySlug(app.slug)));
+  if (canManageTraining) {
+    visibleApps.push({
+      slug: "mba-treinamentos",
+      nome: "MBA Treinamentos",
+      descricao: "Gestão de alunos, turmas, matrículas, contratos, certificados e conteúdo do site.",
+      url_path: "/mba-treinamentos/admin",
+      status: "ativo",
+      canAccess: true
+    });
+  }
 
   return (
     <main>
@@ -44,9 +57,9 @@ export default async function DashboardPage() {
         </div>
 
         {visibleApps.length > 0 ? (
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2">
             {visibleApps.map((app) => {
-              const knownRoute = Boolean(getInternalAppBySlug(app.slug));
+              const knownRoute = app.slug === "mba-treinamentos" ? canManageTraining : Boolean(getInternalAppBySlug(app.slug));
               const canOpen = app.canAccess && knownRoute;
 
               return (
