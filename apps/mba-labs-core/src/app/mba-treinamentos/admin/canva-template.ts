@@ -5,6 +5,7 @@ import {inflateSync,deflateSync} from "node:zlib";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import QRCode from "qrcode";
 import type {CertificateData} from "./certificate-renderer";
+import {curriculumTopics} from "../curriculum";
 export const templateBucket="mba-training-templates";
 export const templatePath="canva/mba-original-40h-v2.pdf";
 const expectedHash="fce6f30c1e463a15ebde56478a886d5c61525f9ede8dd73d6a66291f0f457cca";
@@ -102,6 +103,27 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,533,728,10.6,true,true);
  put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,547,728,10,false,true);
  put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,561,728,9.8,false,true);
+
+ if(Number(c.theory_hours)===4&&Number(c.practice_hours)===36){
+  const cream=rgb(244/255,235/255,215/255);
+  const box=(i:number,x:number,top:number,w:number,h:number,color=cream)=>{const p=pages[i],crop=p.getCropBox();p.drawRectangle({x,y:crop.y+crop.height-top-h,width:w,height:h,color});};
+  box(0,328,344,156,20);put(0,"4h teoria • 36h prática",329,358,154,12,true,true);
+  box(1,42,126,756,442);
+  put(1,"REGISTRO ACADÊMICO",52,146,737,20,true,true);
+  put(1,"Aluno: "+c.student_name,56,169,728,13,true);
+  put(1,"CPF: "+cpf(c.student_cpf)+"  |  Nascimento: "+fmt(c.student_birth_date),56,188,728,11);
+  put(1,"Curso: Piloto de Drone Agrícola  |  RA: "+num(c.student_ra)+"  |  RM: "+num(c.enrollment_rm),56,206,728,11);
+  put(1,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  Carga horária: 40h",56,224,728,11);
+  box(1,52,235,737,23,green);const back=pages[1],bc=back.getCropBox();const heading="CONTEÚDO PROGRAMÁTICO",hs=13;
+  back.drawText(heading,{x:52+(737-bold.widthOfTextAtSize(heading,hs))/2,y:bc.y+bc.height-251,size:hs,font:bold,color:cream});
+  for(let i=0;i<curriculumTopics.length;i++){const col=i<13?0:1,row=i<13?i:i-13;const x=58+col*372,y=274+row*13.4;if(i===23){put(1,"• NR-31 — Segurança e saúde no trabalho na agricultura,",x,y,355,10.2);put(1,"pecuária, silvicultura, exploração florestal e aquicultura.",x+8,y+12,347,10.2);}else put(1,"• "+curriculumTopics[i],x,y,355,10.2);}
+  box(1,52,445,737,25,green);const hours="4h TEÓRICA  •  8h PRÁTICA TÉCNICA  •  28h PRÁTICA OPERACIONAL / VOO  •  TOTAL 40h";
+  const hz=Math.min(11,715/bold.widthOfTextAtSize(hours,1));back.drawText(hours,{x:52+(737-bold.widthOfTextAtSize(hours,hz))/2,y:bc.y+bc.height-462,size:hz,font:bold,color:cream});
+  put(1,"CRITÉRIOS DE APROVAÇÃO",52,487,737,12,true,true);
+  put(1,"Frequência: 100% | Teoria: 70% ou mais | Prática: 80% ou mais | Segurança operacional obrigatória",52,504,737,10.8,true,true);
+  put(1,pending?"Frequência: pendente | Média: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | Média: "+pct(avg)+" | Resultado: Apto",52,524,737,11,true,true);
+  put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),52,546,737,9.8,false,true);
+ }
  doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
  return doc.save();
 }

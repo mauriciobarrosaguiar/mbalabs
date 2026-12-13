@@ -12,7 +12,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Turma inválida.",400);
  const kind=new URL(request.url).searchParams.get("tipo");
  if(kind!=="presenca"&&kind!=="materiais")return fail("Tipo de lista inválido.",400);
- const [sr,er]=await Promise.all([db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,total_hours").eq("id",id).maybeSingle(),db.from("mba_training_enrollments").select("student_id").eq("session_id",id).limit(1000)]);
+ const [sr,er]=await Promise.all([db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,total_hours,curriculum_version").eq("id",id).maybeSingle(),db.from("mba_training_enrollments").select("student_id").eq("session_id",id).limit(1000)]);
  if(sr.error||er.error)return fail("Consulta indisponível.",503);
  const s=sr.data;
  if(!s)return fail("Turma não localizada.",404);
@@ -24,7 +24,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
  const green=rgb(.08,.24,.19),gold=rgb(.66,.53,.26),ink=rgb(.15,.23,.20),pale=rgb(.91,.95,.91),line=rgb(.77,.81,.77),white=rgb(1,1,1);
  const w=595.28,h=841.89,left=38,width=w-76;
- const blocks=kind==="materiais"?[{title:"Recebimento de materiais",date:"____/____/________",split:false}]:[{title:"Módulo 01 - teoria (4h)",date:"____/____/________",split:false},{title:"Módulo 02 - prática técnica (8h)",date:"____/____/________",split:true},{title:"Módulo 03 - prática operacional (8h)",date:"____/____/________",split:true},...(s.total_hours===40?[{title:"Módulo 04 - estudo dirigido (20h)",date:"____/____/________",split:false}]:[])];
+ const blocks=kind==="materiais"?[{title:"Recebimento de materiais",date:"____/____/________",split:false}]:[{title:"Módulo 01 - teoria (4h)",date:"____/____/________",split:false},{title:"Módulo 02 - prática técnica (8h)",date:"____/____/________",split:true},...(s.curriculum_version===2?[8,8,8,4].map((n,i)=>({title:"Prática operacional / voo "+(i+1)+" ("+n+"h)",date:"____/____/________",split:n===8})): [{title:"Módulo 03 - prática operacional (8h)",date:"____/____/________",split:true},...(s.total_hours===40?[{title:"Módulo 04 - estudo dirigido (20h)",date:"____/____/________",split:false}]:[])])];
  const chunkCount=Math.max(1,Math.ceil(names.length/22));
  for(const block of blocks){for(let chunk=0;chunk<chunkCount;chunk++){
  const p=pdf.addPage([w,h]);
@@ -43,6 +43,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  for(let i=0;i<22;i++){const index=chunk*22+i;const n=names[index]??"";p.drawRectangle({x:left,y:y-21,width,height:21,color:i%2?pale:white,borderColor:line,borderWidth:.5});let xx=left;for(const col of cols.slice(0,-1)){xx+=col;p.drawLine({start:{x:xx,y},end:{x:xx,y:y-21},thickness:.5,color:line});}draw(String(index+1),left+7,y-14,9);draw(n,left+35,y-14,10,false,ink,cols[1]-10);y-=21;}
  draw("Conferência do instrutor: __________________________________________",left,y-19,9);
  draw("Observações / carga efetiva: ________________________________________",left,y-36,9);
+ if(block.title.startsWith("Prática operacional"))draw("Anexar registro individual de voo, duração e atividades supervisionadas.",left,y-53,8,false,ink,width);
  if(block.title.startsWith("Módulo 04"))draw("Anexar registro de exercícios, datas e comprovação da carga complementar individual.",left,y-53,8,false,ink,width);
  draw("Folha "+(chunk+1)+"/"+chunkCount+" | Uso interno - não contém CPF ou contato.",left,35,8,false,ink);
  }}

@@ -91,7 +91,7 @@ export async function createSession(form:FormData) {
     const municipality=field(form,"city",116).trim();
     const uf=field(form,"session_uf",2).toUpperCase();
     if(!municipality||!UFS.some(v=>v===uf)||/[\\/]/.test(municipality))throw new Error("invalid");
-    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:municipality+"/"+uf,starts_on:starts,ends_on:ends,capacity,total_hours:40,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
+    const {error}=await db.from("mba_training_sessions").insert({title:field(form,"title",200),city:municipality+"/"+uf,starts_on:starts,ends_on:ends,capacity,total_hours:40,curriculum_version:2,aircraft_model:field(form,"aircraft",120,true)||null,created_by:userId});
     if(error) throw error;
   },"agenda");
 }
@@ -175,3 +175,5 @@ export async function archiveSignedContract(form:FormData){
   if(error)throw error;
  },"contratos");
 }
+
+export async function recordOperational(form:FormData){await perform(async ({db,userId})=>{const hours=Number(field(form,"operational_hours",6)),evidence=field(form,"operational_evidence",1000,true);if(!Number.isFinite(hours)||hours<0||hours>28||(hours>0&&!evidence))throw Error("Carga operacional inválida");const {error}=await db.rpc("mba_training_record_operational",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});if(error)throw error;},"matriculas");}
