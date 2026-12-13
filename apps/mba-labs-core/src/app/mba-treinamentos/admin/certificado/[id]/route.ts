@@ -19,7 +19,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     if(verification.protocol!=="https:"||verification.username||verification.password)throw new Error("URL inválida");
     verification.searchParams.set("codigo",c.verification_code);
     const total=Number(c.theory_hours)+Number(c.practice_hours);
-    if(total===40){
+    if(total===40||total===24){
       const template=await getCanvaTemplate(db);
       if(!template)return new Response("Ative o modelo original do Canva uma única vez no painel.",{status:503});
       const bytes=await renderCanvaCertificate(template,c,verification.toString());

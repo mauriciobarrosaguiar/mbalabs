@@ -30,7 +30,7 @@ const num=(v:number|null)=>v==null?"—":String(v).padStart(6,"0");
 const cpf=(v:string|null)=>v?v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):"—";
 export async function renderCanvaCertificate(template:Uint8Array,c:CertificateData,verificationUrl:string,pending=false){
  const source=await validateCanvaPdf(template),doc=await PDFDocument.create();
- if(Number(c.theory_hours)+Number(c.practice_hours)!==40)throw Error("Carga incompatível");
+ if(![24,40].includes(Number(c.theory_hours)+Number(c.practice_hours)))throw Error("Carga incompatível");
  // The hash-pinned Canva template contains an offset MediaBox and four fixed labels.
  // Move only the label form placements, preserving the original Canva glyphs and art.
  const resources=source.getPage(0).node.Resources();
@@ -104,20 +104,22 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,547,728,10,false,true);
  put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,561,728,9.8,false,true);
 
- if(Number(c.theory_hours)===4&&Number(c.practice_hours)===36){
+ const is24=Number(c.theory_hours)===8&&Number(c.practice_hours)===16;
+ if(is24||(Number(c.theory_hours)===4&&Number(c.practice_hours)===36)){
   const cream=rgb(244/255,235/255,215/255);
   const box=(i:number,x:number,top:number,w:number,h:number,color=cream)=>{const p=pages[i],crop=p.getCropBox();p.drawRectangle({x,y:crop.y+crop.height-top-h,width:w,height:h,color});};
-  box(0,328,344,156,20);put(0,"4h teoria • 36h prática",329,358,154,12,true,true);
-  box(1,42,126,756,442);
+  if(is24){const p=pages[0],crop=p.getCropBox(),badge=rgb(25/255,60/255,43/255),ink=rgb(247/255,238/255,216/255);box(0,219,315,51,32,badge);const v="24",sz=31;p.drawText(v,{x:244.5-bold.widthOfTextAtSize(v,sz)/2,y:crop.y+crop.height-345,size:sz,font:bold,color:ink});}
+  box(0,328,344,156,20);put(0,is24?"8h teoria • 16h prática":"4h teoria • 36h prática",329,358,154,12,true,true);
+  box(1,42,126,756,449);
   put(1,"REGISTRO ACADÊMICO",52,146,737,20,true,true);
   put(1,"Aluno: "+c.student_name,56,169,728,13,true);
   put(1,"CPF: "+cpf(c.student_cpf)+"  |  Nascimento: "+fmt(c.student_birth_date),56,188,728,11);
   put(1,"Curso: Piloto de Drone Agrícola  |  RA: "+num(c.student_ra)+"  |  RM: "+num(c.enrollment_rm),56,206,728,11);
-  put(1,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  Carga horária: 40h",56,224,728,11);
+  put(1,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  Carga horária: "+(is24?"24h":"40h"),56,224,728,11);
   box(1,52,235,737,23,green);const back=pages[1],bc=back.getCropBox();const heading="CONTEÚDO PROGRAMÁTICO",hs=13;
   back.drawText(heading,{x:52+(737-bold.widthOfTextAtSize(heading,hs))/2,y:bc.y+bc.height-251,size:hs,font:bold,color:cream});
   for(let i=0;i<curriculumTopics.length;i++){const col=i<13?0:1,row=i<13?i:i-13;const x=58+col*372,y=274+row*13.4;if(i===23){put(1,"• NR-31 — Segurança e saúde no trabalho na agricultura,",x,y,355,10.2);put(1,"pecuária, silvicultura, exploração florestal e aquicultura.",x+8,y+12,347,10.2);}else put(1,"• "+curriculumTopics[i],x,y,355,10.2);}
-  box(1,52,445,737,25,green);const hours="4h TEÓRICA  •  8h PRÁTICA TÉCNICA  •  28h PRÁTICA OPERACIONAL / VOO  •  TOTAL 40h";
+  box(1,52,445,737,25,green);const hours=is24?"8h TEÓRICA  •  8h PRÁTICA TÉCNICA  •  8h PRÁTICA OPERACIONAL / VOO  •  TOTAL 24h":"4h TEÓRICA  •  8h PRÁTICA TÉCNICA  •  28h PRÁTICA OPERACIONAL / VOO  •  TOTAL 40h";
   const hz=Math.min(11,715/bold.widthOfTextAtSize(hours,1));back.drawText(hours,{x:52+(737-bold.widthOfTextAtSize(hours,hz))/2,y:bc.y+bc.height-462,size:hz,font:bold,color:cream});
   put(1,"CRITÉRIOS DE APROVAÇÃO",52,487,737,12,true,true);
   put(1,"Frequência: 100% | Teoria: 70% ou mais | Prática: 80% ou mais | Segurança operacional obrigatória",52,504,737,10.8,true,true);
