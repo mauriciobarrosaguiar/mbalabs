@@ -20,8 +20,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     verification.searchParams.set("codigo",c.verification_code);
     const total=Number(c.theory_hours)+Number(c.practice_hours);
     if(total===40||total===24){
-      const template=await getCanvaTemplate(db);
-      if(!template)return new Response("Ative o modelo original do Canva uma única vez no painel.",{status:503});
+      const template=await getCanvaTemplate(db,total);
+      if(!template)return new Response("Ative a matriz oficial de certificado no painel.",{status:503});
       const bytes=await renderCanvaCertificate(template,c,verification.toString());
       return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
     }

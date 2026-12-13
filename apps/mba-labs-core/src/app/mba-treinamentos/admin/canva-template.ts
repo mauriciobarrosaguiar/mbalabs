@@ -7,29 +7,72 @@ import QRCode from "qrcode";
 import type {CertificateData} from "./certificate-renderer";
 import {curriculumTopics} from "../curriculum";
 export const templateBucket="mba-training-templates";
-export const templatePath="canva/mba-original-40h-v2.pdf";
+const legacyTemplatePath="canva/mba-original-40h-v2.pdf";
+export const templatePath="canva/mba-matriz-24h-v4.pdf";
+const matrix24Hash="d480a67dd2fea0401704be1b69f5e815bb5634f06950baa6f03f62dd2063cc89";
 const expectedHash="fce6f30c1e463a15ebde56478a886d5c61525f9ede8dd73d6a66291f0f457cca";
 export async function validateCanvaPdf(bytes:Uint8Array){
- if(createHash("sha256").update(bytes).digest("hex")!==expectedHash)throw Error("Selecione a matriz oficial corrigida de 40h.");
+ if(createHash("sha256").update(bytes).digest("hex")!==matrix24Hash)throw Error("Selecione o arquivo MBA_Matriz_Certificado_24h.pdf oficial.");
  const doc=await PDFDocument.load(bytes,{updateMetadata:false});
- if(doc.getPageCount()!==2)throw Error("Matriz inválida");
+ if(doc.getPageCount()!==2||doc.getPages().some(p=>Math.abs(p.getWidth()-841.89)>0.1||Math.abs(p.getHeight()-595.28)>0.1||p.getRotation().angle!==0))throw Error("Matriz inválida");
  return doc;
 }
-export async function getCanvaTemplate(db:SupabaseClient){
+export async function getCanvaTemplate(db:SupabaseClient,total=24){
  const bucket=await db.storage.getBucket(templateBucket);
  if(bucket.error||!bucket.data||bucket.data.public)return null;
- const {data,error}=await db.storage.from(templateBucket).download(templatePath);
+ const {data,error}=await db.storage.from(templateBucket).download(total===40?legacyTemplatePath:templatePath);
  if(error||!data)return null;
  const bytes=new Uint8Array(await data.arrayBuffer());
- if(createHash("sha256").update(bytes).digest("hex")!==expectedHash)return null;
+ if(createHash("sha256").update(bytes).digest("hex")!==(total===40?expectedHash:matrix24Hash))return null;
  return bytes;
 }
 const fmt=(v:string|null)=>v?v.slice(0,10).split("-").reverse().join("/"):"—";
 const pct=(v:number|null)=>v==null?"—":String(v).replace(".",",")+"%";
 const num=(v:number|null)=>v==null?"—":String(v).padStart(6,"0");
 const cpf=(v:string|null)=>v?v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$3-$4"):"—";
+
+async function renderMatrix24(template:Uint8Array,c:CertificateData,verificationUrl:string,pending:boolean){
+ const source=await validateCanvaPdf(template);
+ if(Number(c.theory_hours)!==8||Number(c.practice_hours)!==16)throw Error("Carga incompatível com a matriz de 24h");
+ const doc=await PDFDocument.create(),pages=await doc.copyPages(source,[0,1]);pages.forEach(p=>doc.addPage(p));
+ const regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
+ const green=rgb(23/255,62/255,50/255);
+ // Design coordinates normalized to the approved artwork, 900 x 637.
+ function put(i:number,value:string,x:number,y:number,w:number,size:number,strong=false,center=false){
+  const p=pages[i],sx=p.getWidth()/900,sy=p.getHeight()/637,f=strong?bold:regular;
+  const v=value.replace(/[\u0000-\u001f\u007f]/g," ").trim();
+  const used=Math.min(size,w*sx/Math.max(1,f.widthOfTextAtSize(v,1)));
+  if(used<6)throw Error("Texto demasiado longo");
+  p.drawText(v,{x:x*sx+(center?(w*sx-f.widthOfTextAtSize(v,used))/2:0),y:p.getHeight()-y*sy,size:used,font:f,color:green});
+ }
+ put(0,pending?"Registro preparado para:":"Certifico que",45,229,465,14,false,true);
+ put(0,c.student_name.toLocaleUpperCase("pt-BR"),45,262,465,24,true,true);
+ put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",45,282,465,12.5,false,true);
+ put(0,fmt(c.started_on)+" a "+fmt(c.completed_on),204,460,257,12);
+ const city=c.city.trim();
+ put(0,city.toLocaleLowerCase("pt-BR")==="palmas"?"Palmas/TO":city,204,480,257,12);
+ put(0,c.aircraft_model||"Não informada",204,500,257,12);
+ put(0,c.verification_code,204,519,257,10.5);
+ put(0,cpf(c.student_cpf),204,539,257,12);
+ const qr=await doc.embedPng(await QRCode.toDataURL(verificationUrl,{width:600,margin:4,errorCorrectionLevel:"M"}));
+ const p=pages[0],sx=p.getWidth()/900,sy=p.getHeight()/637;
+ const qrSize=88*sx;
+ p.drawImage(qr,{x:522.5*sx-qrSize/2,y:p.getHeight()-504*sy-qrSize/2,width:qrSize,height:qrSize});
+ put(1,"Aluno: "+c.student_name,52,161,786,13,true);
+ put(1,"CPF: "+cpf(c.student_cpf)+"  |  Nascimento: "+fmt(c.student_birth_date),52,181,786,11.5);
+ put(1,"Curso: Piloto de Drone Agrícola  |  RA: "+num(c.student_ra)+"  |  RM: "+num(c.enrollment_rm),52,201,786,11.5);
+ put(1,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  Carga horária: 24h",52,221,786,11.5);
+ const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
+ put(1,pending?"Frequência: pendente | Avaliação: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | "+(avg==null?"Avaliação por checklist":"Média: "+pct(avg))+" | Resultado: Apto",48,558,804,12,true,true);
+ put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),48,594,804,10.5,false,true);
+ doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
+ return doc.save();
+}
+
 export async function renderCanvaCertificate(template:Uint8Array,c:CertificateData,verificationUrl:string,pending=false){
- const source=await validateCanvaPdf(template),doc=await PDFDocument.create();
+ if(Number(c.theory_hours)+Number(c.practice_hours)===24)return renderMatrix24(template,c,verificationUrl,pending);
+ if(createHash("sha256").update(template).digest("hex")!==expectedHash)throw Error("Matriz anterior inválida");
+ const source=await PDFDocument.load(template,{updateMetadata:false}),doc=await PDFDocument.create();
  if(![24,40].includes(Number(c.theory_hours)+Number(c.practice_hours)))throw Error("Carga incompatível");
  // The hash-pinned Canva template contains an offset MediaBox and four fixed labels.
  // Move only the label form placements, preserving the original Canva glyphs and art.

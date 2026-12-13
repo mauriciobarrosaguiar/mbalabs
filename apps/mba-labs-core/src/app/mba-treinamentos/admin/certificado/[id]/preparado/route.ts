@@ -17,8 +17,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  const s=sr.data,t=tr.data;
  try{
  const certificate={student_name:s.full_name,student_cpf:s.cpf,student_birth_date:s.birth_date,student_ra:s.ra,enrollment_rm:e.rm,attendance_snapshot:null,theory_snapshot:null,practice_snapshot:null,safety_snapshot:null,verification_code:e.certificate_preview_code,started_on:t.starts_on,completed_on:t.ends_on,city:t.city,aircraft_model:t.aircraft_model,issued_at:null,theory_hours:t.curriculum_version===3?8:t.curriculum_version===2?4:t.total_hours-16,practice_hours:t.curriculum_version===2?36:16,instructor:"Maurício Barros de Aguiar",course_title:"Pilotagem e Operação de Drones Agrícolas"};
- const template=[24,40].includes(t.total_hours)?await getCanvaTemplate(db):null;
- if([24,40].includes(t.total_hours)&&!template)return fail("Ative o modelo original do Canva uma única vez no painel.",503);
+ const template=[24,40].includes(t.total_hours)?await getCanvaTemplate(db,t.total_hours):null;
+ if([24,40].includes(t.total_hours)&&!template)return fail("Ative a matriz oficial de certificado no painel.",503);
  const bytes=template?await renderCanvaCertificate(template,certificate,certificateUrl(e.certificate_preview_code),true):await renderFixedCertificate(certificate,true);
  return new Response(Buffer.from(bytes),{headers:{...headers,"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"certificado-preparado-mba-"+id+".pdf\""}});
  }catch{return fail("Não foi possível preparar o certificado.",422);}
