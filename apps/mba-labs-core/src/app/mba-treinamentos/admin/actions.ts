@@ -177,3 +177,17 @@ export async function archiveSignedContract(form:FormData){
 }
 
 export async function recordOperational(form:FormData){await perform(async ({db,userId})=>{const hours=Number(field(form,"operational_hours",6)),evidence=field(form,"operational_evidence",1000,true);if(!Number.isFinite(hours)||hours<0||hours>28||(hours>0&&!evidence))throw Error("Carga operacional inválida");const {error}=await db.rpc("mba_training_record_operational",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});if(error)throw error;},"matriculas");}
+
+export async function finalizeChecklist(form:FormData){
+ const {db,userId}=await requireTrainingAdmin();
+ let id="";
+ try{
+  const keys=["attendance","theory","technical","operational","safety","consent"];
+  if(!keys.every(k=>form.get(k)==="on"))throw Error("Checklist incompleto");
+  const {data,error}=await db.rpc("mba_training_finalize_checklist",{p_enrollment:uuid(form,"enrollment"),p_attendance:true,p_theory:true,p_technical:true,p_operational:true,p_safety:true,p_consent:true,p_actor:userId});
+  if(error||typeof data!=="string")throw Error("Finalização indisponível");
+  id=data;
+ }catch{redirect(panel+"?tab=certificados&status=checklist-erro");}
+ revalidatePath(panel);
+ redirect(panel+"?tab=certificados&status=checklist-ok&emitido="+encodeURIComponent(id));
+}

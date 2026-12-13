@@ -123,7 +123,7 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
   const hz=Math.min(11,715/bold.widthOfTextAtSize(hours,1));back.drawText(hours,{x:52+(737-bold.widthOfTextAtSize(hours,hz))/2,y:bc.y+bc.height-462,size:hz,font:bold,color:cream});
   put(1,"CRITÉRIOS DE APROVAÇÃO",52,487,737,12,true,true);
   put(1,"Frequência: 100% | Teoria: 70% ou mais | Prática: 80% ou mais | Segurança operacional obrigatória",52,504,737,10.8,true,true);
-  put(1,pending?"Frequência: pendente | Média: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | Média: "+pct(avg)+" | Resultado: Apto",52,524,737,11,true,true);
+  put(1,pending?"Frequência: pendente | Média: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | Média: "+(avg==null?"Avaliação por checklist":pct(avg))+" | Resultado: Apto",52,524,737,11,true,true);
   put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),52,546,737,9.8,false,true);
  }
  doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
