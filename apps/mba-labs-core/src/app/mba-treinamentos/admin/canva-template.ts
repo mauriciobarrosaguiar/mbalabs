@@ -46,7 +46,7 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
   p.drawText(v,{x:x*sx+(center?(w*sx-f.widthOfTextAtSize(v,used))/2:0),y:p.getHeight()-y*sy,size:used,font:f,color:green});
  }
  put(0,pending?"Registro preparado para:":"Certifico que",45,229,465,14,false,true);
- put(0,c.student_name.toLocaleUpperCase("pt-BR"),45,262,465,24,true,true);
+ put(0,c.student_name.toLocaleUpperCase("pt-BR"),60,262,435,24,true,true);
  put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",45,282,465,12.5,false,true);
  put(0,fmt(c.started_on)+" a "+fmt(c.completed_on),204,460,257,12);
  const city=c.city.trim();
