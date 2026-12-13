@@ -53,6 +53,9 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
     <div className={styles.workspace}><div className={styles.workspaceHeading}><p className={styles.kicker}>PAINEL ADMINISTRATIVO</p><h1>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</h1><p>Gerencie seus treinamentos em um só lugar.</p></div>
     {params.status==="checklist-ok"&&<p className={styles.success} role="status">Certificado finalizado com sucesso. QR Code ativo e PDF disponível.</p>}
     {params.status==="checklist-erro"&&<p className={styles.error} role="alert">Não foi possível finalizar. Verifique se a turma terminou, CPF e nascimento estão cadastrados e não há avaliação anterior divergente. Confira se todos os itens foram confirmados.</p>}
+    {params.status==="matriz-ok"&&<p className={styles.success} role="status">Modelo oficial de 24h ativado com sucesso. Você já pode gerar novamente os certificados.</p>}
+    {params.status==="matriz-arquivo"&&<p className={styles.error} role="alert">Arquivo não reconhecido. Selecione o PDF oficial MBA_Matriz_Certificado_24h.pdf sem editar ou converter.</p>}
+    {params.status==="matriz-armazenamento"&&<p className={styles.error} role="alert">O arquivo foi validado, mas não foi possível confirmar o armazenamento. Tente novamente.</p>}
     {params.status==="ok"&&<p className={styles.success} role="status">Operação registrada com sucesso.</p>}
     {params.status==="midia-publicada"&&<p className={styles.success} role="status">Mídia publicada! Agora ela está na biblioteca de publicados.</p>}
     {params.status==="midia-salva"&&<p className={styles.success} role="status">Alterações da mídia salvas.</p>}

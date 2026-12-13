@@ -9,7 +9,7 @@ import {curriculumTopics} from "../curriculum";
 export const templateBucket="mba-training-templates";
 const legacyTemplatePath="canva/mba-original-40h-v2.pdf";
 export const templatePath="canva/mba-matriz-24h-v4.pdf";
-const matrix24Hash="d480a67dd2fea0401704be1b69f5e815bb5634f06950baa6f03f62dd2063cc89";
+const matrix24Hash="8d8023c26a9e2c36d189cac35a0d6f40b3f5a3cbdf2e0f4f3d3f74bf7c98136f";
 const expectedHash="fce6f30c1e463a15ebde56478a886d5c61525f9ede8dd73d6a66291f0f457cca";
 export async function validateCanvaPdf(bytes:Uint8Array){
  if(createHash("sha256").update(bytes).digest("hex")!==matrix24Hash)throw Error("Selecione o arquivo MBA_Matriz_Certificado_24h.pdf oficial.");

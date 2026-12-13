@@ -111,14 +111,23 @@ export async function recordComplementary(form:FormData) {
   },"matriculas");
 }
 export async function configureCanvaTemplate(form:FormData){
- await perform(async ({db})=>{
-  const file=form.get("template");if(!(file instanceof File)||file.size>4*1024*1024||file.size<100)throw Error("Arquivo inválido");
-  const bytes=new Uint8Array(await file.arrayBuffer());await validateCanvaPdf(bytes);
+ const {db}=await requireTrainingAdmin();
+ let status="matriz-arquivo";
+ try{
+  const file=form.get("template");
+  if(!(file instanceof File)||file.size>4*1024*1024||file.size<100)throw Error("Arquivo inválido");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  await validateCanvaPdf(bytes);
+  status="matriz-armazenamento";
   let bucket=await db.storage.getBucket(templateBucket);
   if(bucket.error){const created=await db.storage.createBucket(templateBucket,{public:false,fileSizeLimit:4*1024*1024,allowedMimeTypes:["application/pdf"]});if(created.error)throw created.error;bucket=await db.storage.getBucket(templateBucket);}
   if(bucket.error||!bucket.data||bucket.data.public)throw Error("Armazenamento indisponível");
   const {error}=await db.storage.from(templateBucket).upload(templatePath,bytes,{contentType:"application/pdf",upsert:true,cacheControl:"0"});if(error)throw error;
- },"certificados");
+  if(!(await getCanvaTemplate(db)))throw Error("Falha na conferência da matriz salva");
+  status="matriz-ok";
+ }catch{/* Use explicit safe status, never disclose storage internals. */}
+ revalidatePath(panel);
+ redirect(panel+"?tab=certificados&status="+status);
 }
 export async function prepareCertificate(form:FormData){
  const {db}=await requireTrainingAdmin();
