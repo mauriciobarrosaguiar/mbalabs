@@ -6,7 +6,8 @@ import {getCanvaTemplate} from "../../admin/canva-template";
 import {curriculumTopics} from "../../curriculum";
 
 export const runtime="nodejs";
-const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]??c));
+const xmlEntities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"};
+const esc=(s:string)=>s.replace(/[&<>"']/g,c=>xmlEntities[c]??c);
 // The approved 24h matrix embeds one full-page JPEG per face. Decode only
 // that artwork, never a student's issued certificate or its personal fields.
 function ascii85(bytes:Uint8Array){
@@ -41,7 +42,7 @@ const makeSample=unstable_cache(async(face:string)=>{
  const doc=await PDFDocument.load(bytes,{updateMetadata:false});
  const front=face==="frente",image=artwork(doc,front?0:1);
  const t=(value:string,x:number,y:number,size:number,strong=false,center=false)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+(strong?700:400)+'" text-anchor="'+(center?"middle":"start")+'">'+esc(value)+'</text>';
- const brandX=front?276:450,brandY=front?81:67;
+ const brandX=front?276:450,brandY=front?95:87;
  const brand='<rect x="'+(brandX-100)+'" y="'+(brandY-10)+'" width="200" height="12" fill="#f7eed8"/>'+t("AGRO DRONES",brandX,brandY,11,true,true);
  let overlay=brand;
  if(front){
