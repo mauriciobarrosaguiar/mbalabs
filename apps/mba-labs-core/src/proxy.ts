@@ -26,7 +26,7 @@ export function proxy(request:NextRequest){
    if(readOnly&&["/","/admin","/validar"].includes(path)){
     const url=request.nextUrl.clone();
     url.pathname=path==="/"?TRAINING_HOME:path==="/admin"?TRAINING_ADMIN:TRAINING_HOME+"/validar";
-    return NextResponse.rewrite(url,{request:{headers:requestHeaders}});
+    return path==="/"?NextResponse.rewrite(url,{request:{headers:requestHeaders}}):NextResponse.redirect(url,307);
    }
   }
   const route=trainingRoute(path);
