@@ -5,6 +5,7 @@ import { InstallAppCard } from "@/components/InstallAppCard";
 import { PwaRegister } from "@/components/PwaRegister";
 import { getDashboardData, getLoginDestination, getSessionProfile, isSuperAdminType } from "@/lib/core-data";
 import { getInternalAppBySlug } from "@/lib/app-registry";
+import { agroDronesCutoverEnabled } from "@/lib/training-only";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,7 @@ export default async function DashboardPage() {
   const visibleApps = isAdminMaster
     ? apps.filter((app) => getInternalAppBySlug(app.slug)?.slug === "mba-cotacoes").slice(0, 1)
     : apps.filter((app) => app.canAccess && Boolean(getInternalAppBySlug(app.slug)));
-  if (canManageTraining) {
+  if (canManageTraining && !agroDronesCutoverEnabled()) {
     visibleApps.push({
       slug: "mba-treinamentos",
       nome: "MBA AGRO DRONES",
