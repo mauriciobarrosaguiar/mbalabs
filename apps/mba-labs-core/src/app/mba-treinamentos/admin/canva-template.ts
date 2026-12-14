@@ -45,6 +45,12 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
   if(used<6)throw Error("Texto demasiado longo");
   p.drawText(v,{x:x*sx+(center?(w*sx-f.widthOfTextAtSize(v,used))/2:0),y:p.getHeight()-y*sy,size:used,font:f,color:green});
  }
+ // Replace only the former descriptor, preserving the original emblem and artwork.
+ for(const [i,cx,top,width] of [[0,276,89,192],[1,450,81,177]]){
+  const p=pages[i],sx=p.getWidth()/900,sy=p.getHeight()/637;
+  p.drawRectangle({x:(cx-width/2)*sx,y:p.getHeight()-(top+10)*sy,width:width*sx,height:10*sy,color:rgb(253/255,237/255,213/255)});
+  put(i,"AGRO DRONES",cx-width/2,top+8,width,9,true,true);
+ }
  put(0,pending?"Registro preparado para:":"Certifico que",45,229,465,14,false,true);
  put(0,c.student_name.toLocaleUpperCase("pt-BR"),60,262,435,24,true,true);
  put(0,pending?"Conclusão a confirmar após o treinamento":"concluiu com aproveitamento o curso de",45,282,465,12.5,false,true);
@@ -65,7 +71,7 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
  put(1,pending?"Frequência: pendente | Avaliação: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | "+(avg==null?"Avaliação por checklist":"Média: "+pct(avg))+" | Resultado: Apto",48,558,804,12,true,true);
  put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),48,594,804,10.5,false,true);
- doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
+ doc.setTitle("MBA AGRO DRONES - Certificado");doc.setAuthor("MBA AGRO DRONES");
  return doc.save();
 }
 
@@ -169,6 +175,6 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
   put(1,pending?"Frequência: pendente | Média: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | Média: "+(avg==null?"Avaliação por checklist":pct(avg))+" | Resultado: Apto",52,524,737,11,true,true);
   put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),52,546,737,9.8,false,true);
  }
- doc.setTitle("MBA Treinamentos - Certificado");doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
+ doc.setTitle("MBA AGRO DRONES - Certificado");doc.setAuthor("MBA AGRO DRONES");
  return doc.save();
 }
