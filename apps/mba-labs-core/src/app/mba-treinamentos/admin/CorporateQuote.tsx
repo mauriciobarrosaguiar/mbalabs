@@ -75,7 +75,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
  const costKnown=count===0||caarCost.trim()!=="";
  const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
  const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),"Participantes considerados: "+participants,"Investimento médio por pessoa à vista: "+money(savings.perPerson),savings.hasSavings&&"Economia média por pessoa: "+money(savings.savingsPerPerson),savings.hasSavings&&"Economia total da equipe: "+money(savings.savingsTotal),"Comparação com o curso avulso à vista de "+money(referencePrice)+" por pessoa; proposta inclui CAAR contratado e logística.",upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
- async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
+ async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Orçamento salvo e proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Orçamento salvo. Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
  function snapshot():QuoteSnapshot {
   return quoteSnapshotSchema.parse({form:{plan,company,city,documentId,contact,email,phone,address,validity:String(Math.max(1,Math.min(90,Math.floor(Number(validity)||15)))),observations,caar:String(count),team:String(participants),travel:priceText(cents(travel)),hotel:priceText(cents(hotel)),food:priceText(cents(food)),entry:priceText(upfront),method,customN:String(Math.max(1,Math.min(12,Math.floor(Number(customN)||1)))),customRate,rental:priceText(cents(rental)),caarCost:caarCost.trim()?priceText(cents(caarCost)):"",other:priceText(cents(other))},prices,rates:options,referencePrice});
  }
@@ -102,7 +102,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
   if(generating||historyBusy)return;
   if(company.trim()&&dirty()&&!window.confirm("Descartar as alterações ainda não salvas?"))return;
   setPlan("4");setCompany("");setCity("");setDocumentId("");setContact("");setEmail("");setPhone("");setAddress("");setValidity("15");setObservations("");setCaar("4");setTeam("4");setTravel("0");setHotel("0");setFood("0");setEntry("0");setMethod("pix");setCustomN("2");setCustomRate("");setRental("0");setCaarCost("");setOther("0");
-  setPrices(currentPrices);setOptions(defaultOptions);setReferencePrice(individualCashPrice);setSelected(null);setSavedFingerprint("");setStatus("");
+  setPrices(currentPrices);setOptions(defaultOptions);setReferencePrice(individualCashPrice);setSelected(null);setSavedFingerprint("");setStatus("");document.getElementById("corporate-quote-editor")?.scrollIntoView({behavior:"smooth",block:"start"});
  }
  async function downloadStored(item:QuoteSummary){
   if(historyBusy||generating)return;
@@ -111,7 +111,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
   catch{setHistoryError("Não foi possível baixar o PDF salvo.");}
   finally{setHistoryBusy(false);}
  }
- async function saveQuote(download:boolean){
+ async function saveQuote(download:boolean,copyAfter=false){
   if(generating||historyBusy||!validRate||!company.trim())return;
   setGenerating(true);setStatus("");
   try{
@@ -119,7 +119,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    const {generateCorporatePdf,downloadCorporatePdf}=await import("./corporate-pdf");
    if(selected&&JSON.stringify(data)===savedFingerprint){
     if(download){const existing=await readCorporateQuotePdf(selected.quote_id,selected.revision);downloadCorporatePdf(existing.base64,existing.reference);}
-    setStatus(download?"PDF original baixado.":"Orçamento já está salvo, sem alterações.");return;
+    if(copyAfter)await copy();else setStatus(download?"PDF original baixado.":"Orçamento já está salvo, sem alterações.");return;
    }
    const id=selected?.quote_id??crypto.randomUUID(),previous=selected?.revision??0,issuedAt=new Date().toISOString(),reference=quoteReference(id,previous+1,issuedAt);
    const pdf=await generateCorporatePdf({reference,issuedAt,referencePrice,company,document:documentId,contact,email,phone,address,city,validity:Number(data.form.validity),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,participants,entry:upfront,cardOffers,observations});
@@ -127,7 +127,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    if(!result.ok){setStatus(result.message);return;}
    setSelected(result.summary);setSavedFingerprint(JSON.stringify(data));setStatus("Orçamento salvo com sucesso — versão "+result.summary.revision+".");
    if(download)downloadCorporatePdf(pdf,result.summary.reference);
-   setSearch("");await refreshHistory(0,"");
+   setSearch("");await refreshHistory(0,"");if(copyAfter)await copy();
   }catch{setStatus("Não foi possível salvar o orçamento. Confira os dados e tente novamente. Se a conexão caiu, consulte o histórico antes de repetir.");}
   finally{setGenerating(false);}
  }
@@ -177,7 +177,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    {validRate?<div className={quoteStyles.total} aria-live="polite"><small>Valor final para o cliente</small><strong>{money(total)}</strong><span>{payment}</span><small>Recebimento após taxa do cartão: {money(net)} (antes dos demais custos).</small></div>:<p role="alert">Informe uma taxa válida entre 0 e 99,99%.</p>}
    <div className={quoteStyles.internal}><h3>Economia da equipe à vista</h3><dl className={quoteStyles.breakdown}><dt>Investimento médio por pessoa ({participants} participantes)</dt><dd>{money(savings.perPerson)}</dd>{savings.hasSavings&&<><dt>Economia média por pessoa</dt><dd>{money(savings.savingsPerPerson)}</dd><dt>Economia total da equipe</dt><dd>{money(savings.savingsTotal)}</dd></>}</dl>{!savings.hasSavings&&<p>Não há economia sobre o valor avulso nesta configuração.</p>}<small>Referência: {money(referencePrice)} por aluno à vista, comparada ao orçamento completo com CAAR contratado e logística.</small></div>
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
-   <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false)}>{generating?"Salvando...":selected?"Salvar alterações":"Salvar orçamento"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(true)}>{generating?"Processando...":"Salvar e baixar PDF"}</button><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
+   <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false)}>{generating?"Salvando...":selected?"Salvar alterações":"Salvar orçamento"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(true)}>{generating?"Processando...":"Salvar e baixar PDF"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false,true)}>Salvar e copiar para WhatsApp</button></div>
    {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
    <p>O PDF e o texto para WhatsApp mostram o preço à vista e as alternativas de cartão em 12x, 6x e 1x, sem totais parcelados. A taxa personalizada altera a opção correspondente quando for 12x, 6x ou 1x. Custos internos e lucro não são incluídos.</p>
    {status&&<p role="status">{status}</p>}
