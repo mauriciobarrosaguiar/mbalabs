@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import {headers} from "next/headers";
 
 export default async function manifest():Promise<MetadataRoute.Manifest> {
- if((await headers()).get("x-mba-training-only")==="1")return {name:"MBA Treinamentos em Drones Agrícolas",short_name:"MBA Treinamentos",description:"Formação em drones agrícolas e gestão de treinamentos.",start_url:"/mba-treinamentos/admin",scope:"/",display:"standalone",background_color:"#f8f7f0",theme_color:"#173e32",lang:"pt-BR",icons:[{src:"/mba-treinamentos/pwa-icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}],shortcuts:[{name:"Painel administrativo",url:"/mba-treinamentos/admin"},{name:"Site público",url:"/mba-treinamentos"}]};
+ if((await headers()).get("x-mba-training-only")==="1")return {name:"MBA AGRO DRONES",short_name:"MBA AGRO DRONES",description:"Formação em drones agrícolas e gestão de treinamentos.",start_url:"/mba-treinamentos/admin",scope:"/",display:"standalone",background_color:"#f8f7f0",theme_color:"#173e32",lang:"pt-BR",icons:[{src:"/mba-treinamentos/pwa-icon.svg",sizes:"any",type:"image/svg+xml",purpose:"any"}],shortcuts:[{name:"Painel administrativo",url:"/mba-treinamentos/admin"},{name:"Site público",url:"/mba-treinamentos"}]};
 
   return {
     name: "MBA Labs",

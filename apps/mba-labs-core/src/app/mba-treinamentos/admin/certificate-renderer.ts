@@ -12,7 +12,7 @@ export type CertificateData={
 export function certificateUrl(code:string){
  const canonical=process.env.MBA_TRAINING_PUBLIC_URL?.trim()||"https://www.mbalabs.com.br";
  const url=new URL("/mba-treinamentos/validar",canonical);
- if(url.protocol!=="https:"||url.username||url.password||!["www.mbalabs.com.br","mbalabs.com.br"].includes(url.hostname))throw Error("Endereço público inválido");
+ if(url.protocol!=="https:"||url.username||url.password||!["www.mbalabs.com.br","mbalabs.com.br","mbaagrodrones.com.br","www.mbaagrodrones.com.br"].includes(url.hostname))throw Error("Endereço público inválido");
  url.searchParams.set("codigo",code);return url.toString();
 }
 const fmt=(v:string|null)=>v?v.slice(0,10).split("-").reverse().join("/"):"—";
@@ -22,8 +22,8 @@ const cpf=(v:string|null)=>v?v.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/,"$1.$2.$
 const clean=(v:string)=>v.replace(/[\u0000-\u001f\u007f]/g," ").trim();
 export async function renderFixedCertificate(c:CertificateData,pending=false){
  const doc=await PDFDocument.create();
- doc.setTitle("MBA Treinamentos — Certificado de conclusão");
- doc.setAuthor("MBA Treinamentos em Drones Agrícolas");
+ doc.setTitle("MBA AGRO DRONES — Certificado de conclusão");
+ doc.setAuthor("MBA AGRO DRONES");
  const f=await doc.embedFont(StandardFonts.Helvetica),b=await doc.embedFont(StandardFonts.HelveticaBold),serif=await doc.embedFont(StandardFonts.TimesRomanBold);
  const logo=await doc.embedJpg(mbaLogo),photo=await doc.embedJpg(mbaPhoto),qr=await doc.embedPng(await QRCode.toDataURL(certificateUrl(c.verification_code),{width:600,margin:4,errorCorrectionLevel:"M"}));
  const W=841.89,H=595.28,sx=W/1123,sy=H/794;

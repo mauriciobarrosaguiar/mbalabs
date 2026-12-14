@@ -2,8 +2,12 @@
 export const TRAINING_HOME="/mba-treinamentos";
 export const TRAINING_ADMIN=TRAINING_HOME+"/admin";
 export function isTrainingHost(host:string|null|undefined){
- return ["mbalabs.com.br","www.mbalabs.com.br"].includes((host??"").toLowerCase().replace(/:\d+$/,""));
+ return isLegacyTrainingHost(host)||isAgroDronesHost(host);
 }
+const hostname=(host:string|null|undefined)=>(host??"").toLowerCase().replace(/:\d+$/,"");
+export function isLegacyTrainingHost(host:string|null|undefined){return ["mbalabs.com.br","www.mbalabs.com.br"].includes(hostname(host));}
+export function isAgroDronesHost(host:string|null|undefined){return ["mbaagrodrones.com.br","www.mbaagrodrones.com.br"].includes(hostname(host));}
+export function agroDronesCutoverEnabled(){try{const url=new URL(process.env.MBA_TRAINING_PUBLIC_URL??"");return url.protocol==="https:"&&isAgroDronesHost(url.hostname);}catch{return false;}}
 export function trainingRoute(path:string){
  if(path==="/" )return "home";
  if(path==="/dashboard"||path.startsWith("/dashboard/")||path==="/selecionar-app")return "admin";

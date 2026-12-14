@@ -14,14 +14,20 @@ import { getCanvaTemplate } from "./canva-template";
 import { planDescription, type PaymentData } from "./payment-plan";
 import { getProvider, getSignedContracts } from "./contract-storage";
 import SiteAdmin from "./SiteAdmin";
+import CorporateQuote, {type CorporatePrices} from "./CorporateQuote";
+function corporatePrices():CorporatePrices|null {
+ try { const p=JSON.parse(process.env.MBA_TRAINING_CORPORATE_PRICES??"null") as CorporatePrices|null;
+  return p&&[p.caar,p.packages?.["4"],p.packages?.["6"],p.packages?.["8"],p.packages?.["10"]].every(v=>Number.isSafeInteger(v)&&v>0&&v<=100000000)?p:null;
+ }catch{return null;}
+}
 export const dynamic="force-dynamic";
 export const metadata:Metadata={title:"Painel administrativo",robots:{index:false,follow:false},referrer:"no-referrer"};
 type Student=StudentDetails;
 type Session={id:string;total_hours:number;curriculum_version:number;title:string;city:string;starts_on:string;ends_on:string;capacity:number;aircraft_model:string|null};
 type Enrollment=PaymentData & {certificate_preview_code:string|null;id:string;operational_hours:number;operational_evidence:string|null;complementary_hours:number;complementary_evidence:string|null;rm:number;student_id:string;session_id:string;attendance:number|null;theory:number|null;practice:number|null;safety:boolean;approved:boolean;agreed_price_cents:number|null;payment_method:string|null;payment_installments:number|null;payment_due_on:string|null;payment_terms:string|null};
 type Certificate={id:string;enrollment_id:string;public_name:string;verification_code:string;course_title:string;status:string;issued_at:string};
-const tabs=[["inicio","Visão geral"],["alunos","Alunos"],["agenda","Agenda"],["matriculas","Matrículas e avaliações"],["contratos","Contratos"],["certificados","Certificados"],["site","Conteúdo do site"]];
-const tabIcons={inicio:LayoutDashboard,alunos:Users,agenda:CalendarDays,matriculas:GraduationCap,contratos:FileText,certificados:Award,site:Globe};
+const tabs=[["inicio","Visão geral"],["alunos","Alunos"],["agenda","Agenda"],["matriculas","Matrículas e avaliações"],["contratos","Contratos"],["certificados","Certificados"],["corporativo","Orçamentos corporativos"],["site","Conteúdo do site"]];
+const tabIcons={inicio:LayoutDashboard,alunos:Users,agenda:CalendarDays,matriculas:GraduationCap,contratos:FileText,certificados:Award,corporativo:FileText,site:Globe};
 const fmt=(s:string)=>s.slice(0,10).split("-").reverse().join("/");
 export default async function Admin({searchParams}:{searchParams:Promise<{tab?:string;view?:string;novo?:string;status?:string;student?:string;gerar?:string;editar?:string;preparado?:string;emitido?:string}>}) {
   const {db}=await requireTrainingAdmin();
@@ -48,7 +54,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
   const templateReady=tab==="certificados"?Boolean(await getCanvaTemplate(db)):false;
   const issued=new Set(certificates.map(c=>c.enrollment_id));
   return <main className={styles.panel}>
-    <aside className={styles.sidebar}><div className={styles.sidebarTitle}><small>ESPAÇO DE TRABALHO</small><strong>Gestão MBA</strong></div><nav className={styles.nav} aria-label="Menu administrativo">{tabs.map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>})}</nav><Link href="/mba-treinamentos" target="_blank" className={styles.publicLink}><ExternalLink size={16}/> Visitar site público</Link></aside>
+    <aside className={styles.sidebar}><div className={styles.sidebarTitle}><small>ESPAÇO DE TRABALHO</small><strong>MBA AGRO DRONES</strong></div><nav className={styles.nav} aria-label="Menu administrativo">{tabs.map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>})}</nav><Link href="/mba-treinamentos" target="_blank" className={styles.publicLink}><ExternalLink size={16}/> Visitar site público</Link></aside>
     <details key={tab} className={styles.mobileNavigation}><summary><Menu size={20}/><span>Menu de gestão</span><small>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</small><ChevronDown size={18}/></summary><nav className={styles.nav} aria-label="Menu administrativo">{tabs.map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>})}</nav></details>
     <div className={styles.workspace}><div className={styles.workspaceHeading}><p className={styles.kicker}>PAINEL ADMINISTRATIVO</p><h1>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</h1><p>Gerencie seus treinamentos em um só lugar.</p></div>
     {params.status==="checklist-ok"&&<p className={styles.success} role="status">Certificado finalizado com sucesso. QR Code ativo e PDF disponível.</p>}
@@ -66,6 +72,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
     {params.status==="aluno"&&<p className={styles.success} role="status">Aluno cadastrado. Escolha a turma e as condições de pagamento para gerar o contrato.</p>}
     {params.status==="pagamento-erro"&&<p className={styles.error} role="alert">Não foi possível salvar os dados. Confira os valores, datas, parcelas e vagas. Nenhuma matrícula parcial foi criada.</p>}
     {params.status==="erro"&&<p className={styles.error} role="alert">Não foi possível concluir. Confira os campos, as vagas, as avaliações e as regras de emissão.</p>}
+    {tab==="corporativo"&&<CorporateQuoteSection/>}
     {tab==="site"&&<SiteAdmin db={db} view={params.view}/>}
     {tab==="inicio"&&<><div className={styles.metrics}>{[
  {label:"Alunos",n:students.length,Icon:Users,tab:"alunos"},
@@ -83,3 +90,5 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
     {tab==="certificados"&&<section className={styles.card}><h2>Certificados emitidos ({certificates.length})</h2><p>Certificados definitivos com QR Code ativo. O registro é único por matrícula.</p>{certificates.map(c=><article key={c.id} className={styles.record}><strong>{c.public_name} • {c.status==="issued"?"Válido":"Revogado"}</strong><span>{c.course_title} • {fmt(c.issued_at)}</span><code>{c.verification_code}</code><Link href={"/mba-treinamentos/validar?codigo="+encodeURIComponent(c.verification_code)}>Consultar autenticidade</Link>{c.status==="issued"&&<><CertificateDownload id={c.id} automatic={params.emitido===c.id}/><details><summary>Revogar certificado</summary><form action={revokeCertificate} className={styles.form}><input type="hidden" name="certificate" value={c.id}/><label>Motivo da revogação<input name="reason" maxLength={300} required/></label><label className={styles.check}><input type="checkbox" name="confirm" required/> Confirmo a revogação.</label><button className={styles.danger}>Revogar registro</button></form></details></>}</article>)}{!certificates.length&&<p>Nenhum certificado emitido.</p>}</section>}
   </div></main>;
 }
+
+function CorporateQuoteSection(){const prices=corporatePrices();return prices?<CorporateQuote prices={prices}/>:<section className={styles.card}><h2>Configuração comercial</h2><p role="alert">Os valores privados dos pacotes ainda não estão configurados. Contate o administrador do ambiente.</p></section>;}

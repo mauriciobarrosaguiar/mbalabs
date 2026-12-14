@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
 import { requireTrainingAdmin } from "../../access";
 import { getCanvaTemplate, renderCanvaCertificate } from "../../canva-template";
+import { certificateUrl } from "../../certificate-renderer";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -15,9 +16,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const canonical=process.env.MBA_TRAINING_PUBLIC_URL;
   if(!canonical)return new Response("Configure a URL pública definitiva antes de gerar o PDF. O registro permanece salvo.",{status:503});
   try {
-    const verification=new URL("/mba-treinamentos/validar",canonical);
-    if(verification.protocol!=="https:"||verification.username||verification.password)throw new Error("URL inválida");
-    verification.searchParams.set("codigo",c.verification_code);
+    const verification=new URL(certificateUrl(c.verification_code));
     const total=Number(c.theory_hours)+Number(c.practice_hours);
     if(total===40||total===24){
       const template=await getCanvaTemplate(db,total);

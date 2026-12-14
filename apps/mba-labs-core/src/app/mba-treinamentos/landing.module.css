@@ -10,3 +10,27 @@
 .certificateSample>a,.certificateBack>a{display:block}.certificateBack{border:1px solid #d8c9a7;border-radius:8px;padding:10px 12px;background:#faf5e7}.certificateBack summary{font-weight:700;font-size:13px;color:#173e32;cursor:pointer}.certificateBack[open]>a{margin-top:12px}.certificateSample img{object-fit:contain}
 
 @media(min-width:901px){.moduleGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.corporateGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:24px 0}.corporatePlan{display:flex;flex-direction:column;gap:13px;background:#fffaf0;border:1px solid #d9ccb1;border-radius:12px;padding:22px;box-shadow:0 4px 14px #173e320a}.corporatePlan>svg{color:#806123}.corporatePlan>small{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#806123}.corporatePlan h3{font-size:21px;line-height:1.2;color:#173e32}.corporatePlan p{font-size:14px;line-height:1.6;flex:1}.corporatePlan>strong{font-size:16px;color:#173e32}.corporatePlan .greenButton{justify-content:center;width:100%;font-size:13px;padding:12px 9px;gap:6px}.corporatePlan .greenButton svg{flex-shrink:0}@media(max-width:1000px){.corporateGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.corporateGrid{grid-template-columns:minmax(0,1fr)}.corporatePlan{padding:18px}}
+
+
+/* Corporate savings: total team value, not individual discounts. */
+.corporateGrid{gap:18px;align-items:stretch;margin:30px 0}
+.corporatePlan{position:relative;overflow:hidden;gap:16px;padding:22px 18px;border:1px solid #d7c8a5;border-top:4px solid #b38c39;border-radius:18px;background:linear-gradient(155deg,#fffdf6,#f7f0e1);box-shadow:0 10px 24px #173e3212;transition:transform .2s,box-shadow .2s}
+.corporatePlan:hover{transform:translateY(-3px);box-shadow:0 14px 28px #173e3222}
+.corporatePlanTop{display:flex;align-items:center;gap:10px;color:#826222}
+.corporatePlanTop small{font-size:11px;letter-spacing:1.3px;font-weight:850}
+.corporatePlan h3{font-size:clamp(19px,2.1vw,25px);font-weight:850;margin:0}
+.corporateSaving{display:grid;gap:5px;padding:17px 12px;border-radius:12px;background:#173e32;color:#fffdf6}
+.corporateSaving>span{font-size:10px;letter-spacing:1.1px;font-weight:800;color:#f2d58b}
+.corporateSaving>strong{font-size:clamp(25px,2.8vw,36px);line-height:1.05;font-weight:900;letter-spacing:-.045em;white-space:nowrap;color:#fffdf6}
+.corporateSaving>small{font-size:12px;color:#e3eadf}
+.corporatePlan[data-featured="true"]{border-color:#b38c39;background:#173e32;color:#fdf6e6;box-shadow:0 12px 28px #173e3230}
+.corporatePlan[data-featured="true"] h3,.corporatePlan[data-featured="true"]>strong{color:#fffdf6}
+.corporatePlan[data-featured="true"] .corporatePlanTop{color:#f2d58b}
+.corporatePlan[data-featured="true"] p{color:#e3eadf}
+.corporatePlan[data-featured="true"] .corporateSaving{background:#f2d58b;color:#173e32}
+.corporatePlan[data-featured="true"] .corporateSaving>*{color:#173e32}
+.corporatePlan[data-featured="true"] .greenButton{background:#f2d58b;color:#173e32}
+@media(max-width:480px){.corporateGrid{gap:16px}.corporatePlan{padding:20px}.corporateSaving>strong{font-size:34px}}
+@media(prefers-reduced-motion:reduce){.corporatePlan{transition:none}.corporatePlan:hover{transform:none}}
