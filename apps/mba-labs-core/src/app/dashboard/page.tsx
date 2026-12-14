@@ -26,7 +26,7 @@ export default async function DashboardPage() {
   if (canManageTraining) {
     visibleApps.push({
       slug: "mba-treinamentos",
-      nome: "MBA Treinamentos",
+      nome: "MBA AGRO DRONES",
       descricao: "Gestão de alunos, turmas, matrículas, contratos, certificados e conteúdo do site.",
       url_path: "/mba-treinamentos/admin",
       status: "ativo",
