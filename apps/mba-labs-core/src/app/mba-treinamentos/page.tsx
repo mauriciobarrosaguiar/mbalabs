@@ -31,6 +31,19 @@ const faq=[
  ["Como posso pagar?","Consulte o valor da turma e as opções disponíveis. As condições combinadas, incluindo entrada e parcelamento quando aplicável, constarão no contrato."],
  ["Onde serão as próximas turmas?","O treinamento tem foco no Tocantins. Envie sua cidade no formulário para consultar datas, locais, disponibilidade e condições de inscrição."]
 ];
+const corporatePlans=[{n:4,title:"Essencial"},{n:6,title:"Profissional"},{n:8,title:"Empresarial"},{n:10,title:"Corporativo"}] as const;
+const individualCashCents=329700;
+function corporateSavings(n:4|6|8|10):string|null {
+  try {
+    const config=JSON.parse(process.env.MBA_TRAINING_CORPORATE_PRICES??"null");
+    const price=config?.packages?.[String(n)];
+    if(!Number.isSafeInteger(price)||price<=0||price>100000000)return null;
+    const saving=n*individualCashCents-price;
+    if(saving<=0)return null;
+    // Round down to whole reais so the public claim never overstates the saving.
+    return new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0}).format(Math.floor(saving/100));
+  } catch {return null;}
+}
 export default async function TrainingHome(){
  const {profile,media}=await publicSiteContent();
  const portrait=media.find(m=>m.category==='instrutor'&&m.kind==='image'&&m.url);
@@ -61,9 +74,15 @@ export default async function TrainingHome(){
   <section className={styles.fieldSection}><div className={styles.fieldPhoto} role="img" aria-label="Imagem ilustrativa de lavoura"/><div className={styles.fieldCopy}><p className={styles.kicker}>O JEITO MBA DE ENSINAR</p><h2>Mais que pilotar.<br/>Entender a operação.</h2><p>Segurança, planejamento e tomada de decisão fazem parte da rotina de quem trabalha com tecnologia no campo.</p><div className={styles.checks}><span><ShieldCheck/> Segurança e procedimentos operacionais</span><span><Target/> Configuração e planejamento de missões</span><span><BookOpen/> Aprendizado orientado e material didático</span><span><GraduationCap/> Avaliação teórica e prática</span></div><a className={styles.goldButton} href="#inscricao">Quero participar <ArrowRight size={19}/></a></div></section>
   <section className={styles.section} id="publico"><div className={styles.sectionHead}><div><p className={styles.label}>PARA QUEM É</p><h2>Seu próximo passo<br/> no agronegócio.</h2></div><p>Para quem deseja conhecer a tecnologia dos drones agrícolas, iniciar uma nova trajetória ou aprimorar conhecimentos.</p></div><div className={styles.audienceGrid}>{audiences.map(a=><article className={styles.audience} key={a.title}><a.icon size={28} strokeWidth={1.7}/><h3>{a.title}</h3><p>{a.detail}</p></article>)}</div></section>
   <section className={styles.section} id="empresas">
-   <div className={styles.sectionHead}><div><p className={styles.label}>MBA TREINAMENTOS IN COMPANY</p><h2>Capacite sua equipe<br/> dentro da sua fazenda.</h2></div><p>Treinamento exclusivo para fazendas, empresas agrícolas, cooperativas e prestadores de serviços. Turmas fechadas com teoria, prática supervisionada e certificação individual conforme os critérios do curso.</p></div>
-   <div className={styles.corporateGrid}>{[{n:4,title:"Essencial"},{n:6,title:"Profissional"},{n:8,title:"Empresarial"},{n:10,title:"Corporativo"}].map(({n,title})=><article className={styles.corporatePlan} key={n}><Users size={28} strokeWidth={1.7}/><small>{title.toUpperCase()}</small><h3>Até {n} participantes</h3><p>Turma exclusiva para sua equipe. Opção de formação com CAAR mediante confirmação.</p><strong>Preço sob consulta</strong><a className={styles.greenButton} href={contactUrl("Olá! Gostaria de solicitar uma proposta de treinamento corporativo MBA In Company para até "+n+" participantes.")}>Solicitar orçamento <ArrowRight size={17}/></a></article>)}</div>
-   <p className={styles.small}>O orçamento considera o pacote contratado, os participantes do CAAR e as despesas de deslocamento, hospedagem e alimentação. Para equipes maiores, consulte condições personalizadas.</p>
+   <div className={styles.sectionHead}><div><p className={styles.label}>MBA TREINAMENTOS IN COMPANY</p><h2>Capacite sua equipe.<br/> Economize em grande escala.</h2></div><p>Treinamento exclusivo para fazendas, empresas agrícolas, cooperativas e prestadores de serviços. Turmas fechadas com teoria, prática supervisionada e certificação individual.</p></div>
+   <div className={styles.corporateGrid}>{corporatePlans.map(({n,title})=>{const savings=corporateSavings(n);return <article className={styles.corporatePlan} key={n} data-featured={n===10}>
+    <div className={styles.corporatePlanTop}><Users size={25} strokeWidth={1.8}/><small>{title.toUpperCase()}</small></div>
+    <h3>Até {n} participantes</h3>
+    {savings?<div className={styles.corporateSaving}><span>ECONOMIA DE ATÉ</span><strong>{savings}</strong><small>no total da sua equipe</small></div>:<div className={styles.corporateSaving}><span>VANTAGEM PARA SUA EQUIPE</span><strong>Turma fechada</strong><small>Consulte as condições</small></div>}
+    <p>Treinamento exclusivo na sua propriedade, com aulas teóricas e práticas. Opção de formação com CAAR.</p>
+    <strong>Preço sob consulta</strong><a className={styles.greenButton} href={contactUrl("Olá! Gostaria de solicitar uma proposta de treinamento corporativo MBA In Company para até "+n+" participantes.")}>Solicitar proposta <ArrowRight size={17}/></a>
+   </article>})}</div>
+   <p className={styles.small}>Economia estimada para turma completa, comparada à contratação individual do curso de pilotagem à vista (R$ 3.297 por participante), antes de CAAR, deslocamento, hospedagem e alimentação. Condições finais sob consulta. Para equipes maiores, solicite uma proposta personalizada.</p>
   </section>
   <section className={styles.instructorSection} id="instrutor">{portrait?.url?<img className={styles.portrait} src={portrait.url} alt={profile.instructor_name} loading="lazy" style={{objectFit:portrait.image_fit,objectPosition:portrait.image_x+"% "+portrait.image_y+"%"}}/>:<div className={styles.instructorBadge}><GraduationCap size={66} strokeWidth={1.25}/><span>MBA</span><small>FORMAÇÃO E CAMPO</small></div>}<div className={styles.instructorCopy}><p className={styles.label}>CONHEÇA SEU INSTRUTOR</p><h2>{profile.instructor_name}</h2><p className={styles.biography}>{profile.biography}</p><div className={styles.credentials}>{profile.credentials.split("\n").map(s=>s.trim()).filter(Boolean).map((s,i)=><span key={i}>{s}</span>)}</div></div></section>
   {gallery.length>0&&<section className={styles.section} id="galeria"><div className={styles.sectionHead}><div><p className={styles.label}>NA PRÁTICA</p><h2>Experiências reais em campo.</h2></div><p>Conheça registros das aulas, turmas e operações compartilhados pela MBA.</p></div><div className={styles.gallery}>{gallery.map(m=><article key={m.id} className={styles.galleryItem}>{m.kind==="image"&&m.url?<a href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt={m.title} loading="lazy" style={{objectFit:m.image_fit,objectPosition:m.image_x+"% "+m.image_y+"%"}}/></a>:m.kind==="video"&&m.url?<video src={m.url} controls preload="metadata" playsInline aria-label={m.title}/>:m.youtube_id?<iframe src={"https://www.youtube-nocookie.com/embed/"+m.youtube_id} title={m.title} loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>:null}<div><small>{m.category==="turmas"?"ALUNOS E TURMAS":"OPERAÇÕES EM CAMPO"}</small><h3>{m.title}</h3>{m.caption&&<p>{m.caption}</p>}</div></article>)}</div></section>}
