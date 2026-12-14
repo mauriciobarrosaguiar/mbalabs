@@ -42,8 +42,8 @@ const makeSample=unstable_cache(async(face:string)=>{
  const doc=await PDFDocument.load(bytes,{updateMetadata:false});
  const front=face==="frente",image=artwork(doc,front?0:1);
  const t=(value:string,x:number,y:number,size:number,strong=false,center=false)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" font-weight="'+(strong?700:400)+'" text-anchor="'+(center?"middle":"start")+'">'+esc(value)+'</text>';
- const brandX=front?276:450,brandY=front?95:87;
- const brand='<rect x="'+(brandX-100)+'" y="'+(brandY-10)+'" width="200" height="12" fill="#f7eed8"/>'+t("AGRO DRONES",brandX,brandY,11,true,true);
+ const brandX=front?276:450,brandY=front?97:89,brandWidth=front?192:177;
+ const brand='<rect x="'+(brandX-brandWidth/2)+'" y="'+(brandY-8)+'" width=""+brandWidth+"" height="10" fill="#fdedd5"/>'+t("AGRO DRONES",brandX,brandY,9,true,true);
  let overlay=brand;
  if(front){
   overlay+=t("Certifico que",276,229,15,false,true)+t("NOME DO ALUNO",276,262,26,true,true)+t("concluiu com aproveitamento o curso de",276,282,13,false,true);
