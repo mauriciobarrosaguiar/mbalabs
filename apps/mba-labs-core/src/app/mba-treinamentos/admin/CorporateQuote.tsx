@@ -25,6 +25,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const [phone,setPhone]=useState("");
  const [address,setAddress]=useState("");
  const [validity,setValidity]=useState("15");
+ const [observations,setObservations]=useState("");
  const [generating,setGenerating]=useState(false);
  const [caar,setCaar]=useState("4");
  const [travel,setTravel]=useState("0");
@@ -50,16 +51,19 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const gross=Math.ceil(balance*10000/(10000-bps));
  const total=upfront+gross;
  const payment=balance===0?"Quitado pela entrada no Pix":method==="pix"?money(balance)+" no Pix":installments(gross,n)+" no cartão";
+ // Equal advertised installments, rounded up to the cent so the fee is covered.
+ const cardOffers=[12,6,1].map(n=>{const rate=custom&&validRate&&Number(customN)===n?bps:options.find(o=>o.n===n)!.bps;return {n,amount:Math.ceil(balance*10000/((10000-rate)*n))};});
+ const cardLines=balance>0?cardOffers.map(o=>o.n+"x de "+money(o.amount)):[];
  const costKnown=count===0||caarCost.trim()!=="";
  const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
- const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),"Pagamento do saldo: "+payment,"Acréscimo do cartão: "+money(gross-balance),"Valor total da proposta: "+money(total),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
+ const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
  async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
  async function downloadPdf(){
   if(generating||!validRate||!company.trim())return;
   setGenerating(true);setStatus("");
   try{
    const {generateCorporatePdf}=await import("./corporate-pdf");
-   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,entry:upfront,cardFee:gross-balance,total,payment});
+   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,entry:upfront,cardOffers,observations});
    setStatus("PDF gerado. Confira o arquivo na pasta de downloads.");
   }catch{setStatus("Não foi possível gerar o PDF. Revise os dados e tente novamente.");}
   finally{setGenerating(false);}
@@ -90,6 +94,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
     <label>Entrada no Pix (opcional)<input type="number" min="0" max={net/100} step=".01" value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>setEntry(priceText(upfront))}/></label>
     <label>Forma de pagamento do saldo<select value={method} onChange={e=>{setMethod(e.target.value);setStatus("");}}><option value="pix">Pix — sem acréscimo</option>{options.map(o=><option key={o.n} value={o.n}>Cartão {o.n}x — {(o.bps/100).toFixed(2).replace(".",",")}%</option>)}<option value="custom">Cartão — taxa personalizada</option></select></label>
     {custom&&<><label>Quantidade de parcelas<input type="number" min="1" max="12" step="1" value={customN} onChange={e=>setCustomN(e.target.value)}/></label><label>Taxa descontada pela maquininha (%)<input inputMode="decimal" value={customRate} onChange={e=>setCustomRate(e.target.value)} placeholder="Ex.: 18,29"/></label></>}
+    <label className={styles.full}>Observações da proposta (opcional)<textarea rows={4} maxLength={2000} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Datas, condições negociadas, responsabilidades da empresa ou informações complementares."/></label>
     <p className={styles.full}>Referência InfinitePay informada pela MBA. Para outra maquininha ou número de parcelas, confirme a taxa e use a opção personalizada. A taxa é repassada somente sobre o saldo pago no cartão.</p>
    </div>
   </section>
@@ -100,7 +105,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
    <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating} onClick={downloadPdf}>{generating?"Gerando PDF...":"Emitir orçamento em PDF"}</button><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
    {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
-   <p>O PDF contém apenas as condições comerciais para o cliente. Custos internos e lucro não são incluídos.</p>
+   <p>O PDF e o texto para WhatsApp mostram o preço à vista e as alternativas de cartão em 12x, 6x e 1x, sem totais parcelados. A taxa personalizada altera a opção correspondente quando for 12x, 6x ou 1x. Custos internos e lucro não são incluídos.</p>
    {status&&<p role="status">{status}</p>}
    {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
   </section>
