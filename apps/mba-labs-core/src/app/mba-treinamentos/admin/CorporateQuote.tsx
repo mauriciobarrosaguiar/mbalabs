@@ -19,6 +19,13 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const [plan,setPlan]=useState<Plan>("4");
  const [company,setCompany]=useState("");
  const [city,setCity]=useState("");
+ const [documentId,setDocumentId]=useState("");
+ const [contact,setContact]=useState("");
+ const [email,setEmail]=useState("");
+ const [phone,setPhone]=useState("");
+ const [address,setAddress]=useState("");
+ const [validity,setValidity]=useState("15");
+ const [generating,setGenerating]=useState(false);
  const [caar,setCaar]=useState("4");
  const [travel,setTravel]=useState("0");
  const [hotel,setHotel]=useState("0");
@@ -45,8 +52,18 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const payment=balance===0?"Quitado pela entrada no Pix":method==="pix"?money(balance)+" no Pix":installments(gross,n)+" no cartão";
  const costKnown=count===0||caarCost.trim()!=="";
  const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
- const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),"Pagamento do saldo: "+payment,"Acréscimo do cartão: "+money(gross-balance),"Valor total da proposta: "+money(total),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
+ const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),"Pagamento do saldo: "+payment,"Acréscimo do cartão: "+money(gross-balance),"Valor total da proposta: "+money(total),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
  async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
+ async function downloadPdf(){
+  if(generating||!validRate||!company.trim())return;
+  setGenerating(true);setStatus("");
+  try{
+   const {generateCorporatePdf}=await import("./corporate-pdf");
+   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,entry:upfront,cardFee:gross-balance,total,payment});
+   setStatus("PDF gerado. Confira o arquivo na pasta de downloads.");
+  }catch{setStatus("Não foi possível gerar o PDF. Revise os dados e tente novamente.");}
+  finally{setGenerating(false);}
+ }
  function changePlan(value:Plan){setPlan(value);setCaar(value);setStatus("");}
  return <>
   <section className={styles.card}>
@@ -55,7 +72,14 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
     {plans.map(p=><button key={p} type="button" aria-pressed={p===plan} onClick={()=>changePlan(p)}><span>Até {p} alunos</span><strong>{money(prices.packages[p])}</strong></button>)}
    </div>
    <div className={styles.form}>
-    <label>Fazenda ou empresa (opcional)<input value={company} maxLength={180} onChange={e=>setCompany(e.target.value)} placeholder="Nome do cliente"/></label>
+    <h3 className={styles.full}>Dados da empresa contratante</h3>
+    <label>Razão social / nome da fazenda<input value={company} maxLength={180} onChange={e=>setCompany(e.target.value)} placeholder="Obrigatório para emitir PDF"/></label>
+    <label>CNPJ / CPF (opcional)<input value={documentId} maxLength={24} onChange={e=>setDocumentId(e.target.value)} placeholder="00.000.000/0000-00"/></label>
+    <label>Responsável / contato (opcional)<input value={contact} maxLength={150} onChange={e=>setContact(e.target.value)}/></label>
+    <label>E-mail (opcional)<input type="email" value={email} maxLength={180} onChange={e=>setEmail(e.target.value)}/></label>
+    <label>Telefone / WhatsApp (opcional)<input type="tel" value={phone} maxLength={40} onChange={e=>setPhone(e.target.value)}/></label>
+    <label>Endereço da empresa (opcional)<input value={address} maxLength={220} onChange={e=>setAddress(e.target.value)}/></label>
+    <label>Validade da proposta (dias)<input type="number" min="1" max="90" step="1" value={validity} onChange={e=>setValidity(e.target.value)} onBlur={()=>setValidity(String(Math.max(1,Math.min(90,Math.floor(Number(validity)||15)))))}/></label>
     <label>Município / UF (opcional)<input value={city} maxLength={120} onChange={e=>setCity(e.target.value)} placeholder="Local do treinamento"/></label>
     <label>Participantes do CAAR — {money(prices.caar)} por pessoa<input type="number" min="0" max={plan} step="1" value={caar} onChange={e=>setCaar(e.target.value)} onBlur={()=>setCaar(String(count))}/></label>
     <h3 className={styles.full}>Despesas logísticas</h3>
@@ -74,7 +98,9 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
    <dl className={quoteStyles.breakdown}><dt>Treinamento</dt><dd>{money(base)}</dd><dt>CAAR ({count} pessoas)</dt><dd>{money(caarTotal)}</dd><dt>Logística</dt><dd>{money(logistics)}</dd><dt>Valor de referência no Pix</dt><dd>{money(net)}</dd><dt>Entrada no Pix</dt><dd>{money(upfront)}</dd>{validRate&&<><dt>Acréscimo do cartão</dt><dd>{money(gross-balance)}</dd></>}</dl>
    {validRate?<div className={quoteStyles.total} aria-live="polite"><small>Valor final para o cliente</small><strong>{money(total)}</strong><span>{payment}</span><small>Recebimento após taxa do cartão: {money(net)} (antes dos demais custos).</small></div>:<p role="alert">Informe uma taxa válida entre 0 e 99,99%.</p>}
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
-   <div className={styles.form}><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
+   <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating} onClick={downloadPdf}>{generating?"Gerando PDF...":"Emitir orçamento em PDF"}</button><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
+   {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
+   <p>O PDF contém apenas as condições comerciais para o cliente. Custos internos e lucro não são incluídos.</p>
    {status&&<p role="status">{status}</p>}
    {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
   </section>
