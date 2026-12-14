@@ -20,7 +20,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  if((await headers()).get("x-mba-training-only")==="1")return {title:"Entrar | MBA Treinamentos"};
+  if((await headers()).get("x-mba-training-only")==="1")return {title:"Entrar | MBA AGRO DRONES"};
   const params = await searchParams;
   const appParam = Array.isArray(params.app) ? params.app[0] : params.app;
   const nextPath = safeNextPath(params.next);
