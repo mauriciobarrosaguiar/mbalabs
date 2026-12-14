@@ -1,0 +1,86 @@
+"use client";
+import {useState} from "react";
+import {money} from "./payment-plan";
+import styles from "./admin.module.css";
+import quoteStyles from "./corporate.module.css";
+
+export type CorporatePrices={packages:Record<"4"|"6"|"8"|"10",number>;caar:number};
+type Plan=keyof CorporatePrices["packages"];
+const plans:Plan[]=["4","6","8","10"];
+const options=[{n:1,bps:549},{n:3,bps:1199},{n:6,bps:1399},{n:12,bps:1829}];
+const cents=(s:string)=>Math.min(100000000,Math.max(0,Math.round((Number(s)||0)*100)));
+const priceText=(v:number)=>(v/100).toFixed(2);
+function installments(total:number,n:number){
+ const low=Math.floor(total/n),rest=total%n;
+ if(!rest)return n+"x de "+money(low);
+ return (n-rest)+"x de "+money(low)+" + "+rest+"x de "+money(low+1);
+}
+export default function CorporateQuote({prices}:{prices:CorporatePrices}){
+ const [plan,setPlan]=useState<Plan>("4");
+ const [company,setCompany]=useState("");
+ const [city,setCity]=useState("");
+ const [caar,setCaar]=useState("4");
+ const [travel,setTravel]=useState("0");
+ const [hotel,setHotel]=useState("0");
+ const [food,setFood]=useState("0");
+ const [entry,setEntry]=useState("0");
+ const [method,setMethod]=useState("pix");
+ const [customN,setCustomN]=useState("2");
+ const [customRate,setCustomRate]=useState("");
+ const [status,setStatus]=useState("");
+ const [rental,setRental]=useState("0");
+ const [caarCost,setCaarCost]=useState("");
+ const [other,setOther]=useState("0");
+ const count=Math.max(0,Math.min(Number(plan),Math.floor(Number(caar)||0)));
+ const base=prices.packages[plan],caarTotal=count*prices.caar,logistics=cents(travel)+cents(hotel)+cents(food);
+ const net=base+caarTotal+logistics;
+ const upfront=Math.min(net,cents(entry)),balance=net-upfront;
+ const custom=method==="custom";
+ const n=custom?Math.max(1,Math.min(12,Math.floor(Number(customN)||1))):Number(method)||1;
+ const rawRate=Number(customRate.replace(",","."));
+ const validRate=!custom||(customRate.trim()!==""&&Number.isFinite(rawRate)&&rawRate>=0&&rawRate<100);
+ const bps=method==="pix"?0:custom?Math.min(9999,Math.max(0,Math.round(rawRate*100)||0)):options.find(o=>o.n===n)?.bps??0;
+ const gross=Math.ceil(balance*10000/(10000-bps));
+ const total=upfront+gross;
+ const payment=balance===0?"Quitado pela entrada no Pix":method==="pix"?money(balance)+" no Pix":installments(gross,n)+" no cartão";
+ const costKnown=count===0||caarCost.trim()!=="";
+ const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
+ const lines=["MBA TREINAMENTOS — IN COMPANY",company&&"Contratante: "+company,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),"Pagamento do saldo: "+payment,"Acréscimo do cartão: "+money(gross-balance),"Valor total da proposta: "+money(total),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
+ async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
+ function changePlan(value:Plan){setPlan(value);setCaar(value);setStatus("");}
+ return <>
+  <section className={styles.card}>
+   <h2>Calculadora de treinamento corporativo</h2><p>Escolha o pacote e informe somente as despesas. O preço do treinamento permanece fixo; o CAAR é calculado por participante.</p>
+   <div className={quoteStyles.plans} role="group" aria-label="Pacote de treinamento">
+    {plans.map(p=><button key={p} type="button" aria-pressed={p===plan} onClick={()=>changePlan(p)}><span>Até {p} alunos</span><strong>{money(prices.packages[p])}</strong></button>)}
+   </div>
+   <div className={styles.form}>
+    <label>Fazenda ou empresa (opcional)<input value={company} maxLength={180} onChange={e=>setCompany(e.target.value)} placeholder="Nome do cliente"/></label>
+    <label>Município / UF (opcional)<input value={city} maxLength={120} onChange={e=>setCity(e.target.value)} placeholder="Local do treinamento"/></label>
+    <label>Participantes do CAAR — {money(prices.caar)} por pessoa<input type="number" min="0" max={plan} step="1" value={caar} onChange={e=>setCaar(e.target.value)} onBlur={()=>setCaar(String(count))}/></label>
+    <h3 className={styles.full}>Despesas logísticas</h3>
+    <label>Deslocamento (R$)<input type="number" min="0" step=".01" value={travel} onChange={e=>setTravel(e.target.value)}/></label>
+    <label>Hospedagem (R$)<input type="number" min="0" step=".01" value={hotel} onChange={e=>setHotel(e.target.value)}/></label>
+    <label>Alimentação (R$)<input type="number" min="0" step=".01" value={food} onChange={e=>setFood(e.target.value)}/></label>
+    <h3 className={styles.full}>Pagamento</h3>
+    <label>Entrada no Pix (opcional)<input type="number" min="0" max={net/100} step=".01" value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>setEntry(priceText(upfront))}/></label>
+    <label>Forma de pagamento do saldo<select value={method} onChange={e=>{setMethod(e.target.value);setStatus("");}}><option value="pix">Pix — sem acréscimo</option>{options.map(o=><option key={o.n} value={o.n}>Cartão {o.n}x — {(o.bps/100).toFixed(2).replace(".",",")}%</option>)}<option value="custom">Cartão — taxa personalizada</option></select></label>
+    {custom&&<><label>Quantidade de parcelas<input type="number" min="1" max="12" step="1" value={customN} onChange={e=>setCustomN(e.target.value)}/></label><label>Taxa descontada pela maquininha (%)<input inputMode="decimal" value={customRate} onChange={e=>setCustomRate(e.target.value)} placeholder="Ex.: 18,29"/></label></>}
+    <p className={styles.full}>Referência InfinitePay informada pela MBA. Para outra maquininha ou número de parcelas, confirme a taxa e use a opção personalizada. A taxa é repassada somente sobre o saldo pago no cartão.</p>
+   </div>
+  </section>
+  <section className={styles.card}>
+   <h2>Resumo da proposta</h2>
+   <dl className={quoteStyles.breakdown}><dt>Treinamento</dt><dd>{money(base)}</dd><dt>CAAR ({count} pessoas)</dt><dd>{money(caarTotal)}</dd><dt>Logística</dt><dd>{money(logistics)}</dd><dt>Valor de referência no Pix</dt><dd>{money(net)}</dd><dt>Entrada no Pix</dt><dd>{money(upfront)}</dd>{validRate&&<><dt>Acréscimo do cartão</dt><dd>{money(gross-balance)}</dd></>}</dl>
+   {validRate?<div className={quoteStyles.total} aria-live="polite"><small>Valor final para o cliente</small><strong>{money(total)}</strong><span>{payment}</span><small>Recebimento após taxa do cartão: {money(net)} (antes dos demais custos).</small></div>:<p role="alert">Informe uma taxa válida entre 0 e 99,99%.</p>}
+   <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
+   <div className={styles.form}><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
+   {status&&<p role="status">{status}</p>}
+   {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
+  </section>
+  <section className={styles.card}><h2>Controle interno — não enviado ao cliente</h2><p>Estime o resultado antes dos impostos, considerando que a logística seja integralmente reembolsada.</p>
+    <div className={styles.form}><label>Aluguel do drone (R$)<input type="number" min="0" step=".01" value={rental} onChange={e=>setRental(e.target.value)}/></label><label>Custo real do CAAR por aluno (R$)<input type="number" min="0" step=".01" value={caarCost} onChange={e=>setCaarCost(e.target.value)} placeholder="Informe o custo do parceiro"/></label><label>Outros custos (R$)<input type="number" min="0" step=".01" value={other} onChange={e=>setOther(e.target.value)}/></label></div>
+    {costKnown?<div className={quoteStyles.internal}><span>Resultado estimado antes de impostos</span><strong>{money(margin)}</strong></div>:<p>Informe o custo real do CAAR para calcular o resultado.</p>}
+  </section>
+ </>;
+}
