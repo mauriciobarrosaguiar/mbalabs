@@ -22,6 +22,14 @@ export function proxy(request:NextRequest){
  if(isTrainingHost(host)&&(!cutover||isAgroDronesHost(host))){
   requestHeaders.set("x-mba-training-only","1");
   if(isAgroDronesHost(host)){
+   // Next.js emits the root file-based favicon for all pages. Serve the
+   // Agro Drones asset only on its official host, including the default
+   // iOS discovery paths. MBA Labs retains its original files.
+   const brandAssets:Record<string,string>={"/favicon.ico":"favicon.ico","/apple-icon":"apple-touch.png","/apple-icon.png":"apple-touch.png","/apple-touch-icon.png":"apple-touch.png","/apple-touch-icon-precomposed.png":"apple-touch.png"};
+   if(readOnly&&Object.prototype.hasOwnProperty.call(brandAssets,path)){
+    const url=request.nextUrl.clone();url.pathname=TRAINING_HOME+"/brand-v2/"+brandAssets[path];url.search="";
+    return NextResponse.rewrite(url,{request:{headers:requestHeaders},headers:{"Cache-Control":"public, max-age=3600"}});
+   }
    if(path==="/api/cotacoes/backup/supabase")return NextResponse.json({error:"Sistema indisponível neste domínio."},{status:410,headers:{"Cache-Control":"no-store"}});
    if(readOnly&&["/","/admin","/validar"].includes(path)){
     const url=request.nextUrl.clone();
