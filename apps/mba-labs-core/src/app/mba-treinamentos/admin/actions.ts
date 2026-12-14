@@ -147,6 +147,18 @@ export async function issueCertificate(form:FormData) {
  }catch{redirect(panel+"?tab=certificados&status=erro");}
  revalidatePath(panel);redirect(panel+"?tab=certificados&status=ok&emitido="+encodeURIComponent(id));
 }
+export async function reissueCertificate(form:FormData){
+ const {db,userId}=await requireTrainingAdmin();
+ let id="";
+ try{
+  if(form.get("confirm")!=="on")throw Error("Confirmação obrigatória");
+  const {data,error}=await db.rpc("mba_training_reissue",{p_certificate:uuid(form,"certificate"),p_actor:userId});
+  if(error||typeof data!=="string")throw Error("Reemissão indisponível");
+  id=data;
+ }catch{redirect(panel+"?tab=certificados&status=reemissao-erro");}
+ revalidatePath(panel);
+ redirect(panel+"?tab=certificados&status=reemissao-ok&emitido="+encodeURIComponent(id));
+}
 export async function revokeCertificate(form:FormData) {
   await perform(async ({db,userId})=>{
     if(form.get("confirm")!=="on") throw new Error("invalid");
