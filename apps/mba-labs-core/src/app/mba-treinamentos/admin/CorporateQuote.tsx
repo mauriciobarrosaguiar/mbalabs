@@ -1,5 +1,7 @@
 "use client";
-import {useState} from "react";
+import {useEffect,useState} from "react";
+import {listCorporateQuotes,readCorporateQuote,readCorporateQuotePdf,saveCorporateQuote} from "./corporate-history-actions";
+import {quoteReference,quoteSnapshotSchema,type QuoteSnapshot,type QuoteSummary} from "./corporate-history-model";
 import {money} from "./payment-plan";
 import {corporateSavings,individualCashPrice} from "./corporate-savings";
 import styles from "./admin.module.css";
@@ -8,7 +10,7 @@ import quoteStyles from "./corporate.module.css";
 export type CorporatePrices={packages:Record<"4"|"6"|"8"|"10",number>;caar:number};
 type Plan=keyof CorporatePrices["packages"];
 const plans:Plan[]=["4","6","8","10"];
-const options=[{n:1,bps:549},{n:3,bps:1199},{n:6,bps:1399},{n:12,bps:1829}];
+const defaultOptions=[{n:1,bps:549},{n:3,bps:1199},{n:6,bps:1399},{n:12,bps:1829}];
 const cents=(s:string)=>Math.min(100000000,Math.max(0,Math.round((Number(s)||0)*100)));
 const priceText=(v:number)=>(v/100).toFixed(2);
 function installments(total:number,n:number){
@@ -16,7 +18,19 @@ function installments(total:number,n:number){
  if(!rest)return n+"x de "+money(low);
  return (n-rest)+"x de "+money(low)+" + "+rest+"x de "+money(low+1);
 }
-export default function CorporateQuote({prices}:{prices:CorporatePrices}){
+export default function CorporateQuote({prices:currentPrices}:{prices:CorporatePrices}){
+ const [prices,setPrices]=useState(currentPrices);
+ const [options,setOptions]=useState(defaultOptions);
+ const [referencePrice,setReferencePrice]=useState(individualCashPrice);
+ const [selected,setSelected]=useState<QuoteSummary|null>(null);
+ const [savedFingerprint,setSavedFingerprint]=useState("");
+ const [history,setHistory]=useState<QuoteSummary[]>([]);
+ const [historyPage,setHistoryPage]=useState(0);
+ const [hasMore,setHasMore]=useState(false);
+ const [search,setSearch]=useState("");
+ const [activeSearch,setActiveSearch]=useState("");
+ const [historyError,setHistoryError]=useState("");
+ const [historyBusy,setHistoryBusy]=useState(false);
  const [plan,setPlan]=useState<Plan>("4");
  const [company,setCompany]=useState("");
  const [city,setCity]=useState("");
@@ -45,7 +59,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const count=Math.max(0,Math.min(participants,Math.floor(Number(caar)||0)));
  const base=prices.packages[plan],caarTotal=count*prices.caar,logistics=cents(travel)+cents(hotel)+cents(food);
  const net=base+caarTotal+logistics;
- const savings=corporateSavings(net,participants);
+ const savings=corporateSavings(net,participants,referencePrice);
  const upfront=Math.min(net,cents(entry)),balance=net-upfront;
  const custom=method==="custom";
  const n=custom?Math.max(1,Math.min(12,Math.floor(Number(customN)||1))):Number(method)||1;
@@ -60,22 +74,76 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const cardLines=balance>0?cardOffers.map(o=>o.n+"x de "+money(o.amount)):[];
  const costKnown=count===0||caarCost.trim()!=="";
  const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
- const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),"Participantes considerados: "+participants,"Investimento médio por pessoa à vista: "+money(savings.perPerson),savings.hasSavings&&"Economia média por pessoa: "+money(savings.savingsPerPerson),savings.hasSavings&&"Economia total da equipe: "+money(savings.savingsTotal),"Comparação com o curso avulso à vista de "+money(individualCashPrice)+" por pessoa; proposta inclui CAAR contratado e logística.",upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
- async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
- async function downloadPdf(){
-  if(generating||!validRate||!company.trim())return;
+ const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),"Participantes considerados: "+participants,"Investimento médio por pessoa à vista: "+money(savings.perPerson),savings.hasSavings&&"Economia média por pessoa: "+money(savings.savingsPerPerson),savings.hasSavings&&"Economia total da equipe: "+money(savings.savingsTotal),"Comparação com o curso avulso à vista de "+money(referencePrice)+" por pessoa; proposta inclui CAAR contratado e logística.",upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
+ async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Orçamento salvo e proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Orçamento salvo. Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
+ function snapshot():QuoteSnapshot {
+  return quoteSnapshotSchema.parse({form:{plan,company,city,documentId,contact,email,phone,address,validity:String(Math.max(1,Math.min(90,Math.floor(Number(validity)||15)))),observations,caar:String(count),team:String(participants),travel:priceText(cents(travel)),hotel:priceText(cents(hotel)),food:priceText(cents(food)),entry:priceText(upfront),method,customN:String(Math.max(1,Math.min(12,Math.floor(Number(customN)||1)))),customRate,rental:priceText(cents(rental)),caarCost:caarCost.trim()?priceText(cents(caarCost)):"",other:priceText(cents(other))},prices,rates:options,referencePrice});
+ }
+ function dirty(){try{return JSON.stringify(snapshot())!==savedFingerprint;}catch{return !!company.trim();}}
+ async function refreshHistory(page=0,term=""){
+  setHistoryBusy(true);setHistoryError("");
+  try{const result=await listCorporateQuotes(page,term);setHistory(result.items);setHasMore(result.hasMore);setHistoryPage(page);setActiveSearch(term);}
+  catch{setHistoryError("Não foi possível carregar o histórico. Tente novamente.");}
+  finally{setHistoryBusy(false);}
+ }
+ useEffect(()=>{void refreshHistory(0,"");},[]);
+ async function openQuote(item:QuoteSummary){
+  if(generating||historyBusy)return;
+  if(company.trim()&&dirty()&&!window.confirm("Descartar as alterações ainda não salvas?"))return;
+  setHistoryBusy(true);setHistoryError("");
+  try{const {summary,snapshot:s}=await readCorporateQuote(item.quote_id,item.revision);const f=s.form;
+   setPlan(f.plan);setCompany(f.company);setCity(f.city);setDocumentId(f.documentId);setContact(f.contact);setEmail(f.email);setPhone(f.phone);setAddress(f.address);setValidity(f.validity);setObservations(f.observations);setCaar(f.caar);setTeam(f.team);setTravel(f.travel);setHotel(f.hotel);setFood(f.food);setEntry(f.entry);setMethod(f.method);setCustomN(f.customN);setCustomRate(f.customRate);setRental(f.rental);setCaarCost(f.caarCost);setOther(f.other);
+   setPrices(s.prices);setOptions(s.rates);setReferencePrice(s.referencePrice);setSelected(summary);setSavedFingerprint(JSON.stringify(s));setStatus("Orçamento carregado. Ao salvar alterações, será criada uma nova versão.");
+   document.getElementById("corporate-quote-editor")?.scrollIntoView({behavior:"smooth",block:"start"});
+  }catch{setHistoryError("Não foi possível abrir este orçamento.");}
+  finally{setHistoryBusy(false);}
+ }
+ function newQuote(){
+  if(generating||historyBusy)return;
+  if(company.trim()&&dirty()&&!window.confirm("Descartar as alterações ainda não salvas?"))return;
+  setPlan("4");setCompany("");setCity("");setDocumentId("");setContact("");setEmail("");setPhone("");setAddress("");setValidity("15");setObservations("");setCaar("4");setTeam("4");setTravel("0");setHotel("0");setFood("0");setEntry("0");setMethod("pix");setCustomN("2");setCustomRate("");setRental("0");setCaarCost("");setOther("0");
+  setPrices(currentPrices);setOptions(defaultOptions);setReferencePrice(individualCashPrice);setSelected(null);setSavedFingerprint("");setStatus("");document.getElementById("corporate-quote-editor")?.scrollIntoView({behavior:"smooth",block:"start"});
+ }
+ async function downloadStored(item:QuoteSummary){
+  if(historyBusy||generating)return;
+  setHistoryBusy(true);setHistoryError("");
+  try{const result=await readCorporateQuotePdf(item.quote_id,item.revision);const {downloadCorporatePdf}=await import("./corporate-pdf");downloadCorporatePdf(result.base64,result.reference);}
+  catch{setHistoryError("Não foi possível baixar o PDF salvo.");}
+  finally{setHistoryBusy(false);}
+ }
+ async function saveQuote(download:boolean,copyAfter=false){
+  if(generating||historyBusy||!validRate||!company.trim())return;
   setGenerating(true);setStatus("");
   try{
-   const {generateCorporatePdf}=await import("./corporate-pdf");
-   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,participants,entry:upfront,cardOffers,observations});
-   setStatus("PDF gerado. Confira o arquivo na pasta de downloads.");
-  }catch{setStatus("Não foi possível gerar o PDF. Revise os dados e tente novamente.");}
+   const data=snapshot();
+   const {generateCorporatePdf,downloadCorporatePdf}=await import("./corporate-pdf");
+   if(selected&&JSON.stringify(data)===savedFingerprint){
+    if(download){const existing=await readCorporateQuotePdf(selected.quote_id,selected.revision);downloadCorporatePdf(existing.base64,existing.reference);}
+    if(copyAfter)await copy();else setStatus(download?"PDF original baixado.":"Orçamento já está salvo, sem alterações.");return;
+   }
+   const id=selected?.quote_id??crypto.randomUUID(),previous=selected?.revision??0,issuedAt=new Date().toISOString(),reference=quoteReference(id,previous+1,issuedAt);
+   const pdf=await generateCorporatePdf({reference,issuedAt,referencePrice,company,document:documentId,contact,email,phone,address,city,validity:Number(data.form.validity),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,participants,entry:upfront,cardOffers,observations});
+   const result=await saveCorporateQuote({id,previous,issuedAt,snapshot:data,pdf});
+   if(!result.ok){setStatus(result.message);return;}
+   setSelected(result.summary);setSavedFingerprint(JSON.stringify(data));setStatus("Orçamento salvo com sucesso — versão "+result.summary.revision+".");
+   if(download)downloadCorporatePdf(pdf,result.summary.reference);
+   setSearch("");await refreshHistory(0,"");if(copyAfter)await copy();
+  }catch{setStatus("Não foi possível salvar o orçamento. Confira os dados e tente novamente. Se a conexão caiu, consulte o histórico antes de repetir.");}
   finally{setGenerating(false);}
  }
  function changePlan(value:Plan){setPlan(value);setTeam(value);setCaar(value);setStatus("");}
  return <>
   <section className={styles.card}>
-   <h2>Calculadora de treinamento corporativo</h2><p>Escolha o pacote e informe somente as despesas. O preço do treinamento permanece fixo; o CAAR é calculado por participante.</p>
+   <h2>Orçamentos salvos</h2><p>Consulte as propostas já emitidas, abra para editar e baixe o PDF original. Cada alteração salva cria uma nova versão, sem apagar as anteriores.</p>
+   <div className={styles.form}><label>Buscar empresa<input value={search} maxLength={180} onChange={e=>setSearch(e.target.value)} placeholder="Nome da empresa ou fazenda"/></label><button type="button" disabled={historyBusy||generating} onClick={()=>void refreshHistory(0,search)}>Buscar / atualizar</button><button type="button" disabled={historyBusy||generating} onClick={newQuote}>Novo orçamento</button></div>
+   {historyError&&<p role="alert">{historyError}</p>}
+   {historyBusy&&<p role="status">Carregando histórico...</p>}
+   {!historyBusy&&!history.length&&!historyError&&<p>Nenhum orçamento encontrado.</p>}
+   {history.map(item=><article key={item.quote_id+":"+item.revision} className={quoteStyles.historyItem}><div><strong>{item.company}</strong><small>{item.reference} • versão {item.revision} • {new Date(item.issued_at).toLocaleDateString("pt-BR",{timeZone:"America/Araguaina"})}</small><span>{item.participants} participante(s) • {money(item.net_cents)} à vista</span></div><div className={quoteStyles.historyActions}><button type="button" disabled={historyBusy||generating} onClick={()=>void openQuote(item)}>Abrir / editar</button><button type="button" disabled={historyBusy||generating} onClick={()=>void downloadStored(item)}>Baixar PDF</button></div></article>)}
+   <div className={quoteStyles.historyActions}><button type="button" disabled={historyPage===0||historyBusy||generating} onClick={()=>void refreshHistory(historyPage-1,activeSearch)}>Anterior</button><span>Página {historyPage+1}</span><button type="button" disabled={!hasMore||historyBusy||generating} onClick={()=>void refreshHistory(historyPage+1,activeSearch)}>Próxima</button></div>
+  </section>
+  <section className={styles.card} id="corporate-quote-editor">
+   <h2>{selected?"Editar orçamento — versão "+selected.revision:"Calculadora de treinamento corporativo"}</h2>{selected&&<p>Referência: {selected.reference}. Preços e taxas preservados da versão salva. Para usar a tabela atual, inicie um novo orçamento.</p>}<p>Escolha o pacote e informe somente as despesas. O preço do treinamento permanece fixo; o CAAR é calculado por participante.</p>
    <div className={quoteStyles.plans} role="group" aria-label="Pacote de treinamento">
     {plans.map(p=><button key={p} type="button" aria-pressed={p===plan} onClick={()=>changePlan(p)}><span>Até {p} alunos</span><strong>{money(prices.packages[p])}</strong></button>)}
    </div>
@@ -107,9 +175,9 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
    <h2>Resumo da proposta</h2>
    <dl className={quoteStyles.breakdown}><dt>Treinamento</dt><dd>{money(base)}</dd><dt>CAAR ({count} pessoas)</dt><dd>{money(caarTotal)}</dd><dt>Logística</dt><dd>{money(logistics)}</dd><dt>Valor de referência no Pix</dt><dd>{money(net)}</dd><dt>Entrada no Pix</dt><dd>{money(upfront)}</dd>{validRate&&<><dt>Acréscimo do cartão</dt><dd>{money(gross-balance)}</dd></>}</dl>
    {validRate?<div className={quoteStyles.total} aria-live="polite"><small>Valor final para o cliente</small><strong>{money(total)}</strong><span>{payment}</span><small>Recebimento após taxa do cartão: {money(net)} (antes dos demais custos).</small></div>:<p role="alert">Informe uma taxa válida entre 0 e 99,99%.</p>}
-   <div className={quoteStyles.internal}><h3>Economia da equipe à vista</h3><dl className={quoteStyles.breakdown}><dt>Investimento médio por pessoa ({participants} participantes)</dt><dd>{money(savings.perPerson)}</dd>{savings.hasSavings&&<><dt>Economia média por pessoa</dt><dd>{money(savings.savingsPerPerson)}</dd><dt>Economia total da equipe</dt><dd>{money(savings.savingsTotal)}</dd></>}</dl>{!savings.hasSavings&&<p>Não há economia sobre o valor avulso nesta configuração.</p>}<small>Referência: {money(individualCashPrice)} por aluno à vista, comparada ao orçamento completo com CAAR contratado e logística.</small></div>
+   <div className={quoteStyles.internal}><h3>Economia da equipe à vista</h3><dl className={quoteStyles.breakdown}><dt>Investimento médio por pessoa ({participants} participantes)</dt><dd>{money(savings.perPerson)}</dd>{savings.hasSavings&&<><dt>Economia média por pessoa</dt><dd>{money(savings.savingsPerPerson)}</dd><dt>Economia total da equipe</dt><dd>{money(savings.savingsTotal)}</dd></>}</dl>{!savings.hasSavings&&<p>Não há economia sobre o valor avulso nesta configuração.</p>}<small>Referência: {money(referencePrice)} por aluno à vista, comparada ao orçamento completo com CAAR contratado e logística.</small></div>
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
-   <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating} onClick={downloadPdf}>{generating?"Gerando PDF...":"Emitir orçamento em PDF"}</button><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
+   <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false)}>{generating?"Salvando...":selected?"Salvar alterações":"Salvar orçamento"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(true)}>{generating?"Processando...":"Salvar e baixar PDF"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false,true)}>Salvar e copiar para WhatsApp</button></div>
    {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
    <p>O PDF e o texto para WhatsApp mostram o preço à vista e as alternativas de cartão em 12x, 6x e 1x, sem totais parcelados. A taxa personalizada altera a opção correspondente quando for 12x, 6x ou 1x. Custos internos e lucro não são incluídos.</p>
    {status&&<p role="status">{status}</p>}
