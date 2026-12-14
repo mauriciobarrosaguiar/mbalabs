@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import {money} from "./payment-plan";
+import {corporateSavings,individualCashPrice} from "./corporate-savings";
 import styles from "./admin.module.css";
 import quoteStyles from "./corporate.module.css";
 
@@ -28,6 +29,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const [observations,setObservations]=useState("");
  const [generating,setGenerating]=useState(false);
  const [caar,setCaar]=useState("4");
+ const [team,setTeam]=useState("4");
  const [travel,setTravel]=useState("0");
  const [hotel,setHotel]=useState("0");
  const [food,setFood]=useState("0");
@@ -39,9 +41,11 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const [rental,setRental]=useState("0");
  const [caarCost,setCaarCost]=useState("");
  const [other,setOther]=useState("0");
- const count=Math.max(0,Math.min(Number(plan),Math.floor(Number(caar)||0)));
+ const participants=Math.max(1,Math.min(Number(plan),Math.floor(Number(team)||1)));
+ const count=Math.max(0,Math.min(participants,Math.floor(Number(caar)||0)));
  const base=prices.packages[plan],caarTotal=count*prices.caar,logistics=cents(travel)+cents(hotel)+cents(food);
  const net=base+caarTotal+logistics;
+ const savings=corporateSavings(net,participants);
  const upfront=Math.min(net,cents(entry)),balance=net-upfront;
  const custom=method==="custom";
  const n=custom?Math.max(1,Math.min(12,Math.floor(Number(customN)||1))):Number(method)||1;
@@ -56,19 +60,19 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
  const cardLines=balance>0?cardOffers.map(o=>o.n+"x de "+money(o.amount)):[];
  const costKnown=count===0||caarCost.trim()!=="";
  const margin=base+caarTotal-count*cents(caarCost)-cents(rental)-cents(other);
- const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
+ const lines=["MBA AGRO DRONES — IN COMPANY",company&&"Contratante: "+company,documentId&&"CNPJ/CPF: "+documentId,contact&&"Responsável: "+contact,email&&"E-mail: "+email,phone&&"Telefone: "+phone,address&&"Endereço: "+address,city&&"Local: "+city,"Curso de Piloto de Drone Agrícola","Turma fechada para até "+plan+" participantes: "+money(base),"CAAR ("+count+" participantes): "+money(caarTotal),"Deslocamento: "+money(cents(travel)),"Hospedagem: "+money(cents(hotel)),"Alimentação: "+money(cents(food)),"Valor no Pix: "+money(net),"Participantes considerados: "+participants,"Investimento médio por pessoa à vista: "+money(savings.perPerson),savings.hasSavings&&"Economia média por pessoa: "+money(savings.savingsPerPerson),savings.hasSavings&&"Economia total da equipe: "+money(savings.savingsTotal),"Comparação com o curso avulso à vista de "+money(individualCashPrice)+" por pessoa; proposta inclui CAAR contratado e logística.",upfront>0&&"Entrada no Pix: "+money(upfront),upfront>0&&"Saldo no Pix: "+money(balance),balance>0&&"Cartão de crédito"+(upfront>0?" (sobre o saldo após entrada)":"")+":",...cardLines,observations.trim()&&"Observações: "+observations.trim(),"Valor do pacote fixo independentemente das vagas preenchidas. CAAR sujeito à confirmação da turma. Condições do cartão estimadas, sujeitas à taxa vigente."].filter(Boolean).join("\n");
  async function copy(){try{await navigator.clipboard.writeText(lines);setStatus("Proposta copiada. Pronta para enviar pelo WhatsApp.");}catch{setStatus("Não foi possível copiar automaticamente. Selecione o texto da proposta abaixo.");}}
  async function downloadPdf(){
   if(generating||!validRate||!company.trim())return;
   setGenerating(true);setStatus("");
   try{
    const {generateCorporatePdf}=await import("./corporate-pdf");
-   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,entry:upfront,cardOffers,observations});
+   await generateCorporatePdf({company,document:documentId,contact,email,phone,address,city,validity:Math.max(1,Math.min(90,Math.floor(Number(validity)||15))),plan,count,base,caarTotal,travel:cents(travel),hotel:cents(hotel),food:cents(food),net,participants,entry:upfront,cardOffers,observations});
    setStatus("PDF gerado. Confira o arquivo na pasta de downloads.");
   }catch{setStatus("Não foi possível gerar o PDF. Revise os dados e tente novamente.");}
   finally{setGenerating(false);}
  }
- function changePlan(value:Plan){setPlan(value);setCaar(value);setStatus("");}
+ function changePlan(value:Plan){setPlan(value);setTeam(value);setCaar(value);setStatus("");}
  return <>
   <section className={styles.card}>
    <h2>Calculadora de treinamento corporativo</h2><p>Escolha o pacote e informe somente as despesas. O preço do treinamento permanece fixo; o CAAR é calculado por participante.</p>
@@ -85,7 +89,8 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
     <label>Endereço da empresa (opcional)<input value={address} maxLength={220} onChange={e=>setAddress(e.target.value)}/></label>
     <label>Validade da proposta (dias)<input type="number" min="1" max="90" step="1" value={validity} onChange={e=>setValidity(e.target.value)} onBlur={()=>setValidity(String(Math.max(1,Math.min(90,Math.floor(Number(validity)||15)))))}/></label>
     <label>Município / UF (opcional)<input value={city} maxLength={120} onChange={e=>setCity(e.target.value)} placeholder="Local do treinamento"/></label>
-    <label>Participantes do CAAR — {money(prices.caar)} por pessoa<input type="number" min="0" max={plan} step="1" value={caar} onChange={e=>setCaar(e.target.value)} onBlur={()=>setCaar(String(count))}/></label>
+    <label>Participantes do treinamento<input type="number" min="1" max={plan} step="1" value={team} onChange={e=>{setTeam(e.target.value);const next=Math.max(1,Math.min(Number(plan),Math.floor(Number(e.target.value)||1)));setCaar(prev=>String(Math.min(next,Math.max(0,Math.floor(Number(prev)||0)))));}} onBlur={()=>setTeam(String(participants))}/></label>
+    <label>Participantes do CAAR — {money(prices.caar)} por pessoa<input type="number" min="0" max={participants} step="1" value={caar} onChange={e=>setCaar(e.target.value)} onBlur={()=>setCaar(String(count))}/></label>
     <h3 className={styles.full}>Despesas logísticas</h3>
     <label>Deslocamento (R$)<input type="number" min="0" step=".01" value={travel} onChange={e=>setTravel(e.target.value)}/></label>
     <label>Hospedagem (R$)<input type="number" min="0" step=".01" value={hotel} onChange={e=>setHotel(e.target.value)}/></label>
@@ -102,6 +107,7 @@ export default function CorporateQuote({prices}:{prices:CorporatePrices}){
    <h2>Resumo da proposta</h2>
    <dl className={quoteStyles.breakdown}><dt>Treinamento</dt><dd>{money(base)}</dd><dt>CAAR ({count} pessoas)</dt><dd>{money(caarTotal)}</dd><dt>Logística</dt><dd>{money(logistics)}</dd><dt>Valor de referência no Pix</dt><dd>{money(net)}</dd><dt>Entrada no Pix</dt><dd>{money(upfront)}</dd>{validRate&&<><dt>Acréscimo do cartão</dt><dd>{money(gross-balance)}</dd></>}</dl>
    {validRate?<div className={quoteStyles.total} aria-live="polite"><small>Valor final para o cliente</small><strong>{money(total)}</strong><span>{payment}</span><small>Recebimento após taxa do cartão: {money(net)} (antes dos demais custos).</small></div>:<p role="alert">Informe uma taxa válida entre 0 e 99,99%.</p>}
+   <div className={quoteStyles.internal}><h3>Economia da equipe à vista</h3><dl className={quoteStyles.breakdown}><dt>Investimento médio por pessoa ({participants} participantes)</dt><dd>{money(savings.perPerson)}</dd>{savings.hasSavings&&<><dt>Economia média por pessoa</dt><dd>{money(savings.savingsPerPerson)}</dd><dt>Economia total da equipe</dt><dd>{money(savings.savingsTotal)}</dd></>}</dl>{!savings.hasSavings&&<p>Não há economia sobre o valor avulso nesta configuração.</p>}<small>Referência: {money(individualCashPrice)} por aluno à vista, comparada ao orçamento completo com CAAR contratado e logística.</small></div>
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
    <div className={styles.form}><button type="button" disabled={!validRate||!company.trim()||generating} onClick={downloadPdf}>{generating?"Gerando PDF...":"Emitir orçamento em PDF"}</button><button type="button" disabled={!validRate} onClick={copy}>Copiar proposta para WhatsApp</button></div>
    {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
