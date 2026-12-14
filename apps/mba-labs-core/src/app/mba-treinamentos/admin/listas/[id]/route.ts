@@ -29,7 +29,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  for(const block of blocks){for(let chunk=0;chunk<chunkCount;chunk++){
  const p=pdf.addPage([w,h]);
  function draw(str:string,x:number,y:number,size=10,strong=false,color=ink,max?:number){const f=strong?bold:font;const fit=max?Math.min(size,size*max/Math.max(1,f.widthOfTextAtSize(str,size))):size;if(fit<5)throw Error("Texto muito longo");p.drawText(str,{x,y,size:fit,font:f,color});}
- draw("MBA TREINAMENTOS EM DRONES AGRÍCOLAS",left,h-47,17,true,green,width);
+ draw("MBA AGRO DRONES",left,h-47,17,true,green,width);
  draw("Maurício Barros de Aguiar - Instrutor",left,h-66,11,false,ink);
  p.drawLine({start:{x:left,y:h-78},end:{x:w-left,y:h-78},thickness:1,color:gold});
  draw(kind==="materiais"?"LISTA DE RECEBIMENTO DE MATERIAIS":"LISTA DE PRESENÇA",left,h-107,19,true,green,width);
