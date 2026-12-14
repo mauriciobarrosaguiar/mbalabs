@@ -21,7 +21,7 @@ export async function listCorporateQuotes(page=0,search=""){
 export async function readCorporateQuote(id:string,revision:number){
  const {db,userId}=await requireTrainingAdmin();
  if(!validId.safeParse(id).success||!validRevision.safeParse(revision).success)throw Error("Referência inválida.");
- const {data,error}=await db.from(table).select(fields+",snapshot").eq("owner_id",userId).eq("quote_id",id).eq("revision",revision).maybeSingle();
+ const {data,error}=await db.from(table).select(`${fields},snapshot` as const).eq("owner_id",userId).eq("quote_id",id).eq("revision",revision).maybeSingle();
  if(error||!data)throw Error("Orçamento não encontrado.");
  const {snapshot,...summary}=data;
  return {summary:summary as QuoteSummary,snapshot:quoteSnapshotSchema.parse(snapshot)};
