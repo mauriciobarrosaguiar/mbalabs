@@ -14,7 +14,7 @@ export async function generateCorporatePdf(q:Quote){
  const logo=await pdf.embedPng(canvas.toDataURL("image/png"));
  const stamp=new Date();const issued=stamp.toLocaleDateString("pt-BR",{timeZone:"America/Araguaina"});const until=new Date(stamp.getTime()+q.validity*86400000).toLocaleDateString("pt-BR",{timeZone:"America/Araguaina"});
  const ref="MBA-"+stamp.toISOString().slice(0,10).replace(/-/g,"")+"-"+crypto.randomUUID().slice(0,8).toUpperCase();
- let p:PDFPage,y:number;
+ let p!:PDFPage,y=0;
  const draw=(t:string,x:number,at:number,size=10,font:PDFFont=normal,color=ink)=>p.drawText(safe(t),{x,y:at,size,font,color});
  const right=(t:string,at:number,size=10,font:PDFFont=normal,color=ink)=>draw(t,W-M-font.widthOfTextAtSize(safe(t),size),at,size,font,color);
  const newPage=()=>{p=pdf.addPage([W,H]);p.drawRectangle({x:0,y:H-7,width:W,height:7,color:green});p.drawImage(logo,{x:M,y:H-91,width:90,height:54});draw("MBA AGRO DRONES",M+106,H-57,17,bold,green);draw("Formação de pilotos | IN COMPANY",M+106,H-74,10,normal,muted);draw("PROPOSTA COMERCIAL",M,H-117,21,bold,green);right(ref,H-115,9,normal,muted);p.drawLine({start:{x:M,y:H-130},end:{x:W-M,y:H-130},thickness:1.4,color:gold});y=H-150;};
