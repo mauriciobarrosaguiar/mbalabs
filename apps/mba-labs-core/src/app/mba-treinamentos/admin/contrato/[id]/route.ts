@@ -34,8 +34,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   try{
     const provider=await getProvider(db);
     const pdf=await PDFDocument.create();
-    pdf.setTitle("Contrato de Prestação de Serviços - MBA Treinamentos");
-    pdf.setAuthor("MBA Treinamentos em Drones Agrícolas");
+    pdf.setTitle("Contrato de Prestação de Serviços - MBA AGRO DRONES");
+    pdf.setAuthor("MBA AGRO DRONES");
     const logo=await pdf.embedJpg(LOGO);
     const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     const green=rgb(.09,.24,.19),gold=rgb(.69,.54,.24),ink=rgb(.15,.18,.16),muted=rgb(.38,.40,.38);
@@ -43,8 +43,12 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     let page=pdf.addPage([w,h]),y=0;
     function header(){
       page.drawImage(logo,{x:margin,y:h-79,width:104,height:53.25});
+      // Retain the original emblem; replace the former descriptor embedded in the JPEG.
+      page.drawRectangle({x:margin,y:h-79+5,width:104,height:11,color:rgb(1,1,1)});
+      const brand="AGRO DRONES";const brandSize=7;
+      page.drawText(brand,{x:margin+(104-bold.widthOfTextAtSize(brand,brandSize))/2,y:h-79+8,size:brandSize,font:bold,color:green});
       const right=(v:string,size:number,strong=false,offset=40)=>{const f=strong?bold:font;page.drawText(v,{x:w-margin-f.widthOfTextAtSize(v,size),y:h-offset,size,font:f,color:green});};
-      right("MBA Treinamentos em Drones Agrícolas",11,true,40);
+      right("MBA AGRO DRONES",11,true,40);
       right("Maurício Barros de Aguiar",10,false,56);
       right("Responsável pelo treinamento / Instrutor",9,false,70);
       page.drawLine({start:{x:margin,y:h-82},end:{x:w-margin,y:h-82},thickness:1,color:gold});
@@ -84,7 +88,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("Curso de Pilotagem e Operação de Drones Agrícolas");
     text("Pelo presente instrumento particular, as partes abaixo identificadas celebram contrato de prestação de serviços educacionais, mediante as condições seguintes.");
     text("1. Identificação das partes",true);
-    text("CONTRATADO: Maurício Barros de Aguiar, pessoa física, atuando sob a marca MBA Treinamentos em Drones Agrícolas.");
+    text("CONTRATADO: Maurício Barros de Aguiar, pessoa física, atuando sob a marca MBA AGRO DRONES.");
     boxes([{label:"CPF do contratado",value:provider?.provider_cpf??" ",weight:1},{label:"Telefone / e-mail do contratado",value:provider?.provider_contact??" ",weight:2}]);
     boxes([{label:"Endereço completo do contratado",value:provider?.provider_address??" "}]);
     text("CONTRATANTE:");
@@ -142,7 +146,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     for(const x of [margin,margin+sw+gap])page.drawLine({start:{x,y},end:{x:x+sw,y},thickness:.7,color:green});
     const signature=(v:string,label:string,x:number)=>{const size=Math.min(10,(sw-4)/Math.max(1,bold.widthOfTextAtSize(v,10))*10);page.drawText(v,{x:x+(sw-bold.widthOfTextAtSize(v,size))/2,y:y-15,size,font:bold,color:green});page.drawText(label,{x:x+(sw-font.widthOfTextAtSize(label,9))/2,y:y-29,size:9,font,color:ink});};
     signature(safe(s.full_name),"Contratante",margin);signature("Maurício Barros de Aguiar","Contratado / Instrutor",margin+sw+gap);
-    pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:margin,y:44},end:{x:w-margin,y:44},thickness:.6,color:gold});p.drawText("MBA Treinamentos | RM "+String(e.rm).padStart(6,"0"),{x:margin,y:29,size:9,font,color:muted});p.drawText(String(i+1)+"/"+pdf.getPageCount(),{x:w-margin-30,y:29,size:9,font,color:muted});});
+    pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:margin,y:44},end:{x:w-margin,y:44},thickness:.6,color:gold});p.drawText("MBA AGRO DRONES | RM "+String(e.rm).padStart(6,"0"),{x:margin,y:29,size:9,font,color:muted});p.drawText(String(i+1)+"/"+pdf.getPageCount(),{x:w-margin-30,y:29,size:9,font,color:muted});});
     const bytes=await pdf.save();
     return new Response(Buffer.from(bytes),{headers:{"Content-Type":"application/pdf","Content-Disposition":"attachment; filename=\"contrato-mba-"+id+".pdf\"","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"}});
   }catch{return fail("Não foi possível gerar o contrato. Confira os dados e os caracteres do cadastro.",422);}
