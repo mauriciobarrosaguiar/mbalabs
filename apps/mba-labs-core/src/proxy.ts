@@ -11,15 +11,15 @@ export function proxy(request:NextRequest){
  const readOnly=["GET","HEAD"].includes(request.method);
  // Historical links and QR codes retain their path and query, and are moved
  // only when the verified new public URL is activated in production.
- if(isLegacyTrainingHost(host)&&agroDronesCutoverEnabled()&&(
-   path==="/"||path===TRAINING_HOME||path.startsWith(TRAINING_HOME+"/")||
-   ["/dashboard","/selecionar-app","/login","/recuperar-senha","/alterar-senha","/offline","/manifest.webmanifest"].includes(path)
- )){
+ const cutover=agroDronesCutoverEnabled();
+ const legacy=isLegacyTrainingHost(host)||host.toLowerCase().replace(/:\d+$/,"")==="mbalabs.vercel.app";
+ if(legacy&&cutover&&(path===TRAINING_HOME||path.startsWith(TRAINING_HOME+"/"))){
   if(!readOnly)return NextResponse.json({error:"Acesse o domínio oficial MBA AGRO DRONES."},{status:410,headers:{"Cache-Control":"no-store"}});
-  const target=new URL(path+request.nextUrl.search,"https://mbaagrodrones.com.br");
+  const target=new URL("https://mbaagrodrones.com.br");
+  target.pathname=path;target.search=request.nextUrl.search;
   return NextResponse.redirect(target,307);
  }
- if(isTrainingHost(host)){
+ if(isTrainingHost(host)&&(!cutover||isAgroDronesHost(host))){
   requestHeaders.set("x-mba-training-only","1");
   if(isAgroDronesHost(host)){
    if(path==="/api/cotacoes/backup/supabase")return NextResponse.json({error:"Sistema indisponível neste domínio."},{status:410,headers:{"Cache-Control":"no-store"}});
