@@ -129,8 +129,8 @@ export function DroneProductMissionPicker() {
         <div className="mx-auto flex w-full max-w-3xl items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2.5">
           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white text-emerald-700"><BookOpenCheck size={18}/></span>
           <div className="min-w-0 flex-1">
-            <strong className="block text-xs font-black text-emerald-950">Produto correto, sem adivinhar</strong>
-            <p className="mt-0.5 text-[11px] leading-4 text-emerald-800">Busque na base oficial para preencher o nome. A dose continua sendo digitada conforme receita/bula.</p>
+            <strong className="block text-xs font-black text-emerald-950">Consultar AGROFIT</strong>
+            <p className="text-[11px] text-emerald-800">Dose conforme receita/bula.</p>
           </div>
           <button disabled={isLocked()} type="button" onClick={() => startSearch()} className="shrink-0 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-black text-white disabled:opacity-50">Buscar</button>
         </div>
@@ -141,7 +141,7 @@ export function DroneProductMissionPicker() {
           <section className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-[28px] bg-white p-5 shadow-2xl sm:rounded-[28px] sm:p-6">
             <div className="flex items-start gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700"><BookOpenCheck size={21}/></span>
-              <div className="min-w-0 flex-1"><span className="text-xs font-black uppercase tracking-[.1em] text-emerald-700">Biblioteca oficial</span><h2 className="mt-1 text-xl font-black text-slate-950">Qual produto é este?</h2><p className="mt-1 text-sm leading-5 text-slate-600">Escolha somente o nome correto. O DroneGestor não altera a dose que você informou.</p></div>
+              <div className="min-w-0 flex-1"><span className="text-xs font-black uppercase tracking-[.1em] text-emerald-700">Biblioteca oficial</span><h2 className="mt-1 text-xl font-black text-slate-950">Qual produto é este?</h2><p className="mt-1 text-sm leading-5 text-slate-600">Escolha somente o nome correto. O Agrovoo não altera a dose que você informou.</p></div>
               <button type="button" onClick={() => setOpen(false)} className="grid size-10 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600" aria-label="Fechar"><X size={18}/></button>
             </div>
 
