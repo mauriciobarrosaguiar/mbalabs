@@ -194,28 +194,19 @@ export async function POST(request: NextRequest) {
         positive(mission.distanciaSensivel) &&
         num(mission.distanciaSensivel) < settings.margemPreventiva,
     );
-    const climate = Boolean(
-      mission.climaCampoConfirmado &&
-        text(mission.climaCampoMedidoEm) &&
-        text(mission.direcaoVentoCampo) &&
-        Number.isFinite(Number(mission.ventoCampoKmh)) &&
-        Number.isFinite(Number(mission.temperaturaCampo)) &&
-        num(mission.umidadeCampo) > 0 &&
-        num(mission.umidadeCampo) <= 100,
-    );
     const riskOk = settings.exigirConfirmacao === false || snapshot.riskAccepted === true;
     const insightOk = settings.insightsObrigatorios === false || snapshot.insightAccepted === true;
-    const safetyCore = Boolean(sensitive && !marginBlocked && climate && riskOk && insightOk);
+    const safetyCore = Boolean(sensitive && !marginBlocked && riskOk && insightOk);
     const calibrationOk = allTrue(snapshot.calibration);
     const checklistOk = allTrue(snapshot.checklist);
     const safetyOk = safetyCore && calibrationOk && checklistOk;
     const safetyDetail = !safetyCore
-      ? "Conclua clima, área de risco e confirmação de segurança."
+      ? "Conclua área de risco e confirmação de segurança."
       : !calibrationOk
         ? "Faça a calibração do sistema na sequência indicada."
         : !checklistOk
           ? "Complete o checklist pré-voo."
-          : "Clima, risco, calibração e checklist conferidos.";
+          : "Risco, calibração e checklist conferidos pelo piloto.";
     const safetyNext = !safetyCore ? "seguranca" : !calibrationOk ? "calibracao" : "checklist";
 
     const types = new Set(docs.map((item: any) => text(item.tipo, 80)));
