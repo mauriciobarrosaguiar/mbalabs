@@ -77,8 +77,6 @@ function readReadiness():Readiness {
   const basicFields=[mission.cultura,mission.alvo,mission.tipoAtividade,mission.drone,mission.registroAnac||mission.identificacaoAnac,mission.pontaModelo||mission.pontaPulverizacao];
   if(basicFields.some((item)=>!String(item||"").trim())||![mission.area,mission.volume,mission.tanque,mission.faixa,mission.velocidadeKmh,mission.alturaM].every(numberOk)) pending.push("Dados obrigatórios da missão ou do drone");
   if(!products.length||products.some((p:any)=>!String(p?.nome||"").trim()||!numberOk(p?.dose)||!String(p?.unidade||"").trim())) pending.push("Produto, dose e unidade");
-  const climateOk=mission.climaCampoConfirmado===true&&Boolean(mission.climaCampoMedidoEm)&&String(mission.direcaoVentoCampo||"").trim()&&Number.isFinite(Number(mission.ventoCampoKmh))&&Number.isFinite(Number(mission.temperaturaCampo))&&Number(mission.umidadeCampo)>0&&Number(mission.umidadeCampo)<=100;
-  if(!climateOk) pending.push("Medição climática de campo confirmada");
   const sensitiveOk=mission.semAreaSensivel===true||numberOk(mission.distanciaSensivel);
   if(!sensitiveOk) pending.push("Área sensível / distância preventiva");
   if(settings.bloquearMargemPreventiva!==false&&mission.semAreaSensivel!==true&&numberOk(mission.distanciaSensivel)&&Number(mission.distanciaSensivel)<Number(settings.margemPreventiva||90)) pending.push(`Distância abaixo do padrão interno de ${Number(settings.margemPreventiva||90)} m`);
