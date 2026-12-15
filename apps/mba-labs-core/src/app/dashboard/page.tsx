@@ -22,7 +22,7 @@ export default async function DashboardPage() {
   const trainingOwner = process.env.MBA_TRAINING_OWNER_USER_ID?.trim();
   const canManageTraining = Boolean(isAdminMaster && trainingOwner && session?.user?.id === trainingOwner && profile.status === "ativo");
   const visibleApps = isAdminMaster
-    ? apps.filter((app) => getInternalAppBySlug(app.slug)?.slug === "mba-cotacoes").slice(0, 1)
+    ? apps.filter((app) => ["mba-cotacoes", "dronegestor"].includes(getInternalAppBySlug(app.slug)?.slug ?? ""))
     : apps.filter((app) => app.canAccess && Boolean(getInternalAppBySlug(app.slug)));
   if (canManageTraining && !agroDronesCutoverEnabled()) {
     visibleApps.push({
