@@ -17,6 +17,7 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
+  Sprout,
   Users,
   Zap
 } from "lucide-react";
@@ -75,7 +76,7 @@ const benefits: Benefit[] = [
   }
 ];
 
-const marqueeItems = ["Cotações", "Lava-jato", "Bicicletarias", "Jurídico", "Associações", "Gestão", "Automação"];
+const marqueeItems = ["Cotações", "Drones agrícolas", "Lava-jato", "Bicicletarias", "Jurídico", "Associações", "Gestão", "Automação"];
 
 export default async function HomePage() {
   const config = await getSiteConfig();
@@ -96,6 +97,14 @@ export default async function HomePage() {
       icon: FileText,
       tone: "tonePurple",
       wide: true
+    },
+    {
+      name: "DroneGestor",
+      category: "Drones agrícolas",
+      description: "Gerencie clientes, ordens de serviço, planejamento de aplicações, checklists, documentos e relatórios de operações agrícolas.",
+      href: "/apps/dronegestor",
+      icon: Sprout,
+      tone: "toneGreen"
     },
     {
       name: "Portal Associativo",
@@ -206,7 +215,7 @@ export default async function HomePage() {
 
             <div className={styles.stats}>
               <div className={styles.stat}>
-                <strong>5</strong>
+                <strong>{products.length}</strong>
                 soluções no ecossistema
               </div>
               <span className={styles.statDivider} aria-hidden />
