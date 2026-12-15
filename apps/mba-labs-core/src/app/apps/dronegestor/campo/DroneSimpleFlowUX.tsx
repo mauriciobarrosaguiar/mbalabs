@@ -16,8 +16,8 @@ const STATUS_KEY="dronegestor:missionStatus:v4";
 
 const phases:Phase[]=[
   {number:1,label:"Ordem de serviço",detail:"Confira os dados da OS e do responsável.",views:["nova"]},
-  {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["controle","calda"]},
-  {number:3,label:"Preparação e segurança",detail:"Confira documentos, área, clima, equipamento, calibração e checklist.",views:["estrategia","seguranca","calibracao","checklist","sarpas"]},
+  {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["calda"]},
+  {number:3,label:"Preparação e segurança",detail:"Confira documentos, área, clima, equipamento, calibração e checklist.",views:["estrategia","seguranca","controle","calibracao","checklist","sarpas"]},
   {number:4,label:"Aplicação",detail:"Registre a execução, cargas, área e ocorrências.",views:["execucao"]},
   {number:5,label:"Finalização",detail:"Confira os registros e o pacote da operação.",views:["relatorios"]}
 ];
