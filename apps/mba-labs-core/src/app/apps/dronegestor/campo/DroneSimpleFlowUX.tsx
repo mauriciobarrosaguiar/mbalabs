@@ -119,7 +119,7 @@ export function DroneSimpleFlowUX(){
 
   const active=useMemo(()=>phaseFor(view),[view]);
   const tip=tips[view];
-  const showMap=["estrategia","seguranca","execucao","relatorios"].includes(view);
+  const showMap=["execucao","relatorios"].includes(view);
   const closed=["finalizada","pendente_sync"].includes(readiness.status);
 
   return <>
@@ -159,6 +159,6 @@ export function DroneSimpleFlowUX(){
       </div>
     </div></section>}
 
-    {showMap && <DroneMapEvidence/>}
+    {showMap && <div className="mx-auto max-w-3xl px-3 py-2"><DroneMapEvidence/></div>}
   </>;
 }
