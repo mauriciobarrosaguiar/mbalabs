@@ -126,16 +126,16 @@ export function DroneSimpleFlowUX(){
     {active && <section className="agro-field-phase bg-slate-50 px-3 pt-3 sm:px-5 sm:pt-5">
       <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-xl bg-emerald-950 p-3 text-white sm:p-4">
         <div className="flex items-start justify-between gap-3">
-          <div><span className="text-[11px] font-black uppercase tracking-[.14em] text-[#8fe0b4]">Fase {active.number} de {phases.length}</span><h2 className="mt-1 text-xl font-black leading-6">{active.label}</h2><p className="mt-1 text-xs text-[#c8ddd2]">{active.detail}</p></div>
-          <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-lg font-black">{active.number}</div>
+          <div><span className="text-[11px] font-black uppercase tracking-[.14em] text-[#8fe0b4]">Fase {active.number} de {phases.length}</span><h2 className="mt-1 text-xl font-black leading-6">{active.label}</h2></div>
+          
         </div>
-        <p className="mt-2 text-xs text-white/80">A liberação depende das conferências e do servidor.</p>
+        
         <div className="mt-3 grid grid-cols-5 gap-1">
           {phases.map((phase)=>{ const current=phase.number===active.number; return <div key={phase.number} title={phase.label} className={`flex items-center justify-center rounded-md py-1 text-xs font-black ${current?"bg-[#65dca0] text-[#063b29]":"bg-white/10 text-white/80"}`}><span className="grid size-4 place-items-center rounded-full bg-white/10">{phase.number}</span></div>; })}
         </div>
       </div>
       <details className="mx-auto mt-2 w-full max-w-3xl"><summary className="cursor-pointer text-xs font-bold text-emerald-900">Atalhos da operação</summary><div className="mt-2 flex flex-wrap gap-2"><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/gestao">OS e planejamento</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/documentos">Conferir documentos</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/pacote-operacao">Conferência e pacote</Link></div></details>
-      <details className="mx-auto mt-2 w-full max-w-3xl rounded-xl border border-[#cfe4d7] bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-[#123d30]"><CircleHelp size={16} className="mr-1 inline"/>{tip.title}</summary><p className="mt-2 text-xs text-[#6c7a72]">{tip.text}</p></details>
+      <details className="mx-auto mt-2 w-full max-w-3xl rounded-xl border border-[#cfe4d7] bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-[#123d30]"><CircleHelp size={16} className="mr-1 inline"/>{tip.title}</summary><p className="mt-2 text-xs text-[#6c7a72]">{active.detail} {tip.text} A liberação depende das conferências e do servidor.</p></details>
     </section>}
 
     {view==="sarpas" && <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl">
