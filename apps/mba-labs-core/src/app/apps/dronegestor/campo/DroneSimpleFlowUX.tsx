@@ -15,19 +15,16 @@ const VIEW_KEY="dronegestor:view:v3";
 const STATUS_KEY="dronegestor:missionStatus:v4";
 
 const phases:Phase[]=[
-  {number:1,label:"Ordem de serviço",detail:"Objetivo: identificar cliente, fazenda, talhão, cultura, alvo, área, piloto e RT. Dados vêm da OS cadastrada.",views:["nova"]},
-  {number:2,label:"Planejamento",detail:"Objetivo: conferir drone, mapa, obstáculos, faixa, velocidade e altura definidos pelo gestor/RT.",views:["controle"]},
-  {number:3,label:"Documentação e autorizações",detail:"Objetivo: conferir documentos, exigências e vencimentos. Anexo não comprova autorização válida.",views:[]},
-  {number:4,label:"Segurança em campo",detail:"Objetivo: registrar clima medido no local, deriva, riscos, pessoas, animais e áreas sensíveis.",views:["estrategia","seguranca"]},
-  {number:5,label:"Equipamento e calibração",detail:"Objetivo: inspecionar drone e pulverização, eliminar ar e calibrar conforme o manual do modelo.",views:["calibracao","checklist"]},
-  {number:6,label:"Preparo da calda",detail:"Objetivo: calcular produtos prescritos, misturador, abastecimentos e última carga parcial com as unidades originais.",views:["calda"]},
-  {number:7,label:"Liberação e aplicação",detail:"Objetivo: validar pré-voo no servidor, iniciar, registrar cargas, pausar ou encerrar parcial/total.",views:["sarpas","execucao"]},
-  {number:8,label:"Pós-operação",detail:"Objetivo: conferir área efetiva, produtos, ocorrências, anexos e pacote antes do encerramento administrativo e MAPA.",views:["relatorios"]}
+  {number:1,label:"Ordem de serviço",detail:"Confira os dados da OS e do responsável.",views:["nova"]},
+  {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["controle","calda"]},
+  {number:3,label:"Preparação e segurança",detail:"Confira documentos, área, clima, equipamento, calibração e checklist.",views:["estrategia","seguranca","calibracao","checklist","sarpas"]},
+  {number:4,label:"Aplicação",detail:"Registre a execução, cargas, área e ocorrências.",views:["execucao"]},
+  {number:5,label:"Finalização",detail:"Confira os registros e o pacote da operação.",views:["relatorios"]}
 ];
 const tips:Record<View,Tip>={
   inicio:{title:"O que fazer agora?",text:"Escolha uma OS ou retome a operação que já estava em andamento."},
   nova:{title:"Confira, não redigite",text:"Use os dados da OS e do drone cadastrado. Complete somente o que faltar nesta aplicação."},
-  calda:{title:"Confira o cálculo",text:"Dose vem da receita/bula. O DroneGestor calcula total de calda, cargas e quantidade por carga."},
+  calda:{title:"Confira o cálculo",text:"Dose vem da receita/bula. O Agrovoo calcula total de calda, cargas e quantidade por carga."},
   estrategia:{title:"Orientação de segurança",text:"Confirme receita, bula e orientação técnica antes de seguir para o mapa e clima."},
   seguranca:{title:"Segurança no local",text:"Registre mapa, área sensível e clima medido no talhão antes de liberar o equipamento."},
   controle:{title:"Confira os ajustes",text:"Compare os valores calculados com o controle do drone e corrija divergências."},
@@ -132,13 +129,13 @@ export function DroneSimpleFlowUX(){
           <div><span className="text-[11px] font-black uppercase tracking-[.14em] text-[#8fe0b4]">Fase {active.number} de {phases.length}</span><h2 className="mt-1 text-xl font-black leading-6">{active.label}</h2><p className="mt-1 text-xs text-[#c8ddd2]">{active.detail}</p></div>
           <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-lg font-black">{active.number}</div>
         </div>
-        <p className="mt-3 text-xs text-white/80">Etapa em consulta. Navegar não conclui fases; a liberação depende das conferências e do servidor.</p>
-        <div className="mobile-hide-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-          {phases.map((phase)=>{ const current=phase.number===active.number; return <div key={phase.number} className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[10px] font-black ${current?"bg-[#65dca0] text-[#063b29]":"bg-white/10 text-white/80"}`}><span className="grid size-4 place-items-center rounded-full bg-white/10">{phase.number}</span><span>{phase.label}</span></div>; })}
+        <p className="mt-2 text-xs text-white/80">A liberação depende das conferências e do servidor.</p>
+        <div className="mt-3 grid grid-cols-5 gap-1">
+          {phases.map((phase)=>{ const current=phase.number===active.number; return <div key={phase.number} title={phase.label} className={`flex items-center justify-center rounded-md py-1 text-xs font-black ${current?"bg-[#65dca0] text-[#063b29]":"bg-white/10 text-white/80"}`}><span className="grid size-4 place-items-center rounded-full bg-white/10">{phase.number}</span></div>; })}
         </div>
       </div>
-      <div className="mx-auto mt-2 flex w-full max-w-3xl flex-wrap gap-2"><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/gestao">OS e planejamento</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/documentos">Fase 3: conferir documentos</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/pacote-operacao">Fase 8: conferência e pacote</Link></div>
-      <div className="mx-auto mt-2 flex w-full max-w-3xl gap-2 rounded-2xl border border-[#cfe4d7] bg-white px-3 py-3 shadow-sm"><CircleHelp size={18} className="mt-0.5 shrink-0 text-[#087a55]"/><div><strong className="block text-xs font-black text-[#123d30]">{tip.title}</strong><p className="mt-0.5 text-[11px] leading-4 text-[#6c7a72]">{tip.text}</p></div></div>
+      <details className="mx-auto mt-2 w-full max-w-3xl"><summary className="cursor-pointer text-xs font-bold text-emerald-900">Atalhos da operação</summary><div className="mt-2 flex flex-wrap gap-2"><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/gestao">OS e planejamento</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/documentos">Conferir documentos</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-xs font-bold" href="/apps/dronegestor/pacote-operacao">Conferência e pacote</Link></div></details>
+      <details className="mx-auto mt-2 w-full max-w-3xl rounded-xl border border-[#cfe4d7] bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-[#123d30]"><CircleHelp size={16} className="mr-1 inline"/>{tip.title}</summary><p className="mt-2 text-xs text-[#6c7a72]">{tip.text}</p></details>
     </section>}
 
     {view==="sarpas" && <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl">
