@@ -512,10 +512,11 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
 
   function resolveConflict(mode: "cloud" | "local") {
     const conflict = getDroneSyncConflict(); if (!conflict) return setSyncConflict(null);
+    if (mode==="cloud"&&!conflict.remoteState) return flash("Cópia da nuvem indisponível. Atualize a consulta antes de escolher.");
     if (!window.confirm(mode === "cloud" ? "Usar a cópia da nuvem neste aparelho? O estado local divergente será substituído." : "Manter a cópia deste aparelho e torná-la a próxima versão da nuvem?")) return;
     if (mode === "cloud" && conflict.remoteState) {
-      const map: Record<string, string> = { mission: KEYS.mission, settings: KEYS.settings, calibration: KEYS.calibration, checklist: KEYS.checklist, occurrences: KEYS.occurrences, weather: KEYS.weather, progressHa: KEYS.progress, tankRecords: KEYS.tankRecords, insightAccepted: KEYS.insight, riskAccepted: KEYS.risk, currentView: KEYS.view, operationStarted: KEYS.started, paused: KEYS.paused, missionStatus: KEYS.status, startedAt: KEYS.startedAt, endedAt: KEYS.endedAt };
-      for (const [name, key] of Object.entries(map)) if (name in conflict.remoteState) localStorage.setItem(key, JSON.stringify((conflict.remoteState as Record<string, unknown>)[name]));
+      const map: Record<string, string> = { mission: KEYS.mission, settings: KEYS.settings, calibration: KEYS.calibration, checklist: KEYS.checklist, occurrences: KEYS.occurrences, weather: KEYS.weather, progressHa: KEYS.progress, tankRecords: KEYS.tankRecords, insightAccepted: KEYS.insight, riskAccepted: KEYS.risk, operationStarted: KEYS.started, paused: KEYS.paused, missionStatus: KEYS.status, startedAt: KEYS.startedAt, endedAt: KEYS.endedAt };
+      for (const [name, key] of Object.entries(map)) if (name in conflict.remoteState) {const value=(conflict.remoteState as Record<string, unknown>)[name];if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify(value));}
       localStorage.setItem(KEYS.syncRevision, String(conflict.remoteRevision)); localStorage.setItem(KEYS.syncDirty, "0");
     } else {
       localStorage.setItem(KEYS.syncRevision, String(conflict.remoteRevision)); localStorage.setItem(KEYS.syncDirty, "1");
