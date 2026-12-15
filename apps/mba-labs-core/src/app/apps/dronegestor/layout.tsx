@@ -6,6 +6,8 @@ import { getSessionProfile } from "@/lib/core-data";
 import { DroneActiveOperationBridge } from "./DroneActiveOperationBridge";
 import { DroneAppShell } from "./DroneAppShell";
 
+export const metadata = { title: "Agrovoo | Gestão de operações agrícolas" };
+
 export default async function DroneGestorLayout({ children }: { children: ReactNode }) {
   const session = await getSessionProfile();
   const deviceOwner = session.profile ? `${session.profile.empresa_id || "solo"}:${session.profile.id}` : "sessao-sem-perfil";
