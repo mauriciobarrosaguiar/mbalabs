@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarDays, Calculator, ClipboardCheck, FileText, Folder, Map as MapIcon, ShieldCheck, TriangleAlert, ChevronRight, Plus, RefreshCw, CloudSun, BookOpen, Users } from "lucide-react";
+import { CalendarDays, Calculator, ClipboardCheck, FileText, Folder, Map as MapIcon, ShieldCheck, TriangleAlert, ChevronRight, Plus, RefreshCw, CloudSun, Users, Wallet } from "lucide-react";
 import { AgroDocDroneIcon as Drone } from "./AgroDocDroneIcon";
 import { AgroDocCard, AgroDocKpiCard, AgroDocError, AgroDocEmpty, useAgroData, currentAgroMonth, ROOT } from "./AgroDocUi";
 
@@ -56,7 +56,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
     { title: "Histórico", note: "Aplicações e comprovantes", path: "historico", icon: Folder },
     { title: "Documentos", note: "Arquivos e evidências", path: "documentos", icon: FileText },
     ...(canManage ? [{ title: "Relatórios MAPA", note: "Conferência e exportação", path: "relatorio-mensal", icon: MapIcon }] : []),
-    { title: "Central de conhecimento", note: "Orientações para o piloto", path: "piloto-pro", icon: BookOpen }
+    ...(canManage ? [{ title: "Precificação", note: "Custo por hectare, margem e equilíbrio", path: "ferramentas?ferramenta=custos", icon: Wallet }] : [])
   ];
   return <main className="mx-auto grid w-full max-w-7xl gap-5 px-3 py-5 sm:px-6">
     <header className="rounded-2xl bg-emerald-950 p-5 text-white sm:p-7">
