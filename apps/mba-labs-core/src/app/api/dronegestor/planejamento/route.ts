@@ -19,7 +19,10 @@ export async function GET(request:NextRequest){try{
  const {admin,current}=await context();const id=request.nextUrl.searchParams.get('osId')||'';const os=await requireDroneOsAccess(admin,current,id);
  const q=scopeDroneOsQuery(admin.from('core_logs').select('detalhes').eq('app_slug','dronegestor').eq('acao','cadastro_equipamento').limit(500),current);
  const result=await q;if(result.error)throw result.error;
- return NextResponse.json({ok:true,os:{id,numero:os.data.numero,areaHa:os.data.areaHa,cultura:os.data.cultura,alvo:os.data.alvo,piloto:os.data.pilotoResponsavelNome,status:os.data.status,updatedAt:os.row.detalhes?.updatedAt||null,planejamento:os.data.missaoPlanejada||null,editable:editable(os.data.status)},equipments:(result.data??[]).filter((r:any)=>r.detalhes?.ativo!==false).map((r:any)=>({id:r.detalhes.entityId,data:r.detalhes.data}))},{headers});
+ let pontoTalhao:null|{latitude:number;longitude:number}=null;
+ if(os.data.talhaoId){const point=await scopeDroneOsQuery(admin.from('core_logs').select('detalhes').eq('app_slug','dronegestor').eq('acao','cadastro_talhao').contains('detalhes',{entityId:os.data.talhaoId}).limit(1),current).maybeSingle();if(!point.error&&point.data?.detalhes?.ativo!==false){const d=point.data?.detalhes?.data;const lat=Number(d?.latitude),lon=Number(d?.longitude);if(d?.latitude!=null&&d?.longitude!=null&&d.latitude!==''&&d.longitude!==''&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat!==0||lon!==0))pontoTalhao={latitude:lat,longitude:lon};}}
+
+ return NextResponse.json({ok:true,os:{id,numero:os.data.numero,dataPrevista:os.data.dataPrevista,pontoTalhao,areaHa:os.data.areaHa,cultura:os.data.cultura,alvo:os.data.alvo,piloto:os.data.pilotoResponsavelNome,status:os.data.status,updatedAt:os.row.detalhes?.updatedAt||null,planejamento:os.data.missaoPlanejada||null,editable:editable(os.data.status)},equipments:(result.data??[]).filter((r:any)=>r.detalhes?.ativo!==false).map((r:any)=>({id:r.detalhes.entityId,data:r.detalhes.data}))},{headers});
 }catch(e){return failure(e);}}
 export async function PATCH(request:NextRequest){try{
  const {admin,current}=await context();const b=await request.json().catch(()=>null);

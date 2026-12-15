@@ -20,6 +20,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
   const diagnostic = useAgroData<Diagnostic>("/api/dronegestor/diagnostico");
   const corrections = useAgroData<Corrections>("/api/dronegestor/minhas-pendencias");
   const weather = useAgroData<State>("/api/dronegestor/state");
+  const [agendaDate,setAgendaDate]=useState("");
   const [clock, setClock] = useState(() => Date.now());
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -33,6 +34,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
   const today = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Araguaina",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(clock));
   const overdue = activeOrders.filter(item => item.data?.dataPrevista && item.data.dataPrevista.slice(0,10)<today);
   const scheduled = activeOrders.filter(item => item.data?.dataPrevista && item.data.dataPrevista.slice(0,10)>=today).sort((a,b) => String(a.data?.dataPrevista).localeCompare(String(b.data?.dataPrevista)));
+  const agendaItems=agendaDate?scheduled.filter(item=>item.data?.dataPrevista?.slice(0,10)===agendaDate):scheduled;
   const month = currentAgroMonth();
   const dateFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Araguaina", year: "numeric", month: "2-digit" });
   const monthHistory = [...new Map((history.data?.items ?? []).map(item => [item.id,item])).values()].filter(item => {
@@ -70,7 +72,8 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
     <AgroDocError error={orders.error || history.error || diagnostic.error || corrections.error || weather.error ? "Não foi possível carregar todas as informações. Atualize para tentar novamente." : ""}/>
     <div id="agenda" className="scroll-mt-20 grid gap-4 lg:grid-cols-2">
       <AgroDocCard title="Próximas operações" icon={CalendarDays} action={<Link href={ROOT+"/gestao"}>Ver todas</Link>}>
-        {!orders.data ? <AgroDocEmpty>{orders.error ? "Consulta indisponível." : "Carregando operações..."}</AgroDocEmpty> : scheduled.length ? scheduled.slice(0,5).map(item=><Link key={item.entityId} href={ROOT+"/gestao"} className="agro-row"><CalendarDays/><div><b>{item.data?.fazendaNome || item.data?.clienteNome || item.data?.numero || "Ordem de serviço"}</b><small>{[item.data?.dataPrevista ? item.data.dataPrevista.slice(0,10).split("-").reverse().join("/") : "", item.data?.areaHa!=null ? formatArea(Number(item.data.areaHa))+" ha" : "", label[item.data?.status ?? ""]].filter(Boolean).join(" · ")}</small></div><ChevronRight/></Link>) : <AgroDocEmpty>Nenhuma OS ativa com data prevista.</AgroDocEmpty>}
+        <div className="mb-2 flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-emerald-900">Dia <input className="ml-1 rounded-lg border p-2 text-sm" type="date" value={agendaDate} onChange={e=>setAgendaDate(e.target.value)} /></label>{agendaDate&&<button className="text-xs font-bold text-emerald-800" onClick={()=>setAgendaDate("")}>Todas as datas</button>}</div>
+        {!orders.data ? <AgroDocEmpty>{orders.error ? "Consulta indisponível." : "Carregando operações..."}</AgroDocEmpty> : agendaItems.length ? agendaItems.slice(0,5).map(item=><Link key={item.entityId} href={ROOT+"/gestao"} className="agro-row"><CalendarDays/><div><b>{item.data?.fazendaNome || item.data?.clienteNome || item.data?.numero || "Ordem de serviço"}</b><small>{[item.data?.dataPrevista ? item.data.dataPrevista.slice(0,10).split("-").reverse().join("/") : "", item.data?.areaHa!=null ? formatArea(Number(item.data.areaHa))+" ha" : "", label[item.data?.status ?? ""]].filter(Boolean).join(" · ")}</small></div><ChevronRight/></Link>) : <AgroDocEmpty>Nenhuma OS futura para o período selecionado.</AgroDocEmpty>}
       </AgroDocCard>
       <AgroDocCard title="Atenção antes de voar" icon={ShieldCheck}>
         {overdue.length>0 && <Link className="agro-row" href={ROOT+"/gestao"}><TriangleAlert/><div><b>Operações atrasadas</b><small>{overdue.length} com data prevista anterior a hoje</small></div><ChevronRight/></Link>}

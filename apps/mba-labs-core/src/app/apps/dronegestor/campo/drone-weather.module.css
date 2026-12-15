@@ -227,3 +227,6 @@
     bottom: 28px;
   }
 }
+
+@media(max-width:767px){.wrapper{position:static;margin:8px 0 12px;display:flex;justify-content:flex-end;}.fab{width:auto;height:44px;display:flex;gap:7px;padding:0 12px;border-radius:10px;box-shadow:none;}.fab .fabLabel{position:static;width:auto;height:auto;background:none;border:0;font-size:12px;}.panel{width:100%;max-width:none;max-height:none;box-shadow:none;}}
+.fab .fabLabel{display:inline;position:static;width:auto;height:auto;background:none;border:0;font-size:12px;}.fab{width:auto;display:flex;gap:7px;padding:0 12px;}

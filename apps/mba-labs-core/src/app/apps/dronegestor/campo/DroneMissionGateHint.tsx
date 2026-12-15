@@ -84,7 +84,7 @@ export function DroneMissionGateHint() {
     };
   }, []);
 
-  if (!state.visible) return null;
+  if (!state.visible || state.missing.length === 0) return null;
   const ready = state.missing.length === 0;
 
   return (
@@ -94,14 +94,14 @@ export function DroneMissionGateHint() {
           {ready ? <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-emerald-700"/> : <TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-700"/>}
           <div className="min-w-0 flex-1">
             <strong className={`block text-xs font-black ${ready ? "text-emerald-950" : "text-amber-950"}`}>
-              {ready ? "Dados completos — Calcular missão deve estar liberado" : "Para liberar Calcular missão, complete:"}
+              {ready ? "Dados completos — Calcular missão deve estar liberado" : "Dados obrigatórios pendentes"}
             </strong>
             {ready ? (
               <p className="mt-1 text-[11px] leading-4 text-emerald-800">Os tempos operacionais são opcionais e não bloqueiam o cálculo.</p>
             ) : (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <details className="mt-1"><summary className="cursor-pointer text-xs font-bold">{state.missing.length} campos pendentes</summary><div className="mt-2 flex flex-wrap gap-1.5">
                 {state.missing.map((item) => <span key={item} className="rounded-full border border-amber-200 bg-white px-2 py-1 text-[10px] font-black text-amber-900">{item}</span>)}
-              </div>
+              </div></details>
             )}
           </div>
         </div>

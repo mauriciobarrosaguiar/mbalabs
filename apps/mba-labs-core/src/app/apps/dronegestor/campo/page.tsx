@@ -32,6 +32,7 @@ export default async function DroneGestorCampoPage() {
     <DroneEquipmentPicker canManage={canManage} />
     <DroneSimpleFlowUX />
     <DroneOperationNextStep />
+    <DroneWeatherSync />
     <DroneMissionGateHint />
     <DroneRegulatoryGuard canManage={canManage} />
     <DroneProductMissionPicker />
@@ -43,6 +44,5 @@ export default async function DroneGestorCampoPage() {
     <DroneGuidedFieldMode pilotName={pilotName} />
     <DronePersistenceSync />
     <DroneOsLifecycleSync />
-    <DroneWeatherSync />
   </>;
 }

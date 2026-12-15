@@ -193,7 +193,7 @@ export function DroneWeatherSync() {
         </section>
       )}
 
-      {!open && <button className={styles.fab} type="button" onClick={() => setOpen(true)} aria-label="Abrir GPS e modelo meteorológico"><CloudSun size={22} />{weather && <span />}</button>}
+      {!open && <button className={styles.fab} type="button" onClick={() => setOpen(true)} aria-label="Abrir GPS e modelo meteorológico"><CloudSun size={18} /> <span className={styles.fabLabel}>Clima e GPS</span></button>}
     </div>
   );
 }

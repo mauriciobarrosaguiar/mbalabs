@@ -100,7 +100,7 @@ export default async function DroneGestorLayout({ children }: { children: ReactN
           .dronegestor-ui .drone-field-flow p[class*="text-[11px]"] { font-size: .78rem !important; line-height: 1.15rem !important; }
           .dronegestor-ui .drone-field-flow p[class*="text-xs"] { line-height: 1.2rem; }
 
-          .dronegestor-ui [class*="grid-cols-2"]:not(.drone-mobile-nav):not(.agro-compact-grid) { grid-template-columns: minmax(0, 1fr) !important; }
+          .dronegestor-ui [class*="grid-cols-2"]:not(.drone-mobile-nav):not(.agro-compact-grid):not(.agro-field-form-grid) { grid-template-columns: minmax(0, 1fr) !important; }
           .dronegestor-ui [class*="sm:grid-cols-2"]:not(.agro-compact-grid) { grid-template-columns: minmax(0, 1fr); }
 
           /* Gestão: somente o grupo direto de quatro abas administrativas vira grade 2x2. */
@@ -137,21 +137,7 @@ export default async function DroneGestorLayout({ children }: { children: ReactN
           .dronegestor-ui .drone-mobile-actions { display: grid !important; grid-template-columns: minmax(0,1fr) !important; width: 100%; }
           .dronegestor-ui .drone-mobile-actions > * { width: 100%; justify-content: center; }
 
-          .dronegestor-ui button[aria-label="Registrar mapa usado no voo"] {
-            left: 1rem !important;
-            right: auto !important;
-            bottom: calc(5.75rem + env(safe-area-inset-bottom)) !important;
-            width: 3.25rem !important;
-            height: 3.25rem !important;
-            min-height: 3.25rem !important;
-            padding: 0 !important;
-            justify-content: center !important;
-            border-radius: 999px !important;
-            background: #087a55 !important;
-            color: white !important;
-            border-color: #d2efde !important;
-          }
-          .dronegestor-ui button[aria-label="Registrar mapa usado no voo"] > span { display: none !important; }
+
         }
 
         @media (max-width: 380px) {
