@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarDays, Calculator, ClipboardCheck, FileText, Folder, Map, ShieldCheck, TriangleAlert, ChevronRight, Plus, RefreshCw, CloudSun, BookOpen, Users } from "lucide-react";
+import { CalendarDays, Calculator, ClipboardCheck, FileText, Folder, Map as MapIcon, ShieldCheck, TriangleAlert, ChevronRight, Plus, RefreshCw, CloudSun, BookOpen, Users } from "lucide-react";
 import { AgroDocDroneIcon as Drone } from "./AgroDocDroneIcon";
 import { AgroDocCard, AgroDocKpiCard, AgroDocError, AgroDocEmpty, useAgroData, currentAgroMonth, ROOT } from "./AgroDocUi";
 
@@ -55,7 +55,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
     ...(canManage ? [{ title: "Clientes e áreas", note: "Fazendas, talhões e cadastros", path: "cadastros", icon: Users }] : []),
     { title: "Histórico", note: "Aplicações e comprovantes", path: "historico", icon: Folder },
     { title: "Documentos", note: "Arquivos e evidências", path: "documentos", icon: FileText },
-    ...(canManage ? [{ title: "Relatórios MAPA", note: "Conferência e exportação", path: "relatorio-mensal", icon: Map }] : []),
+    ...(canManage ? [{ title: "Relatórios MAPA", note: "Conferência e exportação", path: "relatorio-mensal", icon: MapIcon }] : []),
     { title: "Central de conhecimento", note: "Orientações para o piloto", path: "piloto-pro", icon: BookOpen }
   ];
   return <main className="mx-auto grid w-full max-w-7xl gap-5 px-3 py-5 sm:px-6">
@@ -74,7 +74,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
       <AgroDocKpiCard icon={ClipboardCheck} title="OS ativas" value={orders.data ? activeOrders.length : "—"} href={ROOT+"/gestao"}/>
       <AgroDocKpiCard icon={Drone} title="Em campo" value={orders.data ? activeOrders.filter(item=>item.data?.status==="em_execucao").length : "—"} href={ROOT+"/gestao"}/>
       <AgroDocKpiCard icon={Folder} title="Concluídas no mês" value={history.data ? monthHistory.length : "—"} note="Histórico disponível: até 500" href={ROOT+"/historico"}/>
-      <AgroDocKpiCard icon={Map} title="Área aplicada no mês" value={history.data && allAreasRecorded ? formatArea(applied)+" ha" : "—"} note={history.data && !allAreasRecorded ? "Área real não registrada em todas as aplicações" : "Área real registrada"} href={ROOT+"/historico"}/>
+      <AgroDocKpiCard icon={MapIcon} title="Área aplicada no mês" value={history.data && allAreasRecorded ? formatArea(applied)+" ha" : "—"} note={history.data && !allAreasRecorded ? "Área real não registrada em todas as aplicações" : "Área real registrada"} href={ROOT+"/historico"}/>
     </div>
     <AgroDocError error={orders.error || history.error || diagnostic.error || corrections.error || weather.error}/>
     <AgroDocCard title="Acesso rápido" icon={ClipboardCheck}>
