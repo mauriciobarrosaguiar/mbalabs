@@ -294,23 +294,16 @@ function validateFinalization(
   )
     throw new Error("Todos os produtos adicionados precisam ter nome, dose e unidade válidos.");
 
+  // O checklist exige a conferência no local; os valores podem estar em registro externo.
+  // Não impedir o registro de uma aplicação já realizada pela ausência de digitação no app.
   const vento = summary.climaCampo.ventoKmh;
   const temp = summary.climaCampo.temperaturaC;
   const ur = summary.climaCampo.umidadePct;
-  if (
-    !summary.climaCampoConfirmado ||
-    !summary.climaCampoMedidoEm ||
-    !summary.climaCampo.direcaoVento ||
-    vento === null ||
-    temp === null ||
-    ur === null
-  )
-    throw new Error("A medição climática de campo precisa estar completa e confirmada.");
-  if (vento < 0 || vento > 100)
+  if (vento !== null && (vento < 0 || vento > 100))
     throw new Error("Velocidade do vento fora da faixa de validação do sistema.");
-  if (temp < -20 || temp > 60)
+  if (temp !== null && (temp < -20 || temp > 60))
     throw new Error("Temperatura de campo fora da faixa de validação do sistema.");
-  if (ur <= 0 || ur > 100) throw new Error("Umidade relativa deve estar entre 1% e 100%.");
+  if (ur !== null && (ur <= 0 || ur > 100)) throw new Error("Umidade relativa deve estar entre 1% e 100%.");
 
   if (!summary.areaSensivel.semAreaSensivel) {
     if (summary.areaSensivel.distanciaM === null || summary.areaSensivel.distanciaM <= 0)
