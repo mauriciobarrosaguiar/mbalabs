@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Bell,
   Calculator,
+  CalendarDays,
   BookOpen,
   CircleHelp,
   Folder,
@@ -53,11 +54,13 @@ const pages = [
   { path: "configuracoes", title: "Configurações", icon: Settings },
 ];
 const navigation = [
-  { title: "Início", paths: [""] },
+  
   { title: "Operações", paths: ["gestao", "campo", "historico", "conferencia"] },
   { title: "Cadastros", paths: ["cadastros", "equipamentos", "equipe", "funcionarios"] },
   { title: "Ferramentas", paths: ["ferramentas", "produtos"] },
-  { title: "Mais", paths: ["documentos", "diagnostico", "relatorio-mensal", "regulacao", "piloto-pro", "perfil-operacional", "configuracoes", "administracao"] },
+  { title: "Documentação", paths: ["documentos", "diagnostico", "relatorio-mensal"] },
+  { title: "Ajuda", paths: ["regulacao", "piloto-pro"] },
+  { title: "Configurações", paths: ["perfil-operacional", "configuracoes", "administracao"] },
 ];
 const managerPaths = new Set(["conferencia", "cadastros", "pilotos", "equipe", "configuracoes"]);
 export function DroneAppShell({
@@ -84,22 +87,8 @@ export function DroneAppShell({
   return (
     <div className={`agro-shell ${collapsed ? "agro-shell-collapsed" : ""}`}>
       <aside className={`agro-sidebar ${menu ? "agro-sidebar-open" : ""}`}>
-        <Link className="agro-logo" href="/dashboard">
-          <Leaf />
-          MBA Labs<sup>®</sup>
-        </Link>
-        <div className="agro-product">
-          <span>
-            <Drone />
-          </span>
-          <div>
-            <b>Agrovoo</b>
-            <small>
-              Drones Agrícolas ·<br />
-              Operações · Piloto Pro
-            </small>
-          </div>
-        </div>
+        <Link className="agro-logo" href={ROOT} onClick={()=>setMenu(false)}><Leaf />Agrovoo</Link>
+        
         <button
           className="agro-mobile-close"
           onClick={() => setMenu(false)}
@@ -109,6 +98,7 @@ export function DroneAppShell({
         </button>
         <button className="agro-collapse-toggle" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>{collapsed ? "Expandir menu" : "Recolher menu"}</button>
         <nav aria-label="Agrovoo">
+          <Link href={ROOT} onClick={()=>setMenu(false)} aria-current={path===ROOT?"page":undefined}><Home/><span>Início</span></Link>
           {navigation.map(group => {
             const entries = group.paths.map(p => availablePages.find(item => item.path === p)).filter((p): p is typeof pages[number] => Boolean(p));
             if (!entries.length) return null;
@@ -228,11 +218,11 @@ export function DroneAppShell({
           { path: "", title: "Início", icon: Home },
           { path: "gestao", title: "Operações", icon: Drone },
           { path: "ferramentas", title: "Calda", icon: Calculator },
-          { path: "historico", title: "Histórico", icon: Folder },
+          { path: "#agenda", title: "Agenda", icon: CalendarDays },
         ].map(({ path: p, title, icon: Icon }) => (
           <Link
             key={p}
-            href={`${ROOT}${p ? `/${p}` : ""}`}
+            href={p==="#agenda"?`${ROOT}#agenda`:`${ROOT}${p ? `/${p}` : ""}`}
             aria-current={
               (path === `${ROOT}${p ? `/${p}` : ""}` || (p==="gestao"&&path.startsWith(`${ROOT}/campo`))) ? "page" : undefined
             }
