@@ -624,8 +624,8 @@ export function AgroDocReviewCenter() {
                   ),
                 ],
                 [
-                  "Condições climáticas confirmadas no campo",
-                  summary?.climaCampoConfirmado === true,
+                  "Medições climáticas registradas no Agrovoo (se ausentes, conferir ficha externa)",
+                  summary?.climaCampoConfirmado === true && summary?.climaCampo?.temperaturaC != null && summary?.climaCampo?.umidadePct != null && summary?.climaCampo?.ventoKmh != null && Boolean(summary?.climaCampo?.direcaoVento),
                 ],
                 [
                   "Liberação SARPAS registrada pelo piloto",
