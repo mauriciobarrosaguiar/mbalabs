@@ -16,7 +16,6 @@ import {
   AgroDocKpiCard,
   AgroDocTable,
   AgroDocStatus,
-  AgroDocFlow,
   AgroDocEmpty,
   AgroDocError,
   useAgroData,
@@ -63,9 +62,10 @@ export function AgroDocOperations({
     [selected, setSelected] = useState<Item | null>(null),
     [editor, setEditor] = useState(false);
   useEffect(() => {
+    if (canManage && new URLSearchParams(window.location.search).get("nova") === "1") {setEditor(true);setTimeout(()=>document.getElementById("agro-operation-editor")?.scrollIntoView({behavior:"smooth",block:"start"}),100);}
     window.addEventListener("dronegestor:cadastros-updated", refresh);
     return () => window.removeEventListener("dronegestor:cadastros-updated", refresh);
-  }, [refresh]);
+  }, [refresh, canManage]);
   const items = data?.items || [],
     filtered = items.filter(
       (x) =>
@@ -76,8 +76,8 @@ export function AgroDocOperations({
           .includes(query.toLocaleLowerCase()),
     );
   const pageItems = filtered.slice(page * size, (page + 1) * size);
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Araguaina",
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "America/Araguaina",year:"numeric",month:"2-digit",day:"2-digit",
   }).format(new Date());
   const agenda = items.filter((x) => x.dataPrevista?.startsWith(today));
   function openEditor() {
@@ -162,7 +162,7 @@ export function AgroDocOperations({
           </Link>
         )}
       </div>
-      <div className="agro-kpis">
+      <div className="agro-kpis agro-operations-kpis">
         <AgroDocKpiCard
           title="OS ativas"
           value={data ? data.counts.total : "—"}
@@ -199,10 +199,11 @@ export function AgroDocOperations({
       <AgroDocError error={error} />
       <div className="agro-two-col">
         <AgroDocCard
-          title="Lista de operações"
+          title="Ordens de serviço"
           action={<small>{filtered.length} {filtered.length === 1 ? "operação" : "operações"}</small>}
         >
-          <AgroDocTable
+          <div className="agro-operation-cards">{pageItems.map(x=><button key={x.osId} type="button" className="agro-operation-card" aria-pressed={selected?.osId===x.osId} onClick={()=>setSelected(selected?.osId===x.osId?null:x)}><span className="flex flex-wrap items-center justify-between gap-1"><strong>{x.fazenda || "Fazenda"}</strong><AgroDocStatus tone={x.stage==="encerrada"?"good":x.stage==="cancelada"?"bad":"warn"}>{x.stageLabel}</AgroDocStatus></span><span>{[x.cultura,`${Number(x.areaHa||0).toLocaleString("pt-BR")} ha`,x.dataPrevista?.slice(0,10).split("-").reverse().join("/")].filter(Boolean).join(" · ")}</span><small>{x.pilotName || "Piloto não definido"} · {x.numero}</small></button>)}{selected && <div className="agro-operation-card"><strong>{selected.numero}</strong>{selected.stage==="encerrada" || selected.status==="campo_concluido" ? <Link className="agro-button agro-button-primary" href={`${ROOT}/pacote-operacao?osId=${encodeURIComponent(selected.osId)}`}>Ver registros</Link> : selected.stage==="cancelada" ? <small>Operação cancelada — somente consulta.</small> : <Link className="agro-button agro-button-primary" href={`${ROOT}/gestao/planejamento?osId=${encodeURIComponent(selected.osId)}`}>Abrir planejamento</Link>}<button type="button" className="agro-button" onClick={openEditor}>Gerenciar e atribuir piloto</button></div>}</div>
+          <div className="agro-operations-table"><AgroDocTable
             head={[
               "OS",
               "Fazenda",
@@ -255,7 +256,7 @@ export function AgroDocOperations({
                 </td>
               </tr>
             ))}
-          </AgroDocTable>
+          </AgroDocTable></div>
           {!pageItems.length && (
             <AgroDocEmpty>
               {data
@@ -271,9 +272,10 @@ export function AgroDocOperations({
           >
             <button className="agro-button" onClick={openEditor}>
               <Search size={16} />
-              Ver gestão e atribuição
+              Gerenciar ordens de serviço
             </button>
             <select
+              hidden={filtered.length<=6}
               aria-label="Itens por página"
               value={size}
               onChange={(e) => {
@@ -330,15 +332,14 @@ export function AgroDocOperations({
               <AgroDocEmpty>Nenhuma OS prevista para hoje.</AgroDocEmpty>
             )}
           </AgroDocCard>
-          <AgroDocCard title="Etapas da operação">
-            <AgroDocFlow compact />
-            {selected && (
+          <AgroDocCard title="Operação selecionada">
+            {selected ? (
               <p style={{ marginTop: 16, fontSize: 12 }}>
                 <b>{selected.numero}</b> · {selected.stageLabel}
                 <br />
                 {selected.fazenda} · {selected.pilotName}
               </p>
-            )}
+            ) : <AgroDocEmpty>Selecione uma ordem de serviço.</AgroDocEmpty>}
           </AgroDocCard>
         </div>
       </div>
@@ -347,7 +348,7 @@ export function AgroDocOperations({
         className="agro-legacy"
         style={{ marginTop: 20 }}
       >
-        {editor && children}
+        {editor && <><button type="button" className="agro-button" onClick={()=>setEditor(false)}>Fechar gestão</button>{children}</>}
       </div>
     </>
   );
