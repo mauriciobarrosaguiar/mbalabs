@@ -99,10 +99,10 @@ export default async function HomePage() {
       wide: true
     },
     {
-      name: "DroneGestor",
+      name: "Agrovoo",
       category: "Drones agrícolas",
       description: "Gerencie clientes, ordens de serviço, planejamento de aplicações, checklists, documentos e relatórios de operações agrícolas.",
-      href: "/apps/dronegestor",
+      href: "/apps/agrovoo",
       icon: Sprout,
       tone: "toneGreen"
     },
