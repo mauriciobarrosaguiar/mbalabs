@@ -69,14 +69,49 @@ function polygonFromKml(text: string): Coordinate[] {
 }
 async function parseFile(file: File) {
   if (file.size <= 0) throw new Error("O arquivo está vazio.");
-  if (file.size > MAX_FILE_BYTES) throw new Error("O arquivo é muito grande. Use KML/GeoJSON de até 5 MB.");
+  if (file.size > MAX_FILE_BYTES) throw new Error("O arquivo é muito grande. Use KMZ, KML ou GeoJSON de até 5 MB.");
   const extension = file.name.toLowerCase().split(".").pop() || "";
   if (extension === "kmz") {
     const zip = await JSZip.loadAsync(await file.arrayBuffer());
     const files = Object.values(zip.files).filter(entry => !entry.dir && /\.kml$/i.test(entry.name));
     const entry = files.find(item => item.name.toLowerCase() === "doc.kml") || (files.length === 1 ? files[0] : null);
     if (!entry) throw new Error("KMZ sem um KML principal identificável. Exporte um único talhão ou anexe uma imagem.");
-    const kml = await new Promise<string>((resolve,reject)=>{const stream=entry.internalStream("uint8array");const chunks:Uint8Array[]=[];let length=0;stream.on("data",chunk=>{length+=chunk.length;if(length>MAX_FILE_BYTES){stream.pause();reject(new Error("KML descompactado acima de 5 MB."));return;}chunks.push(chunk);});stream.on("error",reject);stream.on("end",()=>{const bytes=new Uint8Array(length);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}resolve(new TextDecoder().decode(bytes));});stream.resume();});
+    // JSZip 3.10 exposes internalStream at runtime but omits it from JSZipObject's declarations.
+    type ByteStream = {
+      on(event: "data", callback: (chunk: Uint8Array) => void): ByteStream;
+      on(event: "error", callback: (error: Error) => void): ByteStream;
+      on(event: "end", callback: () => void): ByteStream;
+      pause(): ByteStream;
+      resume(): ByteStream;
+    };
+    const streamEntry = entry as unknown as { internalStream?: (type: "uint8array") => ByteStream };
+    if (typeof streamEntry.internalStream !== "function") throw new Error("Não foi possível abrir este KMZ. Use KML ou uma imagem.");
+    const stream = streamEntry.internalStream("uint8array");
+    const kml = await new Promise<string>((resolve, reject) => {
+      const chunks: Uint8Array[] = [];
+      let length = 0;
+      let stopped = false;
+      stream.on("data", (chunk: Uint8Array) => {
+        if (stopped) return;
+        length += chunk.length;
+        if (length > MAX_FILE_BYTES) {
+          stopped = true;
+          stream.pause();
+          reject(new Error("KML descompactado acima de 5 MB."));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      stream.on("error", reject);
+      stream.on("end", () => {
+        if (stopped) return;
+        const bytes = new Uint8Array(length);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        resolve(new TextDecoder().decode(bytes));
+      });
+      stream.resume();
+    });
     return { format: "kml" as const, coordinates: polygonFromKml(kml) };
   }
   const text = await file.text();
@@ -86,7 +121,7 @@ async function parseFile(file: File) {
     try { parsed = JSON.parse(text); } catch { throw new Error("GeoJSON inválido ou corrompido."); }
     return { format: "geojson" as const, coordinates: polygonFromGeoJson(parsed) };
   }
-  throw new Error("Formato não suportado. Use KML ou GeoJSON.");
+  throw new Error("Formato não suportado. Use KMZ, KML, GeoJSON ou anexe uma imagem.");
 }
 
 export function DroneGeoMapEvidence() {
