@@ -60,7 +60,7 @@ export default async function SelecionarAppPage() {
             return (
               <Link
                 className="group panel grid min-h-48 gap-5 p-5 transition hover:-translate-y-1 hover:border-cyan-300/40"
-                href={app.urlPath}
+                href={normalizeAppSlug(app.slug) === "dronegestor" ? "/apps/agrovoo" : app.urlPath}
                 key={app.slug}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -73,7 +73,7 @@ export default async function SelecionarAppPage() {
                 </div>
 
                 <div className="grid gap-2">
-                  <h2 className="text-xl font-black">{app.nome}</h2>
+                  <h2 className="text-xl font-black">{normalizeAppSlug(app.slug) === "dronegestor" ? "Agrovoo" : app.nome}</h2>
                   <p className="text-sm leading-6 text-slate-300">
                     {app.descricao ?? "Sistema liberado para sua conta."}
                   </p>
