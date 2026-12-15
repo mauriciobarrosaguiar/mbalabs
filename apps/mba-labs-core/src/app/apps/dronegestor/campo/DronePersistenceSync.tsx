@@ -119,7 +119,7 @@ async function pushState(baseRevision: number) {
   if (!acknowledgement.sameOwner) throw new Error("A sessão mudou durante a sincronização.");
   if (response.status === 409) {
     const remote=payload?.state;
-    if(remote && typeof remote==="object" && fingerprint(remote)===fingerprint(snapshotDroneLocalState()) && Number.isFinite(Number(payload?.revision))){setLocalRevision(Number(payload.revision));markDirty(false);localStorage.removeItem(CONFLICT_KEY);return {conflict:false,revision:Number(payload.revision)};}
+    if(remote && typeof remote==="object" && fingerprint(remote)===fingerprint(snapshotDroneLocalState()) && Number.isFinite(Number(payload?.revision))){setLocalRevision(Number(payload.revision));markDirty(false);localStorage.removeItem(CONFLICT_KEY);window.dispatchEvent(new CustomEvent("dronegestor:sync-conflict",{detail:null}));return {conflict:false,revision:Number(payload.revision)};}
     saveConflict(Number(payload?.revision || 0), payload?.state && typeof payload.state === "object" ? payload.state : null);
     return { conflict: true, revision: Number(payload?.revision || 0) };
   }
