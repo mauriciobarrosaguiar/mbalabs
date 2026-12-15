@@ -36,8 +36,7 @@
   position: fixed;
   inset: 0 auto 0 0;
   width: 250px;
-  background: #002c22 url("/agrodoc/sidebar-field.webp") bottom/100% auto
-    no-repeat;
+  background: #052f25;
   color: white;
   z-index: 70;
   padding: 0 8px;
@@ -2061,3 +2060,15 @@
 
 .agro-mobile-account{display:none;}
 @media(max-width:767px){.agro-shell .agro-field-phase{padding:0 0 8px;}.agro-shell .agro-mobile-account{display:grid;gap:8px;padding:12px 8px;color:#fff;font-size:13px;}.agro-shell .agro-mobile-account a,.agro-shell .agro-mobile-account button{display:flex;align-items:center;gap:8px;min-height:44px;color:#fff;}.agro-shell .agro-mobile-account form button{width:100%;}.agro-shell .agro-sidebar-open{background-color:#052f25;}.agro-shell .agro-bottom-nav a{white-space:nowrap;}.agro-shell .agro-header{position:sticky;top:0;}}
+
+/* Agrovoo — Fase 1: superfície neutra, ações legíveis e lista mobile. */
+.agro-shell .agro-sidebar,.agro-shell .agro-sidebar-open{background:#052f25!important;background-image:none!important;}
+.agro-shell .agro-sidebar nav a[aria-current="page"]{background:#196343;}
+.agro-shell .agro-home-primary{background:#fff!important;color:#06422e!important;}
+.agro-shell .agro-home-primary svg{color:inherit!important;}
+.agro-shell .agro-operation-cards{display:none;}
+.agro-shell .agro-operation-card{display:grid;gap:6px;padding:12px;border:1px solid #dce7df;border-radius:12px;background:#fff;text-align:left;width:100%;color:#14372b;}
+.agro-shell .agro-operation-card small{color:#53665e;overflow-wrap:anywhere;}
+.agro-shell .agro-operation-card:focus-visible{outline:2px solid #087a55;outline-offset:2px;}
+.agro-shell .agro-operation-card[aria-pressed="true"]{border-color:#087a55;background:#edf7f1;}
+@media(max-width:767px){.agro-shell .agro-menu-button{display:none!important;}.agro-shell .agro-home-header{padding:14px!important;}.agro-shell .agro-home-header h1{font-size:22px!important;}.agro-shell .agro-home-header .agro-home-actions{margin-top:10px;}.agro-shell .agro-operations-table{display:none;}.agro-shell .agro-operation-cards{display:grid;gap:8px;}.agro-shell .agro-operations-kpis{display:none;}.agro-shell .agro-hero-operations{background:#06372d;min-height:0!important;}.agro-shell .agro-hero-operations:before{display:none;}.agro-shell .agro-hero-operations p{display:none;}.agro-shell .agro-toolbar-operations{padding:10px;}.agro-shell .agro-toolbar-operations>.agro-date-label{grid-column:1/-1;}.agro-shell .agro-home{padding:4px 0!important;gap:12px!important;}}

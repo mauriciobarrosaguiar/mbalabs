@@ -500,8 +500,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const { data, error } = await scopeOwnState(admin.from("core_logs"), current)
-      .select("id,detalhes,created_at")
+    const { data, error } = await scopeOwnState(admin.from("core_logs").select("id,detalhes,created_at"), current)
       .eq("app_slug", "dronegestor")
       .eq("acao", STATE_ACTION)
       .order("created_at", { ascending: false })
@@ -554,8 +553,7 @@ export async function PUT(request: NextRequest) {
         );
     }
 
-    const { data: existing, error: findError } = await scopeOwnState(admin.from("core_logs"), current)
-      .select("id,detalhes,created_at")
+    const { data: existing, error: findError } = await scopeOwnState(admin.from("core_logs").select("id,detalhes,created_at"), current)
       .eq("app_slug", "dronegestor")
       .eq("acao", STATE_ACTION)
       .order("created_at", { ascending: false })
@@ -585,7 +583,7 @@ export async function PUT(request: NextRequest) {
       const { data: changed, error } = await update.select("id");
       if (error) throw error;
       if (!changed?.length) {
-        const latest = await scopeOwnState(admin.from("core_logs"), current).select("detalhes,created_at").eq("app_slug", "dronegestor").eq("acao", STATE_ACTION).order("created_at", {ascending:false}).limit(1).maybeSingle();
+        const latest = await scopeOwnState(admin.from("core_logs").select("detalhes,created_at"), current).eq("app_slug", "dronegestor").eq("acao", STATE_ACTION).order("created_at", {ascending:false}).limit(1).maybeSingle();
         if(latest.error) throw latest.error;
         return NextResponse.json({ok:false, conflict:true, revision:storedRevision(latest.data), state:latest.data?.detalhes?.state ?? null, error:"O estado mudou durante o envio. Confira a versão do servidor antes de sincronizar."}, {status:409});
       }
@@ -671,8 +669,7 @@ export async function POST(request: NextRequest) {
       summary.tipoAtividade,
     );
 
-    const { data: existing, error: existingError } = await scopeOwnState(admin.from("core_logs"), current)
-      .select("id,detalhes,created_at")
+    const { data: existing, error: existingError } = await scopeOwnState(admin.from("core_logs").select("id,detalhes,created_at"), current)
       .eq("app_slug", "dronegestor")
       .eq("acao", FINALIZED_ACTION)
       .contains("detalhes", { operationId })

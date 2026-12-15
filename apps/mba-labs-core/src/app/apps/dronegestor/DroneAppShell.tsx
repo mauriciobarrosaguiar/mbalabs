@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Bell,
   Calculator,
+  CalendarDays,
   BookOpen,
   CircleHelp,
   Folder,
@@ -32,13 +33,13 @@ const pages = [
   { path: "equipamentos", title: "Drones e equipamentos", icon: Drone },
   { path: "equipe", title: "Minha equipe", icon: UserRound },
   { path: "regulacao", title: "Legislação e fontes", icon: BookOpen },
-  { path: "", title: "Visão geral", icon: Home },
+  { path: "", title: "Início", icon: Home },
   {
     path: "diagnostico",
     title: "Diagnóstico e regularização",
     icon: ShieldCheck,
   },
-  { path: "gestao", title: "Operações", icon: Drone },
+  { path: "gestao", title: "Ordens de serviço", icon: Drone },
   { path: "conferencia", title: "Conferência de operações", icon: ClipboardCheck },
   {
     path: "relatorio-mensal",
@@ -47,19 +48,19 @@ const pages = [
   },
   { path: "documentos", title: "Documentos", icon: Folder },
   { path: "cadastros", title: "Cadastros", icon: Layers },
-  { path: "piloto-pro", title: "Piloto Pro", icon: BookOpen },
+  { path: "piloto-pro", title: "Central de conhecimento", icon: BookOpen },
   { path: "produtos", title: "Defensivos e AGROFIT", icon: Leaf },
   { path: "perfil-operacional", title: "Perfil operacional", icon: UserRound },
   { path: "configuracoes", title: "Configurações", icon: Settings },
 ];
 const navigation = [
- { title: "Visão geral", paths: [""] },
- { title: "Operações", paths: ["gestao", "campo", "historico"] },
- { title: "Ferramentas", paths: ["ferramentas"] },
- { title: "Gestão", paths: ["cadastros", "equipamentos", "equipe", "funcionarios"] },
- { title: "Regularização", paths: ["diagnostico", "documentos", "regulacao", "relatorio-mensal", "conferencia"] },
- { title: "Piloto Pro", paths: ["piloto-pro", "produtos"] },
- { title: "Configurações", paths: ["perfil-operacional", "configuracoes", "administracao"] },
+  
+  { title: "Operações", paths: ["gestao", "campo", "historico", "conferencia"] },
+  { title: "Cadastros", paths: ["cadastros", "equipamentos", "equipe", "funcionarios"] },
+  { title: "Ferramentas", paths: ["ferramentas", "produtos"] },
+  { title: "Documentação", paths: ["documentos", "diagnostico", "relatorio-mensal"] },
+  { title: "Ajuda", paths: ["regulacao", "piloto-pro"] },
+  { title: "Configurações", paths: ["perfil-operacional", "configuracoes", "administracao"] },
 ];
 const managerPaths = new Set(["conferencia", "cadastros", "pilotos", "equipe", "configuracoes"]);
 export function DroneAppShell({
@@ -75,7 +76,7 @@ export function DroneAppShell({
   isSystemAdmin?: boolean;
   canAdministerCompany?: boolean;
 }) {
-  const path = usePathname();
+  const path = usePathname().replace(/^\/apps\/dronegestor(?=\/|$)/, ROOT);
   const availablePages = pages.filter(p => (canManage || !managerPaths.has(p.path)) && (p.path !== "administracao" || isSystemAdmin) && (p.path !== "funcionarios" || canAdministerCompany));
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState(false),
@@ -86,22 +87,8 @@ export function DroneAppShell({
   return (
     <div className={`agro-shell ${collapsed ? "agro-shell-collapsed" : ""}`}>
       <aside className={`agro-sidebar ${menu ? "agro-sidebar-open" : ""}`}>
-        <Link className="agro-logo" href="/dashboard">
-          <Leaf />
-          MBA Labs<sup>®</sup>
-        </Link>
-        <div className="agro-product">
-          <span>
-            <Drone />
-          </span>
-          <div>
-            <b>MBA DroneGestor</b>
-            <small>
-              Drones Agrícolas ·<br />
-              Operações · Piloto Pro
-            </small>
-          </div>
-        </div>
+        <Link className="agro-logo" href={ROOT} onClick={()=>setMenu(false)}><Leaf />Agrovoo</Link>
+        
         <button
           className="agro-mobile-close"
           onClick={() => setMenu(false)}
@@ -110,7 +97,8 @@ export function DroneAppShell({
           <X />
         </button>
         <button className="agro-collapse-toggle" onClick={() => setCollapsed(v => !v)} aria-expanded={!collapsed}>{collapsed ? "Expandir menu" : "Recolher menu"}</button>
-        <nav aria-label="MBA DroneGestor">
+        <nav aria-label="Agrovoo">
+          <Link href={ROOT} onClick={()=>setMenu(false)} aria-current={path===ROOT?"page":undefined}><Home/><span>Início</span></Link>
           {navigation.map(group => {
             const entries = group.paths.map(p => availablePages.find(item => item.path === p)).filter((p): p is typeof pages[number] => Boolean(p));
             if (!entries.length) return null;
@@ -126,7 +114,7 @@ export function DroneAppShell({
         <header className="agro-header">
           <Link href={ROOT} className="agro-mobile-brand">
             <Leaf />
-            MBA <em>DroneGestor</em>
+            <em>Agrovoo</em>
           </Link>
           <button
             className="agro-menu-button"
@@ -139,8 +127,8 @@ export function DroneAppShell({
           <div className="agro-search">
             <Search />
             <input
-              aria-label="Buscar páginas no MBA Labs"
-              placeholder="Buscar no MBA Labs"
+              aria-label="Buscar no Agrovoo"
+              placeholder="Buscar no Agrovoo"
               value={query}
               onFocus={() => setSearch(true)}
               onChange={(e) => {
@@ -230,11 +218,11 @@ export function DroneAppShell({
           { path: "", title: "Início", icon: Home },
           { path: "gestao", title: "Operações", icon: Drone },
           { path: "ferramentas", title: "Calda", icon: Calculator },
-          { path: "piloto-pro", title: "Piloto Pro", icon: BookOpen },
+          { path: "#agenda", title: "Agenda", icon: CalendarDays },
         ].map(({ path: p, title, icon: Icon }) => (
           <Link
             key={p}
-            href={`${ROOT}${p ? `/${p}` : ""}`}
+            href={p==="#agenda"?`${ROOT}#agenda`:`${ROOT}${p ? `/${p}` : ""}`}
             aria-current={
               (path === `${ROOT}${p ? `/${p}` : ""}` || (p==="gestao"&&path.startsWith(`${ROOT}/campo`))) ? "page" : undefined
             }

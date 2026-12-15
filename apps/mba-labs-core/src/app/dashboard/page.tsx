@@ -99,7 +99,7 @@ export default async function DashboardPage() {
 }
 
 function getAccessHref(app: { slug: string; url_path: string }) {
-  return app.url_path;
+  return getInternalAppBySlug(app.slug)?.slug === "dronegestor" ? "/apps/agrovoo" : app.url_path;
 }
 
 function profileLabel(type: string) {
@@ -128,6 +128,7 @@ function statusLabel(status: string) {
 }
 
 function displayAppName(app: { slug: string; nome: string }) {
+  if (getInternalAppBySlug(app.slug)?.slug === "dronegestor") return "Agrovoo";
   return app.slug === "lexgestor" || app.slug === "lex-gestor" ? "LexGestor" : fixEncoding(app.nome);
 }
 

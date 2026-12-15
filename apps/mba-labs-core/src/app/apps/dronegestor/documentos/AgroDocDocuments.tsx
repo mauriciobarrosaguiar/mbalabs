@@ -184,7 +184,7 @@ export function AgroDocDocuments({ children }: { children: ReactNode }) {
         variant="documents"
         title={
           <>
-            MBA <em>DroneGestor</em> · Documentos
+            <em>Agrovoo</em> · Documentos
           </>
         }
         description="Central de arquivos, evidências, relatórios e comprovantes."

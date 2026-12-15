@@ -46,6 +46,16 @@ export function proxy(request:NextRequest){
    return NextResponse.redirect(url,307);
   }
  }
+ // Keep the new public address while the existing authenticated implementation is retained.
+ const oldRoot="/apps/dronegestor",newRoot="/apps/agrovoo";
+ if(readOnly&&(path===oldRoot||path.startsWith(oldRoot+"/"))){
+  const url=request.nextUrl.clone();url.pathname=newRoot+path.slice(oldRoot.length);
+  return NextResponse.redirect(url,307);
+ }
+ if(path===newRoot||path.startsWith(newRoot+"/")){
+  const url=request.nextUrl.clone();url.pathname=oldRoot+path.slice(newRoot.length);
+  return NextResponse.rewrite(url,{request:{headers:requestHeaders}});
+ }
  return NextResponse.next({request:{headers:requestHeaders}});
 }
 export const config={matcher:["/((?!_next/static|_next/image).*)"]};

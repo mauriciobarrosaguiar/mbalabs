@@ -1141,6 +1141,7 @@ export function isSuperAdminType(tipo: string) {
 }
 
 export function normalizeAppSlug(slug: string) {
+  if (slug === "agrovoo") return "dronegestor";
   if (slug === "mbacotacoes") return "mba-cotacoes";
   if (slug === "bike-comanda") return "bikecomanda";
   if (slug === "lex-gestor") return "lexgestor";
@@ -1153,7 +1154,7 @@ function toDateInput(date: Date) {
 
 async function getRequestPath(explicitPath?: string) {
   if (explicitPath) {
-    return sanitizeInternalPath(explicitPath);
+    return sanitizeInternalPath(explicitPath).replace(/^\/apps\/dronegestor(?=\/|\?|$)/, "/apps/agrovoo");
   }
 
   try {

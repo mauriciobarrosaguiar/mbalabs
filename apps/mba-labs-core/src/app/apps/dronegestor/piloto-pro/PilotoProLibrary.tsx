@@ -50,7 +50,7 @@ export function PilotoProLibrary({ owner }: { owner: string }) {
   const filtered = chapters.filter(c => (!favoritesOnly || reading.favorites.includes(c.id)) && (group === "Todos" || c.group === group) && normalize([c.title,c.summary,c.group,...c.body].join(" ")).includes(normalize(query.trim())));
   return (
     <main className="mx-auto grid w-full max-w-5xl gap-3 px-4 py-2 sm:px-6">
-      <AgroDocHero title="Piloto Pro" description="Biblioteca técnica e formação profissional do MBA DroneGestor."/>
+      <AgroDocHero title="Piloto Pro" description="Biblioteca técnica e formação profissional do Agrovoo."/>
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
         <details><summary className="cursor-pointer font-bold">Conteúdo em revisão — orientações de segurança</summary><p className="mt-2">Este guia ainda não reproduz integralmente o e-book nem inclui suas imagens. Consulte sempre o manual oficial, a norma vigente, a bula e o responsável técnico. Não é autorização de voo nem recomendação agronômica.</p></details>
       </section>
