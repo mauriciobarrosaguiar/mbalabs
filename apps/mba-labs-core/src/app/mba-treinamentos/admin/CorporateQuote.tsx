@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {listCorporateQuotes,readCorporateQuote,readCorporateQuotePdf,saveCorporateQuote} from "./corporate-history-actions";
 import {quoteReference,quoteSnapshotSchema,type QuoteSnapshot,type QuoteSummary} from "./corporate-history-model";
 import {money} from "./payment-plan";
+import MoneyInput from "./MoneyInput";
 import {emptyLogistics,logisticsAmounts,logisticsLabels,validLogistics,type LogisticsDetails} from "./corporate-logistics";
 import {corporateSavings,individualCashPrice} from "./corporate-savings";
 import styles from "./admin.module.css";
@@ -169,27 +170,27 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
     {details?<>
     <h4 className={styles.full}>Deslocamento</h4>
     <label>Quilômetros a cobrar (total ida, volta e trechos locais)<input type="number" min="0" max="100000" step=".01" value={details.km} onChange={e=>setDetail("km",e.target.value)}/></label>
-    <label>Valor cobrado por km (R$)<input type="number" min="0" step=".01" value={details.kmRate} onChange={e=>setDetail("kmRate",e.target.value)}/></label>
+    <label>Valor cobrado por km (R$)<MoneyInput value={details.kmRate} onChange={v=>setDetail("kmRate",v)}/></label>
     <p className={styles.full}><strong>Subtotal deslocamento: {money(amounts.travel)}</strong></p>
     <h4 className={styles.full}>Hospedagem</h4>
     <label className={styles.full}><span>Responsabilidade pela hospedagem</span><select value={details.hotelProvided?"provided":"charged"} onChange={e=>setDetail("hotelProvided",e.target.value==="provided")}><option value="charged">Cobrar diárias</option><option value="provided">Hospedagem fornecida pela contratante</option></select></label>
-    {!details.hotelProvided&&<><label>Quantidade de diárias<input type="number" min="0" max="365" step="1" value={details.hotelNights} onChange={e=>setDetail("hotelNights",e.target.value)}/></label><label>Valor médio da diária (R$)<input type="number" min="0" step=".01" value={details.hotelRate} onChange={e=>setDetail("hotelRate",e.target.value)}/></label></>}
+    {!details.hotelProvided&&<><label>Quantidade de diárias<input type="number" min="0" max="365" step="1" value={details.hotelNights} onChange={e=>setDetail("hotelNights",e.target.value)}/></label><label>Valor médio da diária (R$)<MoneyInput value={details.hotelRate} onChange={v=>setDetail("hotelRate",v)}/></label></>}
     <p className={styles.full}><strong>Subtotal hospedagem: {money(amounts.hotel)}</strong>{details.hotelProvided?" — fornecida pela contratante":""}</p>
     <h4 className={styles.full}>Alimentação</h4>
     <label className={styles.full}><span>Responsabilidade pela alimentação</span><select value={details.foodProvided?"provided":"charged"} onChange={e=>setDetail("foodProvided",e.target.value==="provided")}><option value="charged">Cobrar refeições</option><option value="provided">Comida no local — fornecida pela contratante</option></select></label>
-    {!details.foodProvided&&<><label>Dias com alimentação<input type="number" min="0" max="365" step="1" value={details.mealDays} onChange={e=>setDetail("mealDays",e.target.value)}/></label><label>Refeições por dia<input type="number" min="0" max="20" step="1" value={details.mealsPerDay} onChange={e=>setDetail("mealsPerDay",e.target.value)}/></label><label>Valor médio por refeição (R$)<input type="number" min="0" step=".01" value={details.mealRate} onChange={e=>setDetail("mealRate",e.target.value)}/></label></>}
+    {!details.foodProvided&&<><label>Dias com alimentação<input type="number" min="0" max="365" step="1" value={details.mealDays} onChange={e=>setDetail("mealDays",e.target.value)}/></label><label>Refeições por dia<input type="number" min="0" max="20" step="1" value={details.mealsPerDay} onChange={e=>setDetail("mealsPerDay",e.target.value)}/></label><label>Valor médio por refeição (R$)<MoneyInput value={details.mealRate} onChange={v=>setDetail("mealRate",v)}/></label></>}
     <p className={styles.full}><strong>Subtotal alimentação: {money(amounts.food)}</strong>{details.foodProvided?" — fornecida no local":""}</p>
     </>:<>
     <p className={styles.full}>Este orçamento antigo contém valores fixos. Preserve-os ou ative o cálculo detalhado e informe as quantidades e tarifas reais.</p>
-    <label>Deslocamento (R$)<input type="number" min="0" step=".01" value={travel} onChange={e=>setTravel(e.target.value)}/></label>
-    <label>Hospedagem (R$)<input type="number" min="0" step=".01" value={hotel} onChange={e=>setHotel(e.target.value)}/></label>
-    <label>Alimentação (R$)<input type="number" min="0" step=".01" value={food} onChange={e=>setFood(e.target.value)}/></label>
+    <label>Deslocamento (R$)<MoneyInput value={travel} onChange={v=>setTravel(v)}/></label>
+    <label>Hospedagem (R$)<MoneyInput value={hotel} onChange={v=>setHotel(v)}/></label>
+    <label>Alimentação (R$)<MoneyInput value={food} onChange={v=>setFood(v)}/></label>
     <button type="button" className={styles.full} onClick={()=>{if(window.confirm("Iniciar o detalhamento com valores zerados? O orçamento original permanecerá no histórico."))setDetails({...emptyLogistics});}}>Ativar cálculo detalhado</button>
     </>}
     <p className={styles.full}><strong>Total de logística: {money(logistics)}</strong></p>
     {!logisticsValid&&<p className={styles.full} role="alert">Revise as quantidades e valores da logística antes de salvar.</p>}
     <h3 className={styles.full}>Pagamento</h3>
-    <label>Entrada no Pix (opcional)<input type="number" min="0" max={net/100} step=".01" value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>setEntry(priceText(upfront))}/></label>
+    <label>Entrada no Pix (opcional)<MoneyInput value={entry} onChange={v=>setEntry(v)} onBlur={()=>setEntry(priceText(upfront))}/></label>
     <label>Forma de pagamento do saldo<select value={method} onChange={e=>{setMethod(e.target.value);setStatus("");}}><option value="pix">Pix — sem acréscimo</option>{options.map(o=><option key={o.n} value={o.n}>Cartão {o.n}x — {(o.bps/100).toFixed(2).replace(".",",")}%</option>)}<option value="custom">Cartão — taxa personalizada</option></select></label>
     {custom&&<><label>Quantidade de parcelas<input type="number" min="1" max="12" step="1" value={customN} onChange={e=>setCustomN(e.target.value)}/></label><label>Taxa descontada pela maquininha (%)<input inputMode="decimal" value={customRate} onChange={e=>setCustomRate(e.target.value)} placeholder="Ex.: 18,29"/></label></>}
     <label className={styles.full}>Observações da proposta (opcional)<textarea rows={4} maxLength={2000} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Datas, condições negociadas, responsabilidades da empresa ou informações complementares."/></label>
@@ -209,7 +210,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
   </section>
   <section className={styles.card}><h2>Controle interno — não enviado ao cliente</h2><p>Estime o resultado antes dos impostos, considerando que a logística seja integralmente reembolsada.</p>
-    <div className={styles.form}><label>Aluguel do drone (R$)<input type="number" min="0" step=".01" value={rental} onChange={e=>setRental(e.target.value)}/></label><label>Custo real do CAAR por aluno (R$)<input type="number" min="0" step=".01" value={caarCost} onChange={e=>setCaarCost(e.target.value)} placeholder="Informe o custo do parceiro"/></label><label>Outros custos (R$)<input type="number" min="0" step=".01" value={other} onChange={e=>setOther(e.target.value)}/></label></div>
+    <div className={styles.form}><label>Aluguel do drone (R$)<MoneyInput value={rental} onChange={v=>setRental(v)}/></label><label>Custo real do CAAR por aluno (R$)<MoneyInput value={caarCost} onChange={v=>setCaarCost(v)} placeholder="Informe o custo do parceiro"/></label><label>Outros custos (R$)<MoneyInput value={other} onChange={v=>setOther(v)}/></label></div>
     {costKnown?<div className={quoteStyles.internal}><span>Resultado estimado antes de impostos</span><strong>{money(margin)}</strong></div>:<p>Informe o custo real do CAAR para calcular o resultado.</p>}
   </section>
  </>;
