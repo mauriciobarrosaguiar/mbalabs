@@ -429,7 +429,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
       `Quantidade calculada: ${round(amount.total.value, 3)} ${amount.total.unit}`
     ]);
     const report = [
-      "DRONEGESTOR AGRO - RASCUNHO DA OPERAÇÃO",
+      "Agrovoo - RASCUNHO DA OPERAÇÃO",
       "Não substitui relatório oficial, receituário, bula, RT ou autorização do órgão competente.",
       "",
       `Cultura: ${mission.cultura || "Não informada"}`,
@@ -525,7 +525,7 @@ export function DroneGestorApp({ userName }: { userName: string }) {
               {view === "inicio" ? <Menu size={22} /> : <ArrowLeft size={22} />}
             </button>
             <div>
-              <span className={styles.topbarEyebrow}>{view === "inicio" ? `Olá, ${userName.split(" ")[0]}` : "DroneGestor Agro"}</span>
+              <span className={styles.topbarEyebrow}>{view === "inicio" ? `Olá, ${userName.split(" ")[0]}` : "Agrovoo"}</span>
               <strong>{titleByView[view]}</strong>
             </div>
             <button className={styles.iconButton} onClick={() => go("config")} aria-label="Configurações">

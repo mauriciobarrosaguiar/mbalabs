@@ -192,7 +192,7 @@ async function buildPdf(data: {
   const sarpasStatus = text(data.sarpas.status, 60) || text(m.sarpasSituacao, 60);
   const sarpasNumber = text(data.sarpas.numero, 120) || text(m.sarpasNumero, 120);
 
-  w.title("DroneGestor Agro - Pacote da Operação");
+  w.title("Agrovoo - Pacote da Operação");
   w.note("Prontuário interno da aplicação. Não substitui o relatório mensal oficial do MAPA.");
   w.section("Identificação");
   w.row(
@@ -303,7 +303,7 @@ async function buildPdf(data: {
   w.section("Registro");
   w.row("Aplicação finalizada/sincronizada", dt(data.finalizedAt));
   w.row("Pacote gerado em", dt(new Date().toISOString()));
-  w.note("Documento gerado automaticamente pelo DroneGestor Agro com base nos dados salvos no servidor.");
+  w.note("Documento gerado automaticamente pelo Agrovoo com base nos dados salvos no servidor.");
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
 
@@ -312,14 +312,14 @@ class PdfWriter {
   private y = 0;
   private readonly width = 595.28;
   private readonly height = 841.89;
-  private readonly margin = 48;
+  private readonly margin = 36;
   constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont) {
     this.newPage();
   }
   private newPage() {
     this.page = this.pdf.addPage([this.width, this.height]);
     this.y = this.height - 54;
-    this.page.drawText("DroneGestor Agro", {
+    this.page.drawText("Agrovoo", {
       x: this.margin,
       y: this.height - 28,
       size: 9,
@@ -381,10 +381,10 @@ class PdfWriter {
     });
     this.y = this.wrap(
       String(value || "Não informado"),
-      this.margin + 128,
+      this.margin + 180,
       this.y,
       10,
-      this.width - this.margin - (this.margin + 128),
+      this.width - this.margin - (this.margin + 180),
     );
     this.y -= 5;
   }
