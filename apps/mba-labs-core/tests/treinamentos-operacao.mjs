@@ -12,8 +12,9 @@ try{
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 insert into auth.users values ('${owner}','owner@example.test',now()),('${sales}','sales@example.test',now()),('${finance}','finance@example.test',now());
-create table mba_training_sessions(id uuid primary key,capacity integer);
-insert into mba_training_sessions values ('${session}',1);
+create table mba_training_sessions(id uuid primary key,capacity integer,title text,city text,starts_on date,ends_on date default '2099-01-01',aircraft_model text);
+create table mba_training_certificates(enrollment_id uuid);
+insert into mba_training_sessions(id,capacity) values ('${session}',1);
 create table mba_training_students(id uuid primary key default gen_random_uuid(),full_name text,phone text,email text,municipality text,state text,created_by uuid);
 create table mba_training_enrollments(id uuid primary key default gen_random_uuid(),student_id uuid references mba_training_students,session_id uuid references mba_training_sessions,created_by uuid,agreed_price_cents integer,payment_method text,payment_due_on date,payment_terms text,payment_installments integer,commercial_updated_by uuid,commercial_updated_at timestamptz,unique(student_id,session_id));`)
 await db.exec(source('payment-plan'))
@@ -58,6 +59,11 @@ await db.query("insert into mba_training_students(id) values($1)",[third])
 const enrolled=await run(owner,'enroll',third,terms,enrollKey)
 assert.equal(await run(owner,'enroll',third,terms,enrollKey),enrolled)
 await assert.rejects(run(owner,'reserve',enrolled,{notes:'Sem vaga'}),/full/)
+const edit={notes:'Alterar local',title:'Turma',city:'Palmas/TO',venue:'Local teste',start:'2099-01-01',end:'2099-01-02',capacity:2,cancel:false}
+await assert.rejects(run(sales,'session',session,edit),/denied/)
+await assert.rejects(run(owner,'session',session,{...edit,cancel:true}),/active/)
+await run(owner,'session',session,edit)
+assert.equal((await one("select capacity from mba_training_sessions")).capacity,2)
 await db.exec('set role authenticated')
 await assert.rejects(db.query('select * from mba_training_leads'),/permission denied/)
 await assert.rejects(run(owner,'reserve',other,{}),/permission denied/)

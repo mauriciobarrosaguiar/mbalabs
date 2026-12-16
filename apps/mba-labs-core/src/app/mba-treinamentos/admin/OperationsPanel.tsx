@@ -25,7 +25,7 @@ export default async function Operations({tab,status,today,stage,q}:{tab:string;
  {[null,...staff.data].map(m=><details key={m?.id??"new"} className={s.record}><summary>{m?m.name+" · "+m.profile+(m.enabled?"":" · Inativo"):"Vincular conta confirmada"}</summary><Action op="staff"><label>Nome<input name="name" defaultValue={m?.name} required/></label><label>E-mail<input type="email" name="email" defaultValue={m?.email} readOnly={!!m} required/></label><Permissions member={m??null}/><button disabled={m?.id===userId}>Salvar permissões</button></Action></details>)}
  <h3>Últimas operações</h3>{history.data?.map((e,i)=><p key={i}>{date(e.at_time)} · {staff.data.find(m=>m.id===e.actor)?.name??"Administrador"} · {e.action}</p>)}</section>
  }
- const sessions=await db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,capacity").order("starts_on",{ascending:false})
+ const sessions=await db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,capacity").is("cancelled_at",null).order("starts_on",{ascending:false})
  if(sessions.error||sessions.data.length>=1000)return error
  const classes=sessions.data
  if(tab==="crm"&&crm){

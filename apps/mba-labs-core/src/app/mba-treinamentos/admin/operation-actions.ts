@@ -8,7 +8,7 @@ export async function executeOperation(form:FormData){
  const {db,userId,owner,admin,crm,finance}=await requireOperator()
  const get=(k:string)=>String(form.get(k)??"").trim()
  const op=get("op")
- const tab=["lead","contact","convert"].includes(op)?"crm":["staff","invite"].includes(op)?"equipe":"caixa"
+ const tab=op==="session"?"agenda":["lead","contact","convert"].includes(op)?"crm":["staff","invite"].includes(op)?"equipe":"caixa"
  const back="/mba-treinamentos/admin?tab="+tab+"&status="
  let status="operacao-ok"
  try{
@@ -18,7 +18,9 @@ export async function executeOperation(form:FormData){
  const follow=get("follow")?new Date(get("follow")+"-03:00").toISOString():null
  const notes=get("notes")
  let d:Record<string,unknown>={notes}
- if(op==="invite"){
+ if(op==="session"){
+ d={notes,title:get("title"),city:get("city"),venue:get("venue"),start:get("start"),end:get("end"),capacity:get("capacity"),aircraft:get("aircraft"),cancel:form.has("cancel")}
+ }else if(op==="invite"){
  const email=get("email").toLowerCase()
  if(!admin||!/^\S+@\S+\.\S+$/.test(email)||email.length>200)throw Error()
  const {error}=await db.auth.admin.inviteUserByEmail(email)

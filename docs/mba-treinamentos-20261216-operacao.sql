@@ -24,6 +24,7 @@ create table public.mba_training_events(
  action text not null, target uuid not null, detail jsonb not null
 );
 create index mba_training_history on public.mba_training_events(target,at_time);
+alter table public.mba_training_sessions add column venue text check(length(venue)<=300), add column cancelled_at timestamptz;
 -- Matrículas anteriores já ocupavam vaga, sem inferir nenhum recebimento.
 alter table public.mba_training_enrollments add column seat text not null default 'legado'
  check(seat in ('legado','pendente','autorizada','paga','cancelada'));
@@ -81,8 +82,18 @@ begin
  if not is_admin and (d->>'agent')::uuid is distinct from actor_id then raise exception 'denied'; end if;
  insert into mba_training_leads(id,name,phone,city,uf,email,source,course,agent,session_id,notes,offer,terms,follow_up)
  values(target_id,d->>'name',d->>'phone',d->>'city',d->>'uf',d->>'email',d->>'source',d->>'course',(d->>'agent')::uuid,(d->>'session')::uuid,d->>'notes',(d->>'offer')::int,d->>'terms',(d->>'follow')::timestamptz);
+ elsif op='session' then
+ perform 1 from mba_training_sessions where id=target_id and cancelled_at is null and ends_on>=(now() at time zone 'America/Araguaina')::date for update;
+ if not found or coalesce(length(trim(d->>'notes')),0)<3 then raise exception 'session'; end if;
+ if exists(select from mba_training_certificates c join mba_training_enrollments m on m.id=c.enrollment_id where m.session_id=target_id) then raise exception 'history'; end if;
+ if (d->>'capacity')::int<(select count(*) from mba_training_enrollments where session_id=target_id and seat in ('paga','autorizada','legado')) then raise exception 'capacity'; end if;
+ if (d->>'cancel')::boolean and exists(select from mba_training_enrollments where session_id=target_id and seat<>'cancelada') then raise exception 'active'; end if;
+ update mba_training_events set detail=d||jsonb_build_object('previous',(select to_jsonb(g) from mba_training_sessions g where id=target_id)) where id=request_id;
+ update mba_training_sessions set title=trim(d->>'title'),city=trim(d->>'city'),venue=d->>'venue',starts_on=(d->>'start')::date,ends_on=(d->>'end')::date,capacity=(d->>'capacity')::int,aircraft_model=d->>'aircraft',cancelled_at=case when (d->>'cancel')::boolean then now() end where id=target_id;
  elsif op='enroll' then
  sid:=(d->>'session')::uuid;
+ perform 1 from mba_training_sessions where id=sid and cancelled_at is null for update;
+ if not found then raise exception 'closed'; end if;
  insert into mba_training_enrollments(student_id,session_id,created_by) values(target_id,sid,actor_id) returning id into eid;
  return mba_training_save_payment(eid,(d->>'p_price')::int,(d->>'p_entry')::int,d->>'p_entry_method',(d->>'p_entry_due')::date,d->>'p_method',(d->>'p_installments')::int,(d->>'p_due')::date,d->>'p_terms',actor_id);
  elsif op in ('contact','convert') then
@@ -97,6 +108,8 @@ begin
  follow_up=(d->>'follow')::timestamptz,offer=(d->>'offer')::int,terms=d->>'terms' where id=l.id;
  else
  sid:=(d->>'session')::uuid;
+ perform 1 from mba_training_sessions where id=sid and cancelled_at is null for update;
+ if not found then raise exception 'closed'; end if;
  perform pg_advisory_xact_lock(hashtextextended(l.phone,1));
  select id into student from mba_training_students where regexp_replace(phone,'[^0-9]','','g') in (l.phone,substr(l.phone,3)) and id=(d->>'student')::uuid and is_admin for update;
  if student is null then
@@ -111,7 +124,7 @@ begin
  elsif op in ('pay','reverse','clear','reserve','cancel') then
  select * into strict e from mba_training_enrollments where id=target_id for update;
  if e.seat='cancelada' or e.payment_plan_version<>1 then raise exception 'closed'; end if;
- select capacity into strict capacity_limit from mba_training_sessions where id=e.session_id for update;
+ select capacity into strict capacity_limit from mba_training_sessions where id=e.session_id and cancelled_at is null for update;
  if op='pay' then
  if (d->>'method') not in ('cartao_credito','cartao_debito') and (d->>'gross')::int<>(d->>'amount')::int then raise exception 'amount'; end if;
  if (d->>'date')::date>(now() at time zone 'America/Araguaina')::date then raise exception 'future'; end if;
