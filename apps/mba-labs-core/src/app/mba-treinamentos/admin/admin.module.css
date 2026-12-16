@@ -66,3 +66,255 @@
 .leadOpportunity{background:var(--bg);padding:10px;border-radius:9px;display:grid;gap:5px;overflow-wrap:anywhere}.leadOpportunity strong{font-size:13px}.leadOpportunity>div{display:flex;gap:5px;justify-content:space-between;flex-wrap:wrap;align-items:center}.leadOpportunity b{color:var(--brand);font-size:14px}.leadOpportunity small{font-size:11px;color:#526955}.leadOpportunity small[data-late=true]{color:#a32020;font-weight:750}.leadActions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.leadActions>*{min-width:0}
 .crmDialog,.crmDrawer{color:#192c21;background:#f7f8f0;border:1px solid #dce3d7;border-radius:15px;width:min(680px,calc(100vw - 28px));max-height:calc(100dvh - 28px);padding:0;overflow:auto;box-shadow:0 20px 70px #192c2140;margin:auto}.crmDrawer{margin:0 0 0 auto;border-radius:15px 0 0 15px;width:min(530px,100vw);height:100dvh;max-height:100dvh}.crmDialog::backdrop,.crmDrawer::backdrop{background:#14282080}.modalInner{display:grid;gap:0}.modalHeader{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#f7f8f0;padding:16px;border-bottom:1px solid #dce3d7;position:sticky;top:0;z-index:1}.modalHeader h2{font-size:20px;line-height:1.3;margin:0}.modalBody{padding:16px;display:grid;gap:14px;min-width:0}.modalBody .form{gap:10px}.modalBody .form button{position:sticky;bottom:0;z-index:1}.modalBody .form h3{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#526955;grid-column:1/-1}.modalBody .form label{min-width:0}.leadInfo{display:grid;gap:6px;background:#fff;border:1px solid #dce3d7;border-radius:10px;padding:12px;overflow-wrap:anywhere}.leadInfo p{margin:0}.leadInfo a{color:var(--brand);font-weight:700}.leadHistory{display:grid;gap:6px}.leadHistory p{margin:0;padding:8px 0;border-bottom:1px solid #dce3d7;overflow-wrap:anywhere}
 @media(max-width:760px){.panel,.panel:has(>.sidebar[data-collapsed=true]){grid-template-columns:minmax(0,1fr);padding:10px 10px 32px;gap:10px}.navOverlay{display:block;position:fixed;inset:0;background:#14282080;z-index:1000}.mobileDrawer{display:grid;gap:8px;align-content:start;background:var(--bg);width:min(290px,85vw);height:100dvh;padding:12px;overflow:auto}.mobileDrawer .publicLink{color:var(--brand)!important;border-color:var(--line)}.crmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.crmGrid{grid-template-columns:1fr}.crmFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.crmFilters label:first-child{grid-column:1/-1}.crmHeading>*{width:100%}.crmDrawer{width:100vw;border-radius:0}.modalBody{padding:12px}.panel .card{padding:12px}}
+
+/* Lovable-inspired admin system: scoped to the dashboard, not the marketing site. */
+.panel{
+ --brand:#19432e;--soft:#e5f1e1;--bg:#f7f8f0;--text:#192c21;--line:#dce2d8;--gold:#b18b38;--muted:#59695f;--surface:#fff;--radius:18px;
+ color-scheme:light;max-width:none;width:100%;margin:0;min-height:100dvh;padding:0;gap:0;
+ grid-template-columns:248px minmax(0,1fr);background:var(--bg);color:var(--text);
+ font:400 14px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;
+}
+.panel:has(>.sidebar[data-collapsed=true]){grid-template-columns:72px minmax(0,1fr)}
+.panel>.workspace{padding:32px clamp(20px,3vw,44px) 48px;gap:18px;max-width:1600px;width:100%;margin:0 auto;min-width:0}
+.panel .workspaceHeading,.crmTitle{display:grid;gap:6px;min-width:0;padding:0}
+.panel .workspaceHeading h1,.panel .crmTitle h1{font:750 clamp(27px,3vw,36px)/1.16 Manrope,"Segoe UI",system-ui,sans-serif!important;letter-spacing:-1px;color:var(--text)}
+.panel .kicker{font-size:11px;color:#977528;letter-spacing:1.7px;font-weight:750}
+.crmTitle>p:last-child{color:var(--muted);font-size:14px}
+.sidebar{height:100dvh;position:sticky;top:0;align-self:start;padding:16px 12px;border:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none;display:flex;flex-direction:column;gap:14px;overflow:auto;background:var(--surface)}
+.sidebarTop{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 12px;border-bottom:1px solid var(--line)}
+.sidebarLogo{display:flex;align-items:center;flex:none;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:13px;background:var(--soft);overflow:hidden}
+.sidebarLogo img{width:40px;height:40px;object-fit:contain}
+.sidebar[data-collapsed=true] .sidebarTop{flex-direction:column;padding:0 0 10px}
+.sidebar .nav,.mobileDrawer .nav{display:grid;gap:4px;align-content:start}
+.sidebar .nav a,.mobileDrawer .nav a{min-height:42px;padding:10px 11px;border-radius:12px;font-size:13px;line-height:1.3;gap:10px;font-weight:600}
+.sidebar .nav a:hover,.mobileDrawer .nav a:hover{background:var(--soft)}
+.sidebar .nav a[aria-current=page],.mobileDrawer .nav a[aria-current=page]{background:var(--brand);color:white!important;box-shadow:0 2px 5px #19432e1c;font-weight:700}
+.panel .nav details summary{display:flex;align-items:center;gap:9px;text-transform:none;cursor:pointer;padding:10px 9px;color:var(--muted);font-size:12px;font-weight:700;list-style:none}
+.panel .nav details summary::-webkit-details-marker{display:none}
+.panel .nav details summary:before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);flex:none}
+.panel .nav details[open] summary:before{transform:rotate(45deg)}
+.panel .nav details a{margin:2px 0 2px 8px}
+.sidebar[data-collapsed=true] .nav details:not([open]){display:block}
+.sidebar[data-collapsed=true] .nav details>a{display:flex;margin:2px 0;justify-content:center}
+.sidebar[data-collapsed=true] .nav a{padding:10px 0}
+.sidebar[data-collapsed=true] .nav details{display:contents}
+.sidebar[data-collapsed=true] .nav details summary{display:none}
+.navToggle{min-width:36px;height:36px;border-radius:10px;background:var(--bg);border-color:var(--line)}
+.sidebarFooter{margin-top:auto;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:5px}
+.sidebarFooter .publicLink{border:0;padding:9px 8px;min-height:38px;color:var(--muted)!important;border-radius:10px}
+.sidebarFooter .publicLink:hover{background:var(--soft)}
+.navAccount{display:flex;align-items:center;gap:8px;padding:8px;color:var(--muted);font-weight:600;font-size:12px}
+.accountAvatar{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--brand);color:white;flex:none}
+.accountText{min-width:0;flex:1}
+.accountText strong{display:block;color:var(--text);font-size:13px}
+.signOut{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:38px;border-radius:10px;padding:8px;color:var(--brand)!important;background:white;border:1px solid var(--line);font:650 12px/1.2 Manrope,"Segoe UI",system-ui,sans-serif;cursor:pointer}
+.sidebar[data-collapsed=true] :is(.accountText,.signOut span){display:none}
+.sidebar[data-collapsed=true] .navAccount{justify-content:center;padding:3px}
+.sidebar[data-collapsed=true] .sidebarFooter .publicLink{justify-content:center;padding:8px 0}
+.panel .card,.panel .metrics article{background:white;border:1px solid var(--line);border-radius:var(--radius);padding:20px;gap:14px;box-shadow:0 2px 5px #192c2105;color:var(--text)}
+.panel .card h2,.panel .modalHeader h2{font:750 19px/1.3 Manrope,"Segoe UI",system-ui,sans-serif!important;letter-spacing:-.4px;color:var(--text)}
+.panel .card h3,.panel .record h3{font-size:15px;font-weight:700;color:var(--brand);line-height:1.4}
+.panel .card p,.panel .record p,.panel .card small{color:var(--muted)}
+.panel .card a:not(.metricCard):not(.crmPrimary):not(.download):not(.crmSecondary):not(.directoryPrimary){text-decoration:none}
+.panel .card a:not(.metricCard):hover{text-decoration:underline}
+.panel .record,.panel .workspace .record{padding:15px;border:1px solid var(--line);border-radius:14px;background:var(--surface);gap:8px;box-shadow:0 1px 3px #192c2105}
+.panel .card>details:not(.creationPanel){padding:10px 0;border-top:1px solid var(--line)}
+.panel .card details summary,.panel .record details>summary{color:var(--brand);cursor:pointer;font-weight:650}
+.panel .card details[open]>summary{margin-bottom:10px}
+.panel .form{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:start}
+.panel .form label,.panel .crmFilters label,.panel .directoryFilters label{font-size:13px;font-weight:600;color:var(--text)!important;gap:5px}
+.panel :is(.workspace,.modalBody) :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea),
+.panel .workspace .card .form :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){
+ color:var(--text)!important;-webkit-text-fill-color:var(--text)!important;background:var(--bg)!important;
+ border:1px solid #d4dcd1!important;border-radius:12px!important;min-height:43px;padding:10px 12px;
+ font:500 14px/1.4 Manrope,"Segoe UI",system-ui,sans-serif!important;color-scheme:light!important;box-shadow:0 1px 3px #192c2106!important;max-width:100%;min-width:0
+}
+.panel :is(input,textarea)::placeholder{color:#68766c!important;-webkit-text-fill-color:#68766c!important;opacity:1}
+.panel :is(input,select,textarea):focus-visible{outline:2px solid var(--brand)!important;outline-offset:1px}
+.panel select option{color:var(--text);background:white}
+.panel input[type=checkbox],.panel input[type=radio]{accent-color:var(--brand);color-scheme:light}
+.panel .form input[type=file]{color:var(--text);max-width:100%;min-width:0;font-size:13px}
+.panel .form :is(input[type=range]){accent-color:var(--brand);max-width:100%}
+.panel .form h3{color:var(--muted);font-size:12px;letter-spacing:1px;text-transform:uppercase;border-color:var(--line);margin:8px 0 0;grid-column:1/-1}
+.panel .form button,.panel .crmPrimary,.panel .crmSecondary,.panel .directoryPrimary,.panel .clearFilters,.panel .studentEdit,.panel .download{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 13px/1.25 Manrope,"Segoe UI",system-ui,sans-serif;min-height:42px;padding:10px 16px;border-radius:12px;cursor:pointer;max-width:100%;white-space:normal;text-decoration:none!important
+}
+.panel .form button{grid-column:1/-1;justify-self:start;width:auto;min-width:128px;background:var(--brand);color:white;border:1px solid var(--brand)}
+.panel .form button.danger{background:#922b2b;border-color:#922b2b}
+.panel .form button.secondaryAction,.panel .clearFilters,.panel .studentEdit{background:white;border:1px solid var(--line);color:var(--brand)}
+.panel .crmPrimary,.panel .directoryPrimary,.panel .download{background:var(--brand);color:white!important;border:1px solid var(--brand)}
+.panel .crmSecondary{background:var(--soft);color:var(--brand)!important;border:1px solid #d7e7d3}
+.panel .form button:hover:not(:disabled),.panel .crmPrimary:hover{filter:brightness(1.08)}
+.panel .crmSecondary:hover{background:#d8e8d5}
+.panel .form button:disabled{opacity:.55;cursor:not-allowed}
+.panel .form .check{min-width:0}
+.panel .success,.panel .error{border:1px solid #c7dfc5;padding:12px 15px;border-radius:12px;background:var(--soft)}
+.panel .error{color:#852c2c;background:#fce9e4;border-color:#efc3b8}
+.panel .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:12px}
+.panel .metricCard{border:1px solid var(--line);border-radius:18px;background:white;padding:18px;display:grid;align-content:start;gap:6px;min-width:0;box-shadow:0 2px 5px #192c2105;color:var(--text)!important;text-decoration:none!important}
+.panel .metricCard:hover{border-color:#8ba48e}
+.panel .metricCard strong,.panel .metricCard b{font:750 clamp(19px,2vw,27px)/1.18 Manrope,"Segoe UI",system-ui,sans-serif;letter-spacing:-.65px;white-space:nowrap;overflow-wrap:normal;word-break:normal;font-variant-numeric:tabular-nums;color:var(--text)}
+.panel .metricCard>span:not(.metricIcon){font-size:13px;color:var(--muted);font-weight:600}
+.panel .metricCard .metricIcon{width:36px;height:36px;background:var(--soft);border-radius:12px;color:var(--brand);margin-bottom:7px;display:grid;place-items:center}
+.panel .metricIcon[data-tone=blue]{color:#086789;background:#dff2fc}
+.panel .metricIcon[data-tone=gold]{color:#9b661b;background:#fbefd6}
+.panel .metricIcon[data-tone=red]{color:#a12f2e;background:#fae2dd}
+.panel .metricIcon[data-tone=mint]{color:#236c49;background:#ddf4e2}
+.panel .metricIcon[data-tone=purple]{color:#61518a;background:#eee9fc}
+.crmArea{gap:20px}
+.crmHeading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.crmHeading>button{flex:none;white-space:nowrap}
+.crmMetrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.panel .crmMetrics .metricCard{padding:16px;min-height:128px}
+.panel .crmMetrics .metricCard strong{font-size:clamp(18px,1.65vw,25px)}
+.panel .crmMetrics .metricCard[data-money=true] strong{font-size:clamp(18px,1.5vw,24px);letter-spacing:-.7px}
+.crmFilters{display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.crmFilters .searchField{min-width:0}
+.panel .crmFilters .searchField input{padding-left:37px}
+.crmFilterExtra{grid-column:1/-1;border:0!important;padding:0!important}
+.crmFilterExtra summary{font-size:12px;display:flex;align-items:center;gap:6px;list-style:none;cursor:pointer}
+.crmFilterExtra summary::-webkit-details-marker{display:none}
+.crmFilterExtra[open] summary{margin-bottom:10px!important}
+.crmFilterFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end;gap:10px}
+.crmFilterActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.crmFilterActions .crmPrimary,.crmFilterActions .crmSecondary{min-height:43px;padding:10px 13px}
+.contactsHeading{display:grid;gap:3px}
+.contactsHeading h2{font:750 18px/1.25 Manrope,"Segoe UI",system-ui,sans-serif!important;color:var(--text)}
+.contactsHeading p{font-size:13px;color:var(--muted)}
+.crmGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:white}
+.crmTableHead,.crmLead{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1.15fr) minmax(0,.95fr) minmax(0,1fr) minmax(0,.85fr) auto;align-items:center;gap:12px;min-width:0;padding:15px 17px}
+.crmTableHead{background:var(--bg);color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.7px;text-transform:uppercase}
+.crmLead{border:0;border-top:1px solid var(--line);box-shadow:none;border-radius:0;background:white}
+.crmLead:hover{background:#fcfdfb}
+.leadTop{display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.leadAvatar{width:40px;height:40px;font-size:13px}
+.leadIdentity{min-width:0;gap:3px}
+.leadIdentity strong{font-size:14px;overflow-wrap:anywhere}
+.leadIdentity small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.leadStage{min-width:0}
+.stageBadge{padding:5px 9px;border:1px solid #0000000a;font-weight:700;font-size:11px;line-height:1.15;max-width:100%;flex:none}
+.leadOpportunity{display:contents;background:none;padding:0}
+.leadCourse{font-size:13px;font-weight:600;min-width:0;overflow-wrap:anywhere;color:var(--text)}
+.leadCourse small{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:3px}
+.leadReturn{display:flex;align-items:start;gap:6px;color:var(--muted);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.leadReturn svg{flex:none;margin-top:2px;color:#a17728}
+.leadReturn[data-late=true]{color:#a12f2e;font-weight:650}
+.leadValue{color:var(--brand);font-size:14px;font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}
+.leadActions{display:flex;align-items:center;gap:6px;min-width:0}
+.crmLead>.leadActions>a,.crmLead>.leadActions>button{background:white!important;border:1px solid transparent!important;border-radius:10px;min-width:34px;min-height:36px;padding:8px;color:var(--brand)!important}
+.crmLead>.leadActions>a:hover,.crmLead>.leadActions>button:hover{background:var(--soft)!important}
+.crmLead>.leadActions .actionText{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.crmDialog,.crmDrawer{border-radius:20px;background:var(--bg);color:var(--text);font:inherit;max-height:calc(100dvh - 24px);overflow:auto}
+.crmDrawer{border-radius:20px 0 0 20px;max-height:100dvh;width:min(550px,100vw)}
+.modalHeader{padding:22px;gap:14px;background:var(--bg);border-color:var(--line)}
+.modalBody{padding:20px;gap:17px}
+.modalBody .form{gap:14px}
+.modalBody .form button[type=submit]{width:100%;justify-self:stretch;position:sticky;bottom:0;z-index:2;box-shadow:0 -6px 12px #f7f8f0}
+.modalBody .leadActions{display:grid;grid-template-columns:1fr 1fr}
+.leadInfo{padding:16px;gap:9px;border-radius:15px}
+.leadInfo .stageBadge{justify-self:start}
+.leadHistory h3{color:var(--muted);text-transform:uppercase;letter-spacing:1px;font-size:12px}
+.leadHistory p{display:flex;gap:7px;align-items:start;padding:10px 0;border-color:var(--line)}
+.leadHistory svg{flex:none;margin-top:3px;color:var(--brand)}
+.panel .directoryFilters{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;align-items:end}
+.panel .directoryList{gap:10px}
+.panel .studentAvatar{border-radius:50%;background:var(--soft)}
+.panel .contentTabs a{border-radius:12px}
+.panel .contentTabs a[aria-current=page]{background:var(--brand)}
+.panel .mediaCard,.panel .completionChecklist,.panel .emptyState,.panel .framing,.panel .quickActions a{border-radius:14px}
+.panel .quickActions{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.panel .quickActions a{background:var(--bg);border-color:var(--line);color:var(--brand)}
+.panel .compactFilters{grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:end}
+.panel .compactFilters button{grid-column:auto;min-width:0}
+.panel .compactFilters .clearFilters{grid-column:auto;min-width:0}
+.panel .actionBar{display:flex;gap:9px;align-items:end;flex-wrap:wrap}
+.panel .actionBar>label{flex:1;min-width:min(100%,220px)}
+.panel .actionBar>button{min-width:0}
+.panel .overviewNotice{padding:10px 12px;border-radius:12px;background:var(--bg);color:var(--muted);font-size:12px}
+.panel .groupCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.panel .groupCards>.record{align-content:start}
+.mobileNavigation{display:none}
+@media(min-width:1270px){
+ .crmMetrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+ .panel .crmMetrics .metricCard{padding:13px;min-height:132px}
+ .panel .crmMetrics .metricCard strong{font-size:clamp(18px,1.55vw,25px)}
+ .panel .crmMetrics .metricCard[data-money=true] strong{font-size:clamp(16px,1.25vw,22px);letter-spacing:-.55px}
+}
+@media(min-width:761px) and (max-width:1100px){.panel{grid-template-columns:220px minmax(0,1fr)}.panel>.workspace{padding:24px 20px 40px}.crmTableHead,.crmLead{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.9fr) minmax(0,.85fr) auto;gap:8px;padding:13px 10px}.leadAvatar{width:30px;height:30px}.leadTop{gap:6px}.leadValue{font-size:12px}.crmLead>.leadActions{gap:0}.crmLead>.leadActions>a,.crmLead>.leadActions>button{min-width:30px;padding:5px}.panel .compactFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.panel .compactFilters button{grid-column:auto}}
+@media(max-width:980px){
+ .crmTableHead{display:none}
+ .crmGrid{border:0;background:transparent;overflow:visible;gap:12px}
+ .crmLead{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"identity badge" "opportunity opportunity" "actions actions";gap:12px;padding:16px;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 5px #192c2106}
+ .leadTop{grid-area:identity}.leadStage{grid-area:badge;align-self:start}.leadIdentity{min-width:0}.leadAvatar{width:38px;height:38px}.leadOpportunity{grid-area:opportunity;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;background:var(--bg);padding:13px;border-radius:12px}.leadCourse{grid-column:1/-1;font-size:14px}.leadCourse small{display:none}.leadValue{grid-row:2;grid-column:1}.leadReturn{grid-row:2;grid-column:2;align-self:center;justify-self:end;text-align:right}
+ .crmLead>.leadActions{grid-area:actions;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+ .crmLead>.leadActions>a,.crmLead>.leadActions>button{min-height:42px;background:var(--bg)!important;border:1px solid var(--line)!important;padding:9px;border-radius:12px}
+ .crmLead>.leadActions>button{background:var(--soft)!important}
+ .crmLead>.leadActions .actionText{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
+}
+@media(max-width:760px){
+ .panel,.panel:has(>.sidebar[data-collapsed=true]){display:grid;grid-template-columns:minmax(0,1fr);gap:0;padding:0}
+ .panel>.workspace{padding:16px 15px 36px;gap:15px}
+ .panel .workspaceHeading h1,.panel .crmTitle h1{font-size:28px!important}
+ .panel .kicker{font-size:10px}
+ .sidebar{display:none}
+ .mobileNavigation{display:block;position:sticky;top:0;z-index:20;background:white;border:0;border-bottom:1px solid var(--line);border-radius:0}
+ .mobileTop{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:66px;padding:10px 15px}
+ .mobileTop .sidebarLogo{width:42px;height:42px}
+ .mobileBrand{display:flex;align-items:center;gap:10px;color:var(--brand);font-size:14px;font-weight:800;line-height:1.25;min-width:0}
+ .mobileBrand small{display:block;font-size:10px;color:var(--muted);letter-spacing:1px;font-weight:600}
+ .mobileTop .mobileMenuButton{min-height:42px;width:auto;padding:9px 12px;border:1px solid var(--line);border-radius:12px;gap:7px}
+ .mobileTop .mobileMenuButton span{font-size:12px;margin:0}
+ .navOverlay{position:fixed;inset:0;background:#14282080;z-index:1000;display:block}
+ .mobileDrawer{background:white;width:min(300px,88vw);padding:15px;display:flex;flex-direction:column;gap:12px;overflow:auto;height:100dvh}
+ .mobileDrawer .sidebarFooter{margin-top:auto}
+ .crmHeading{display:grid;gap:15px}
+ .crmHeading>button{width:100%;min-height:44px}
+ .crmArea{gap:16px}
+ .crmMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .panel .crmMetrics .metricCard{padding:15px;min-height:119px}
+ .panel .crmMetrics .metricCard strong{font-size:24px}
+ .panel .crmMetrics .metricCard[data-money=true] strong{font-size:clamp(16px,5vw,22px)}
+ .panel .metricCard,.panel .card{padding:15px}
+ .panel .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .panel .metricCard b,.panel .metricCard strong{font-size:clamp(17px,5vw,24px);letter-spacing:-.6px}
+ .crmFilters{grid-template-columns:minmax(0,1fr);gap:10px}
+ .crmFilters .crmFilterActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .crmFilterFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .panel .form,.panel .directoryFilters,.panel .compactFilters{grid-template-columns:minmax(0,1fr)}
+ .panel .form button:not(.secondaryAction){min-width:0;width:100%;justify-self:stretch}
+ .panel .actionBar{align-items:stretch}
+ .panel .actionBar>button{flex:1;width:auto!important}
+ .panel :is(.workspace,.modalBody) :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){font-size:16px!important;min-height:44px}
+ .crmDrawer{border-radius:0;max-height:100dvh;width:100vw;height:100dvh}
+ .modalHeader,.modalBody{padding:16px}
+ .panel .quickActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .leadIdentity strong{font-size:14px}.leadIdentity small{font-size:11px}
+ .leadStage .stageBadge{max-width:122px}
+ .crmLead{gap:10px;padding:14px}
+}
+@media(max-width:390px){.panel>.workspace{padding-inline:12px}.crmLead{padding:12px}.leadAvatar{width:32px;height:32px}.leadTop{gap:7px}.leadStage .stageBadge{max-width:104px;font-size:10px}.leadOpportunity{padding:10px}.leadReturn{font-size:11px}.leadValue{font-size:13px}.panel .metricCard>span:not(.metricIcon){font-size:12px}}
+
+.visuallyHidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sidebar[data-collapsed=true] .nav details::details-content{content-visibility:visible;display:contents}
+.sidebar[data-collapsed=true] .navAccount{flex-wrap:wrap}
+@media(min-width:981px){.crmLead>.leadTop{grid-column:1;grid-row:1}.crmLead .leadCourse{grid-column:2;grid-row:1}.crmLead>.leadStage{grid-column:3;grid-row:1}.crmLead .leadReturn{grid-column:4;grid-row:1}.crmLead .leadValue{grid-column:5;grid-row:1}.crmLead>.leadActions{grid-column:6;grid-row:1}}
+@media(max-width:980px){.leadStage{grid-area:badge;justify-self:end}.leadOpportunity{grid-area:opportunity}.leadCourse{grid-row:1}.leadValue{grid-row:2}.leadReturn{grid-row:2}}
+/* Keep the compact search icon clear of the input text even on mobile. */
+.panel .crmFilters .searchField input,.panel .directoryFilters .searchField input{padding-left:37px!important}
+.panel .compactFilters .crmFilterActions button{width:auto;min-width:0}
+.panel .sidebarFooter .navAccount form{margin:0}
+.panel .modalHeader button{flex:none}
+
+/* Compact record collections on every administrative section.  Expanded forms span the row. */
+@media(min-width:1100px){
+ .panel .directoryList .record{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .panel .directoryList .record>div[id]{grid-column:1/-1}
+ .panel .workspace:is([data-tab="matriculas"],[data-tab="contratos"],[data-tab="certificados"],[data-tab="caixa"],[data-tab="equipe"])>.card:has(>.record){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ .panel .workspace:is([data-tab="matriculas"],[data-tab="contratos"],[data-tab="certificados"],[data-tab="caixa"],[data-tab="equipe"])>.card:has(>.record)>:not(.record){grid-column:1/-1}
+ .panel .workspace>.card:has(>.record)>.record:has(details[open]),.panel .workspace>.card:has(>.record)>details.record[open]{grid-column:1/-1}
+}
+.panel .workspace[data-tab="agenda"] .record{margin-top:8px}
+.panel .workspace[data-tab="contratos"] .record>a,.panel .workspace[data-tab="certificados"] .record>a{justify-self:start}
+.panel .workspace[data-tab="site"] .mediaStats>div{background:var(--bg);border-color:var(--line);border-radius:15px}
+.panel .workspace[data-tab="site"] .mediaThumb{border-radius:12px}
+.panel .workspace .record>a:not(.download){font-weight:650}

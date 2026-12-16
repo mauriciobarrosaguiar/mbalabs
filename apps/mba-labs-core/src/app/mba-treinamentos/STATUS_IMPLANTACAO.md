@@ -52,3 +52,33 @@ Objetivo: identidade visual e CRM comercial, conversão e captação pelo site, 
 - Build final aprovado (TypeScript + Next.js BUILD_EXIT=0), lint direcionado, SQL isolado com edição, autorização, idempotência/rollback por telefone duplicado, 2 testes CRM/telefone.
 - Fluxo Chrome + PostgreSQL isolado atualizado aprovado: FLOW_EXIT=0 (edição de cidade, negociação, conversão, pagamento e captação pública). Orçamento: QUOTE_EXIT=0; digitação 1→0,01; 10→0,10; 100→1,00; 1000→10,00 e logística calculada corretamente. Testes anteriores preservados (18 cenários, 136 prebuild, QR/financeiro).
 - Ação seguinte: commit final da branch, checks do GitHub/Vercel e merge da PR #242, validação do domínio oficial. Sem dados fictícios na produção e sem novas alterações de parceiros.
+
+## Integracao e publicacao - 98%
+- Commit final da branch: 6006ad0d9b0ab69941938966ac6031493f166de1; 31 arquivos exclusivamente do modulo MBA Treinamentos, SQL e testes.
+- GitHub Actions MBA Labs Core CI: success; Vercel preview READY: https://vercel.com/emsgenericosto-3419s-projects/mbalabs/Br6asWWzzxk2TFEW17Vi6eTWmRKC.
+- PR #242 integrada com squash: e5b7247c8a2c0188dc7e584a3600adc7b98730a3.
+- Vercel producao BUILDING: https://vercel.com/emsgenericosto-3419s-projects/mbalabs/FV1Z5x18mwS3rcAs3XYJEknf2mMe.
+- Proxima acao: esperar READY, conferir dominio oficial, CRM e formulario publico sem criar dados de teste. Nao reaplicar SQL nem republicar apenas para atualizar este checkpoint.
+
+## Entrega em producao - 100%
+- PR #242 integrada; commit de producao e5b7247c8a2c0188dc7e584a3600adc7b98730a3.
+- Vercel READY / Deployment completed; compilacao de producao aprovada e alias mbaagrodrones.com.br apontando para dpl_FV1Z5x18mwS3rcAs3XYJEknf2mMe.
+- Link de build: https://vercel.com/emsgenericosto-3419s-projects/mbalabs/FV1Z5x18mwS3rcAs3XYJEknf2mMe
+- Painel oficial: https://mbaagrodrones.com.br/mba-treinamentos/admin?tab=crm
+- Validacao real no dominio: site publico abriu, formulario de interesse com aviso de tratamento dos dados e botao Registrar e abrir WhatsApp; painel autenticado abriu sem erro, 7 cards visiveis, total 7, novos 5, atrasados 0, retornos hoje 0, convertidos 0, menu Visao geral direto. Desktop 1366 sem overflow horizontal.
+- Cobertura de testes: fluxo funcional completo e permissoes em PostgreSQL/Chrome isolado; visual 360/1366 em 18 cenarios; CI GitHub e Vercel aprovados. Em producao somente leitura, sem cadastros ficticios e sem confirmacao artificial de pagamentos.
+- Pendencias impeditivas: nenhuma. Nao alterar parcerias. Proxima acao: acompanhamento operacional com leads reais; manter migrations aplicadas, nao repetir diagnostico/build.
+- Checkpoint final registrado localmente e na conversa da PR, sem criar nova publicacao apenas por documentacao.
+
+## 16/12/2026 — revisão visual solicitada após publicação
+- Referências fornecidas: capturas desktop/mobile e HTML do Lovable; produção base e5b7247, sem alterações pendentes. Branch local fix/mba-admin-lovable-1612, sem preview intermediário por solicitação do proprietário.
+- Encontrado: CSS de inputs escuros herdado, valor monetário quebrado, cabeçalho público no painel, botões de largura integral e layout desktop CRM diferente da referência.
+- Implementado: layout administrativo separado, sidebar fixa/recolhível, menu móvel sobreposto, cabeçalho compacto, tokens e controles uniformes em todas as abas; CRM com ícones, métricas sem quebra, busca/etapa e filtros adicionais, tabela desktop e cards mobile; compactação do dashboard, orçamento, formulários e listas de registros. Sem alteração de SQL, dados, preço ou permissão.
+- Arquivos: admin.module.css, treinamentos.module.css, page.tsx, AdminNavigation.tsx, AdminModal.tsx, OperationsPanel.tsx, TrainingOverview.tsx, CorporateQuote.tsx, corporate.module.css, testes/treinamentos-visual.mjs.
+- Tipagem e lint aprovados. Primeiro build aprovado, teste identificou seletor do container aplicado no fallback de erro; corrigido antes de publicação. Novo build e cobertura de todas as 11 abas em 360/768/1366 em andamento.
+- Progresso: 80%. Próximo: validar visualmente e por automação, conferir Git e publicar diretamente em main, confirmar Vercel e domínio.
+
+## Revisao visual homologada - 95%
+- Build de producao final aprovado: BUILD_EXIT=0. Testes Chrome isolados: THEME_EXIT=0, 33 combinacoes (11 abas x 360/768/1366), filtros, modais, menu e perfis administrativo/comercial/financeiro. Sem overflow do documento, campos escuros ou cabecalho publico.
+- Capturas locais conferidas (CRM desktop e mobile, visao geral e orcamentos). Valores de teste somente na base simulada. Aviso preexistente de metadataBase, nao impeditivo.
+- Escopo exclusivamente visual e testes; nenhuma migration nem alteracao de dados. Proxima acao: commit, push direto para main e validar a publicacao no dominio oficial.

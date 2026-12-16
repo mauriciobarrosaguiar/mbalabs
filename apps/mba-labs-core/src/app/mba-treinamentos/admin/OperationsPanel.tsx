@@ -1,5 +1,5 @@
 import Link from "next/link";
-import {MessageCircle,Plus,ChevronRight,Phone,Clock} from "lucide-react";
+import {MessageCircle,Plus,ChevronRight,Phone,Clock,Users,UserRoundPlus,CalendarClock,CalendarCheck,DollarSign,GraduationCap,Search,SlidersHorizontal} from "lucide-react";
 import AdminModal,{Submit} from "./AdminModal";
 import {leadPriority,leadPriorityLabel,activeLead} from "./operations";
 import { requireOperator } from "./access";
@@ -193,17 +193,17 @@ export default async function Operations({
     const sources=["WhatsApp","Instagram","Facebook","Site","Site MBA Agro Drones","Indicação","Parceiro","Prospecção ativa","Outros"];
     const responsible=(id:string)=>id===userId?"Eu":staff.data.find(m=>m.id===id)?.name??"Equipe";
     const metricRows=[
-      ["Total de leads",String(allRows.length),"",""],
-      ["Novos leads",String(active.filter(l=>l.stage==="novo").length),"stage","novo"],
-      ["Retornos atrasados",String(active.filter(l=>leadPriority(l,now,today)===0).length),"priority","0"],
-      ["Retornos de hoje",String(active.filter(l=>leadPriority(l,now,today)===1).length),"priority","1"],
-      ["Valor em negociação",money(active.reduce((n,l)=>n+(l.offer??0),0)),"priority",""],
-      ["Matrículas convertidas",String(allRows.filter(l=>l.stage==="convertido").length),"stage","convertido"]
-    ];
+      ["Total de leads",String(allRows.length),"","",Users,"green"],
+      ["Novos leads",String(active.filter(l=>l.stage==="novo").length),"stage","novo",UserRoundPlus,"blue"],
+      ["Retornos atrasados",String(active.filter(l=>leadPriority(l,now,today)===0).length),"priority","0",CalendarClock,"red"],
+      ["Retornos de hoje",String(active.filter(l=>leadPriority(l,now,today)===1).length),"priority","1",CalendarCheck,"gold"],
+      ["Valor em negociação",money(active.reduce((n,l)=>n+(l.offer??0),0)),"priority","",DollarSign,"mint"],
+      ["Matrículas convertidas",String(allRows.filter(l=>l.stage==="convertido").length),"stage","convertido",GraduationCap,"purple"]
+    ] as const;
     const sessionOptions=classes.map(t=><option key={t.id} value={t.id}>{t.title} · {t.city} · {t.starts_on.split("-").reverse().join("/")}</option>);
     return <section className={s.crmArea}>
       {feedback}
-      <div className={s.crmHeading}><AdminModal title="Adicionar novo lead" trigger={<><Plus size={17}/> Novo lead</>} primary>
+      <div className={s.crmHeading}><div className={s.crmTitle}><p className={s.kicker}>PAINEL ADMINISTRATIVO</p><h1>Leads e negociações</h1><p>Acompanhe cada oportunidade, do primeiro contato à matrícula.</p></div><AdminModal title="Adicionar novo lead" trigger={<><Plus size={17}/> Novo lead</>} primary>
         <Action op="lead" returnQuery={returnQuery}>
           <h3>Dados do contato</h3>
           <label>Nome completo<input name="name" minLength={2} maxLength={150} autoComplete="name" required/></label>
@@ -223,29 +223,31 @@ export default async function Operations({
           <Submit>Salvar lead</Submit>
         </Action>
       </AdminModal></div>
-      <div className={s.crmMetrics}>{metricRows.map(([label,value,k,v])=>(label==="Valor em negociação"?<div key={label} className={s.metricCard}><span>{label}</span><strong>{value}</strong></div>:<Link key={label} href={filterHref(k,v)} className={s.metricCard}><span>{label}</span><strong>{value}</strong></Link>))}</div>
+      <div className={s.crmMetrics}>{metricRows.map(([label,value,k,v,Icon,tone])=>{const content=<><span className={s.metricIcon} data-tone={tone}><Icon size={19}/></span><span>{label}</span><strong>{value}</strong></>;return label==="Valor em negociação"?<div key={label} className={s.metricCard} data-money="true">{content}</div>:<Link key={label} href={filterHref(k,v)} className={s.metricCard}>{content}</Link>})}</div>
       <div className={s.card}><form className={s.crmFilters}><input type="hidden" name="tab" value="crm"/>
-        <label>Buscar<input name="q" placeholder="Nome, cidade ou telefone" defaultValue={q}/></label>
+        <label><span className={s.visuallyHidden}>Buscar</span><span className={s.searchField}><Search size={18}/><input name="q" placeholder="Buscar por nome, cidade ou telefone" defaultValue={q}/></span></label>
+        <label><span className={s.visuallyHidden}>Etapa</span><select name="stage" defaultValue={stage??""}><option value="">Todas as etapas</option><Options items={stages}/></select></label>
+        <div className={s.crmFilterActions}><button className={s.crmPrimary}>Filtrar</button><Link href="?tab=crm" className={s.crmSecondary} aria-label="Limpar filtros">Limpar</Link></div>
+        <details className={s.crmFilterExtra} open={Boolean(filters.course||filters.sessionFilter||filters.priority||filters.agent||filters.source)||undefined}><summary><SlidersHorizontal size={15}/> Mais filtros</summary><div className={s.crmFilterFields}>
         <label>Curso<select name="course" defaultValue={filters.course??""}><option value="">Todos os cursos</option>{[...new Set(allRows.map(l=>String(l.course)))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
         <label>Turma<select name="sessionFilter" defaultValue={filters.sessionFilter??""}><option value="">Todas as turmas</option>{sessionOptions}</select></label>
-        <label>Etapa<select name="stage" defaultValue={stage??""}><option value="">Todas as etapas</option><Options items={stages}/></select></label>
         <label>Prioridade<select name="priority" defaultValue={filters.priority??""}><option value="">Todas</option>{[0,1,2,3,4].map(n=><option key={n} value={n}>{leadPriorityLabel(n)}</option>)}</select></label>
         {admin&&<label>Responsável<select name="agent" defaultValue={filters.agent??""}><option value="">Todos</option>{[...new Set(allRows.map(l=>String(l.agent)))].map(v=><option key={v} value={v}>{responsible(v)}</option>)}</select></label>}
         <label>Origem<select name="source" defaultValue={filters.source??""}><option value="">Todas</option>{[...new Set(allRows.map(l=>String(l.source)))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
-        <button className={s.crmPrimary}>Filtrar</button><Link href="?tab=crm" className={s.crmSecondary}>Limpar filtros</Link>
+        </div></details>
       </form></div>
-      <h3>{rows.length} contatos</h3>
+      <div className={s.contactsHeading}><h2>Seus contatos</h2><p>{rows.length} {rows.length===1?"lead encontrado":"leads encontrados"} · por prioridade de atendimento</p></div>
       {!rows.length&&<div className={s.card}>Nenhum contato encontrado.</div>}
-      <div className={s.crmGrid}>{rows.map(l=>{
+      {rows.length>0&&<div className={s.crmGrid}><div className={s.crmTableHead} aria-hidden="true"><span>Contato</span><span>Curso de interesse</span><span>Etapa</span><span>Próximo retorno</span><span>Valor</span><span>Ações</span></div>{rows.map(l=>{
         const t=classes.find(c=>c.id===l.session_id);
         const priority=leadPriority(l,now,today);
         const badge=<span className={s.stageBadge} data-stage={l.stage}>{stages[l.stage as keyof typeof stages]}</span>;
         const wa="https://wa.me/"+l.phone;
         return <article className={s.crmLead} key={l.id}>
-          <div className={s.leadTop}><div className={s.leadAvatar}>{String(l.name).trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join("").toUpperCase()}</div><div className={s.leadIdentity}><strong>{l.name}</strong><small>{l.city} / {l.uf} · {l.phone}</small></div>{badge}</div>
-          <div className={s.leadOpportunity}><strong>{l.course}</strong><div><b>{l.offer!=null?money(l.offer):"Sem oferta"}</b><small data-late={priority===0}>{priority<4?leadPriorityLabel(priority):"Encerrado"}{l.follow_up&&activeLead(l)?" · "+date(l.follow_up):""}</small></div></div>
-          <div className={s.leadActions}><a className={s.crmSecondary} href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16}/> WhatsApp</a>
-          <AdminModal title={l.name} trigger={<>Ver detalhes <ChevronRight size={16}/></>} drawer>
+          <div className={s.leadTop}><div className={s.leadAvatar}>{String(l.name).trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join("").toUpperCase()||"?"}</div><div className={s.leadIdentity}><strong>{l.name}</strong><small>{l.city} / {l.uf} · {l.phone}</small></div></div>
+          <div className={s.leadStage}>{badge}</div><div className={s.leadOpportunity}><div className={s.leadCourse}>{l.course}<small>{l.source}</small></div><div className={s.leadReturn} data-late={priority===0}>{l.follow_up&&activeLead(l)?<><CalendarClock size={14}/><span>{priority===0||priority===1?leadPriorityLabel(priority)+" · ":""}{date(l.follow_up)}</span></>:<span>{activeLead(l)?priority===2?"Novo · sem retorno":"Sem retorno agendado":"Encerrado"}</span>}</div><b className={s.leadValue}>{l.offer!=null?money(l.offer):"Sem oferta"}</b></div>
+          <div className={s.leadActions}><a className={s.crmSecondary} href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp"><MessageCircle size={17}/><span className={s.actionText}>WhatsApp</span></a>
+          <AdminModal title={l.name} trigger={<><span className={s.actionText}>Ver detalhes</span><ChevronRight size={18}/></>} drawer label="Ver detalhes">
             <div className={s.leadInfo}><strong>{l.course}</strong>{badge}<p>{l.phone} · {l.city} / {l.uf}</p><p>{l.email??"Sem e-mail"}</p><p>Origem: {l.source} · Responsável: {responsible(l.agent)}</p>{t&&<p>Turma: {t.title} · {t.city}</p>}<p>Oferta: {l.offer==null?"Não definida":money(l.offer)}</p>{l.notes&&<p>Observações: {l.notes}</p>}</div>
             <div className={s.leadActions}><a className={s.crmPrimary} href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16}/> WhatsApp</a><a className={s.crmSecondary} href={"tel:+"+l.phone}><Phone size={16}/> Ligar</a></div>
             <Whats phone={l.phone} fields={{nome:l.name,curso:l.course,cidade:l.city,data:t?.starts_on.split("-").reverse().join("/"),valor:l.offer!=null?money(l.offer):""}}/>
@@ -286,7 +288,7 @@ export default async function Operations({
             <div className={s.leadHistory}><h3>Histórico</h3>{history.data.filter(e=>e.target===l.id).map((e,i)=><p key={i}><Clock size={13}/> {date(e.at_time)} · {e.action==="site_interest"?"Site":responsible(e.actor)} · {e.detail.stage?(stages[e.detail.stage as keyof typeof stages]??e.detail.stage):e.action} {e.detail.notes??""} {e.action==="site_interest"?e.detail.course:""}</p>)}</div>
           </AdminModal></div>
         </article>;
-      })}</div>
+      })}</div>}
     </section>;
   }
   if (tab === "caixa" && finance) {

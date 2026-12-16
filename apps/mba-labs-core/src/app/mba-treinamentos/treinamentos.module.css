@@ -46,3 +46,7 @@
 @media(max-width:350px){.brandInner{padding-inline:10px;gap:8px}.brandLockup{gap:7px}.brandLockup .brandSubtitle{padding-left:7px}.brandLockup .brandDescriptor{letter-spacing:.015em}}
 
 .adminHeaderActions{display:flex;align-items:center;gap:8px;flex-shrink:0}.adminHeaderActions form{margin:0}.signOutButton{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:9px 13px;border:1px solid #b9c7bd;border-radius:8px;background:#fffaf0;color:#173e32;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}.signOutButton:hover{background:#e9eee7}.signOutButton:disabled{opacity:.6;cursor:wait}.signOutButton svg{flex-shrink:0}@media(max-width:760px){.adminHeaderActions .adminPublic{display:none}.signOutButton{padding:8px 9px;gap:5px;font-size:12px}.adminHeaderActions{gap:4px}}@media(max-width:350px){.signOutButton{padding:7px;gap:4px}.signOutButton svg{width:14px}}
+
+/* The signed-in workspace owns its navigation and brand; keep public pages unchanged. */
+.site:has(>[data-admin-workspace]){background:#f7f8f0;min-height:100dvh}
+.site:has(>[data-admin-workspace])>.brandHeader,.site:has(>[data-admin-workspace])>.footer{display:none}

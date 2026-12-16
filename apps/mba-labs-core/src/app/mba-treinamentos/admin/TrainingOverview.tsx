@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {Users,UserRoundPlus,CalendarClock,CalendarCheck,DollarSign,GraduationCap,TrendingUp,Wallet,Clock,CheckCircle2} from "lucide-react";
 import { requireTrainingAdmin } from "./access";
 import { ledger, type Receipt } from "./operations";
 import { money } from "./payment-plan";
@@ -103,7 +104,7 @@ export default async function TrainingOverview({
   return (
     <section className={s.card}>
       <h2>Comercial e matrículas</h2>
-      <form className={s.form}>
+      <form className={s.form+" "+s.compactFilters}>
         <input type="hidden" name="tab" value="inicio" />
         <label>
           Cidade
@@ -133,10 +134,9 @@ export default async function TrainingOverview({
           Até
           <input name="to" type="date" defaultValue={filter.to} />
         </label>
-        <button>Filtrar</button>
-        <Link href="?tab=inicio">Limpar</Link>
+        <div className={s.crmFilterActions}><button>Filtrar</button><Link className={s.clearFilters} href="?tab=inicio">Limpar</Link></div>
       </form>
-      <small>
+      <small className={s.overviewNotice}>
         Período por início da turma ou cadastro do lead sem turma. Valores
         acumulados das matrículas ativas.
       </small>
@@ -176,12 +176,12 @@ export default async function TrainingOverview({
             "caixa",
           ],
           ["Matrículas em atraso", plans.filter((p) => p.late).length, "caixa"],
-        ].map(([label, value, tab]) => (
+        ].map(([label, value, tab],index) => {const Icon=[UserRoundPlus,Wallet,Clock,CalendarClock,TrendingUp,GraduationCap,CheckCircle2,CalendarCheck,DollarSign,Wallet,DollarSign,Wallet,CalendarClock,Users][index];return (
           <Link className={s.metricCard} key={label} href={"?tab=" + tab}>
-            <span>{label}</span>
+            <span className={s.metricIcon} data-tone={index===3||index===12?"red":index===0?"blue":index===1||index===2?"gold":"green"}><Icon size={19}/></span><span>{label}</span>
             <b>{value}</b>
           </Link>
-        ))}
+        )})}
       </div>
       {plans.some((p) => p.review) && (
         <p>
@@ -196,8 +196,8 @@ export default async function TrainingOverview({
           fora dos totais financeiros.
         </p>
       )}
-      {upcoming.slice(0, 6).map((c) => (
-        <p key={c.id}>
+      {upcoming.length>0&&<><h3>Próximas turmas</h3><div className={s.groupCards}>{upcoming.slice(0, 6).map((c) => (
+        <article className={s.record} key={c.id}>
           {c.starts_on.split("-").reverse().join("/")} · {c.city} ·{" "}
           {c.capacity - reserved.filter((e) => e.session_id === c.id).length}{" "}
           vagas livres ·{" "}
@@ -209,8 +209,8 @@ export default async function TrainingOverview({
             ).length
           }{" "}
           interessados
-        </p>
-      ))}
+        </article>
+      ))}</div></>}
     </section>
   );
 }

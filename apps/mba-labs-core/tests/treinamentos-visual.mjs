@@ -184,7 +184,63 @@ try {
   await page
     .context()
     .addCookies([{ name: "sb-127-auth-token", value, url: base }]);
-  if(process.env.MBA_TEST_QUOTE_ONLY==="1"){
+  if(process.env.MBA_TEST_ADMIN_THEME_ONLY==="1"){
+    const tabs={crm:"Leads e negociações",inicio:"Visão geral",corporativo:"Orçamentos corporativos",alunos:"Alunos",agenda:"Agenda",matriculas:"Matrículas e avaliações",contratos:"Contratos",certificados:"Certificados",caixa:"Recebimentos",equipe:"Usuários e permissões",site:"Conteúdo do site"};
+    async function themeCheck(tab,width){
+      console.log("THEME CHECK",width,tab);
+      await page.goto(panel+"?tab="+tab);
+      await page.locator("[data-admin-workspace] h1").waitFor({timeout:10000}).catch(async error=>{console.log("THEME PAGE",page.url(),(await page.locator("body").innerText()).slice(0,350));throw error});
+      assert.equal(await page.locator("[data-admin-workspace] h1").innerText(),tabs[tab]);
+      const result=await page.evaluate(()=>{
+        const root=document.querySelector("[data-admin-workspace]");
+        const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=="hidden";
+        const inputs=[...root.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea")].filter(visible);
+        const dark=inputs.filter(e=>{const c=getComputedStyle(e).backgroundColor.match(/\d+/g)?.map(Number);return c&&c.length>=3&&c[0]+c[1]+c[2]<450;}).map(e=>e.name||e.getAttribute("placeholder")||e.tagName);
+        return {overflow:document.documentElement.scrollWidth-innerWidth,dark,header:[...document.querySelectorAll("header")].filter(visible).some(e=>!root.contains(e)),background:getComputedStyle(root).backgroundColor};
+      });
+      assert.ok(result.overflow<=1,JSON.stringify({tab,width,...result}));
+      assert.deepEqual(result.dark,[],JSON.stringify({tab,width,...result}));
+      assert.equal(result.header,false,tab+" public header");
+      assert.equal(result.background,"rgb(247, 248, 240)");
+      if(tab==="crm"){
+        const head=page.getByText("Contato",{exact:true});
+        assert.equal(await head.isVisible(),width>980);
+        const metric=page.getByText("R$ 2.697,00",{exact:true}).first();
+        assert.ok(await metric.isVisible());
+        assert.equal(await page.evaluate(()=>{const m=document.querySelector('[data-money="true"] strong');return m&&m.scrollWidth<=m.clientWidth+1}),true,"currency overflow "+width);
+        await page.getByText("Mais filtros",{exact:true}).click();
+        await page.locator("select[name=course]").waitFor({state:"visible"});
+        await page.getByRole("button",{name:"Novo lead"}).click();
+        await page.locator("dialog[open] input[name=phone]").waitFor({state:"visible"});
+        assert.equal(await page.locator("dialog[open] input[name=phone]").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(247, 248, 240)");
+        await page.getByRole("button",{name:"Fechar",exact:true}).click();
+        await page.getByRole("button",{name:"Ver detalhes",exact:true}).first().click();
+        await page.getByRole("button",{name:"Converter em aluno"}).waitFor({state:"visible"});
+        await page.getByRole("button",{name:"Fechar",exact:true}).click();
+      }
+      if(Boolean(process.env.TEMP)&&["crm","inicio","corporativo"].includes(tab)&&[360,1366].includes(width))await page.screenshot({path:process.env.TEMP+"\\mba-theme-"+tab+"-"+width+".png",fullPage:false});
+      console.log("THEME OK",width,tab);
+    }
+    for(const width of [360,768,1366]){
+      await page.setViewportSize({width,height:850});
+      for(const tab of Object.keys(tabs))await themeCheck(tab,width);
+    }
+    await page.setViewportSize({width:1366,height:850});
+    await page.goto(panel+"?tab=crm");
+    await page.getByRole("button",{name:"Recolher menu"}).click();
+    assert.equal(await page.getByRole("button",{name:"Expandir menu"}).isVisible(),true);
+    await page.getByRole("button",{name:"Expandir menu"}).click();
+    await page.setViewportSize({width:360,height:850});
+    await page.getByRole("button",{name:"Menu",exact:true}).click();
+    await page.getByRole("button",{name:"Fechar menu"}).waitFor();
+    await page.getByRole("button",{name:"Fechar menu"}).click();
+    for(const [profile,target] of [["comercial","crm"],["financeiro","caixa"]]){
+      role=profile;sales=profile==="comercial";
+      await page.goto(panel+"?tab=inicio");
+      assert.equal(await page.locator("[data-admin-workspace] h1").innerText(),tabs[target]);
+    }
+    console.log("THEME OK menus e perfis");
+  }else if(process.env.MBA_TEST_QUOTE_ONLY==="1"){
     await page.goto(panel+"?tab=corporativo");
     const input=page.getByLabel("Deslocamento (R$)",{exact:true});
     await input.fill("");
