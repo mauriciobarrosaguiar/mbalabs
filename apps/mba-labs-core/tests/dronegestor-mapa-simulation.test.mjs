@@ -33,6 +33,16 @@ test('pacote PDF real exporta aplicação fictícia sem criar evento no banco',a
  const before=structuredClone(qa.rows);const r=await pdfGet({nextUrl:new URL('https://example.invalid/api/dronegestor/pacote-operacao/pdf?osId=OS-QA')});assert.equal(r.status,200,await readError(r));assert.match(r.headers.get('Content-Type'),/pdf/);assert.match(r.headers.get('Content-Disposition'),/Agrovoo-Pacote-/);
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const doc=await PDFDocument.load(await r.arrayBuffer());assert.ok(doc.getPageCount()>0);const font=await doc.embedFont(StandardFonts.HelveticaBold);for(const page of doc.getPages()){page.drawText('SIMULACAO - SEM VALIDADE OFICIAL - NAO ENVIAR',{x:30,y:page.getHeight()-20,size:10,font,color:rgb(.7,.1,.1)});}assert.deepEqual(qa.rows,before);
  if(process.env.DRONE_QA_OUTPUT)await writeFile(process.env.DRONE_QA_OUTPUT+'/HOMOLOGACAO_PACOTE_GERADOR_REAL.pdf',await doc.save());
+ // A daily OS without attachments must not create a nearly empty page for the footer.
+ qa.rows=qa.rows.filter(row=>row.acao!=='documento_operacao_v1');
+ Object.assign(m,{climaCampoMedidoEm:'',ventoCampoKmh:0,temperaturaCampo:0,umidadeCampo:0,direcaoVentoCampo:''});
+ event.detalhes.state.tankRecords=[{id:'test-daily-pdf',at:'2026-11-22T11:30:00Z',volumeL:15,areaHa:1.5,daily:{date:'2026-11-22',startedAt:'2026-11-22T11:00:00Z',endedAt:'2026-11-22T11:30:00Z',effectiveMinutes:24,products:m.produtos}}];
+ event.detalhes.state.occurrences=[{tipo:'HOMOLOGACAO',observacao:'REGISTRO FICTICIO - SEM APLICACAO REAL - NAO ENVIAR AO MAPA'}];
+ const daily=await pdfGet({nextUrl:new URL('https://example.invalid/api/dronegestor/pacote-operacao/pdf?osId=OS-QA')});assert.equal(daily.status,200,await readError(daily));
+ const dailyBytes=await daily.arrayBuffer(),dailyDoc=await PDFDocument.load(dailyBytes);
+ assert.equal(dailyDoc.getPageCount(),1,'single daily record should fit on one page');
+ assert.equal(dailyDoc.getCreator(),'Agrovoo');
+ if(process.env.DRONE_QA_OUTPUT)await writeFile(process.env.DRONE_QA_OUTPUT+'/HOMOLOGACAO_PACOTE_DIARIO.pdf',new Uint8Array(dailyBytes));
 });
 
 test('XLSX real inclui dia parcial na competência correta e não repete ao finalizar a OS',async()=>{
