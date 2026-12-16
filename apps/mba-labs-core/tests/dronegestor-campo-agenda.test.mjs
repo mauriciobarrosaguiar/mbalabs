@@ -19,3 +19,23 @@ test("pilot order layout does not repeat the dashboard heading or permission ban
   assert.doesNotMatch(source("app/apps/dronegestor/AgroDocOperations.tsx"),/title="Minhas operações"/);
   assert.doesNotMatch(source("app/apps/dronegestor/gestao/DroneGestaoClientV3.tsx"),/O perfil piloto recebe somente/);
 });
+
+test("Optional phone GPS and numeric distance do not block the field flow; physical checks remain",()=>{
+  const start=source("app/api/dronegestor/cadastros/route.ts");
+  const pre=source("app/api/dronegestor/preflight/route.ts");
+  const state=source("app/api/dronegestor/state/route.ts");
+  const close=source("app/api/dronegestor/fechamento/route.ts");
+  const ux=source("app/apps/dronegestor/campo/DroneSimpleFlowUX.tsx");
+  const field=source("app/apps/dronegestor/campo/DroneGestorAppV3.tsx");
+  assert.doesNotMatch(start,/!hasDroneCoordinates/);
+  assert.doesNotMatch(pre,/id: "gps"/);
+  assert.doesNotMatch(state,/if \(!summary.gps.disponivel\)/);
+  assert.doesNotMatch(close,/hasDroneCoordinates/);
+  assert.doesNotMatch(ux,/if\(!gpsOk\)|if\(!sensitiveOk\)/);
+  assert.doesNotMatch(field,/&& gpsReady|&& sensitiveReady/);
+  assert.match(start,/snapshot.checklist\).clima !== true/);
+  assert.match(state,/!summary.checklistConcluido/);
+  assert.match(state,/!summary.sarpasConfirmado/);
+  assert.match(state,/summary.areaSensivel.distanciaM !== null/);
+  assert.match(pre,/mission.distanciaSensivel != null/);
+});

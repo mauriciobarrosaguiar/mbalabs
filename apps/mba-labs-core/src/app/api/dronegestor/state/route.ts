@@ -306,12 +306,9 @@ function validateFinalization(
   if (ur !== null && (ur <= 0 || ur > 100)) throw new Error("Umidade relativa deve estar entre 1% e 100%.");
 
   if (!summary.areaSensivel.semAreaSensivel) {
-    if (summary.areaSensivel.distanciaM === null || summary.areaSensivel.distanciaM <= 0)
-      throw new Error(
-        "Informe a distância da área sensível ou confirme que não há área sensível aplicável.",
-      );
     if (
       settings.bloquearMargemPreventiva &&
+      summary.areaSensivel.distanciaM !== null &&
       summary.areaSensivel.distanciaM < settings.margemPreventiva
     )
       throw new Error(
@@ -322,8 +319,6 @@ function validateFinalization(
     throw new Error("O protocolo/insight obrigatório da empresa não foi confirmado.");
   if (settings.exigirConfirmacao && !summary.riscoConfirmado)
     throw new Error("A análise de risco obrigatória não foi confirmada.");
-  if (!summary.gps.disponivel)
-    throw new Error("Registre o ponto GPS da operação antes da conclusão.");
   if (!summary.calibracaoConcluida) throw new Error("Calibração incompleta.");
   if (!summary.checklistConcluido) throw new Error("Checklist pré-voo incompleto.");
   if (!summary.sarpasConfirmado || summary.sarpasSituacao !== "autorizado")

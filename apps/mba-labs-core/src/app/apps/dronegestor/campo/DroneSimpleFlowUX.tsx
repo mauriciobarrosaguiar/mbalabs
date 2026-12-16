@@ -25,7 +25,7 @@ const tips:Record<View,Tip>={
   inicio:{title:"O que fazer agora?",text:"Escolha uma OS ou retome a operação que já estava em andamento."},
   nova:{title:"Confira, não redigite",text:"Use os dados da OS e do drone cadastrado. Complete somente o que faltar nesta aplicação."},
   calda:{title:"Confira o cálculo",text:"Dose vem da receita/bula. O Agrovoo calcula total de calda, cargas e quantidade por carga."},
-  estrategia:{title:"Orientação de segurança",text:"Confirme receita, bula e orientação técnica antes de seguir para o mapa e clima."},
+  estrategia:{title:"Orientação de segurança",text:"Confirme receita, bula e orientação técnica antes de seguir para a conferência no local."},
   seguranca:{title:"Segurança no local",text:"Confira área sensível e clima no local. O registro numérico no app é opcional."},
   controle:{title:"Confira os ajustes",text:"Compare os valores calculados com o controle do drone e corrija divergências."},
   calibracao:{title:"Calibre conforme o modelo",text:"Siga a sequência de preparação, retirada de ar e calibração indicada pelo fabricante."},
@@ -39,7 +39,7 @@ const tips:Record<View,Tip>={
 const validViews=new Set<View>(["inicio","nova","calda","estrategia","seguranca","controle","calibracao","checklist","sarpas","execucao","relatorios","config"]);
 const replacements=new Map<string,string>([
   ["Estratégia e insight","Segurança • orientação técnica"],
-  ["Mapa e segurança","Segurança • mapa e clima"],
+  ["Mapa e segurança","Segurança"],
   ["Parâmetros do controle","Equipamento • conferir ajustes"],
   ["Calibração","Equipamento • calibração"],
   ["Checklist pré-voo","Equipamento • checklist"],
@@ -47,7 +47,7 @@ const replacements=new Map<string,string>([
   ["Operação em andamento","Aplicar"],
   ["Dados e relatórios","Finalização"],
   ["Ver estratégia","Continuar para segurança"],
-  ["Analisar segurança","Conferir mapa e clima"],
+  ["Analisar segurança","Conferir segurança"],
   ["Dados / rascunho","Finalização"],
   ["Calcular calda","Calda"],
   ["Dispensado após conferência oficial aplicável","Dispensado — somente após conferência oficial"],
@@ -66,7 +66,6 @@ function readReadiness():Readiness {
   if(typeof window==="undefined")return{ready:false,pending:[],status:"rascunho"};
   const mission=readJson<Record<string,any>>("dronegestor:mission:v2",{});
   const settings=readJson<Record<string,any>>("dronegestor:settings:v2",{insightsObrigatorios:true,exigirConfirmacao:true,margemPreventiva:90,bloquearMargemPreventiva:true});
-  const weather=readJson<Record<string,any>>("dronegestor:weather",{});
   const calibration=readJson<Record<string,any>>("dronegestor:calibration:v2",{});
   const checklist=readJson<Record<string,any>>("dronegestor:checklist:v2",{});
   const insight=Boolean(readJson("dronegestor:insightAccepted:v2",false));
@@ -77,17 +76,13 @@ function readReadiness():Readiness {
   const basicFields=[mission.cultura,mission.alvo,mission.tipoAtividade,mission.drone,mission.registroAnac||mission.identificacaoAnac,mission.pontaModelo||mission.pontaPulverizacao];
   if(basicFields.some((item)=>!String(item||"").trim())||![mission.area,mission.volume,mission.tanque,mission.faixa,mission.velocidadeKmh,mission.alturaM].every(numberOk)) pending.push("Dados obrigatórios da missão ou do drone");
   if(!products.length||products.some((p:any)=>!String(p?.nome||"").trim()||!numberOk(p?.dose)||!String(p?.unidade||"").trim())) pending.push("Produto, dose e unidade");
-  const sensitiveOk=mission.semAreaSensivel===true||numberOk(mission.distanciaSensivel);
-  if(!sensitiveOk) pending.push("Área sensível / distância preventiva");
-  if(settings.bloquearMargemPreventiva!==false&&mission.semAreaSensivel!==true&&numberOk(mission.distanciaSensivel)&&Number(mission.distanciaSensivel)<Number(settings.margemPreventiva||90)) pending.push(`Distância abaixo do padrão interno de ${Number(settings.margemPreventiva||90)} m`);
+  if(settings.bloquearMargemPreventiva!==false&&mission.semAreaSensivel!==true&&mission.distanciaSensivel!=null&&mission.distanciaSensivel!==""&&Number(mission.distanciaSensivel)<Number(settings.margemPreventiva||90)) pending.push(`Distância abaixo do padrão interno de ${Number(settings.margemPreventiva||90)} m`);
   if(settings.insightsObrigatorios!==false&&!insight) pending.push("Orientação/insight obrigatório confirmado");
   if(settings.exigirConfirmacao!==false&&!risk) pending.push("Confirmação final de risco");
   if(!completeBooleans(calibration)) pending.push("Calibração completa");
   if(!completeBooleans(checklist)) pending.push("Checklist pré-voo completo");
   const sarpasOk=mission.sarpasConfirmado===true&&mission.sarpasSituacao==="autorizado"&&Boolean(String(mission.sarpasNumero||"").trim());
   if(!sarpasOk) pending.push("Situação SARPAS conferida");
-  const gpsOk=weather.latitude!=null&&weather.longitude!=null&&weather.latitude!==""&&weather.longitude!==""&&Number.isFinite(Number(weather.latitude))&&Number.isFinite(Number(weather.longitude))&&Math.abs(Number(weather.latitude))<=90&&Math.abs(Number(weather.longitude))<=180;
-  if(!gpsOk) pending.push("Ponto GPS da operação");
   if(localStorage.getItem("dronegestor:syncConflict:v4")) pending.push("Conflito de sincronização");
 
   const status=String(readJson(STATUS_KEY,"rascunho")||"rascunho");
@@ -146,7 +141,7 @@ export function DroneSimpleFlowUX(){
       </div>
     </div></section>}
 
-    {view==="seguranca" && <div className="bg-[#f4f8f1] px-3 pb-1 sm:px-5"><div className="mx-auto w-full max-w-3xl"><DroneGeoMapEvidence/></div></div>}
+    {view==="seguranca" && <details className="mx-auto w-full max-w-3xl px-3"><summary className="cursor-pointer text-xs font-bold">Mapa e evidências (opcional)</summary><DroneGeoMapEvidence/></details>}
 
     {view==="relatorios"&&closed&&<section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl rounded-2xl border border-[#cfe4d7] bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e9f5ed] text-[#087a55]"><FolderCheck size={20}/></span><div><strong className="block text-sm font-black text-[#123d30]">Próximo passo: conferir o fechamento</strong><p className="mt-1 text-xs leading-5 text-[#6c7a72]">A aplicação terminou. Agora confira o dossiê e os documentos antes de considerar a OS administrativamente encerrada.</p></div></div>

@@ -1,4 +1,3 @@
-import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
@@ -187,21 +186,20 @@ export async function POST(request: NextRequest) {
         products.every((p: any) => text(p?.nome) && positive(p?.dose) && text(p?.unidade)),
     );
 
-    const sensitive = mission.semAreaSensivel === true || positive(mission.distanciaSensivel);
     const marginBlocked = Boolean(
       settings.bloquearMargemPreventiva &&
         mission.semAreaSensivel !== true &&
-        positive(mission.distanciaSensivel) &&
+        mission.distanciaSensivel != null && mission.distanciaSensivel !== "" &&
         num(mission.distanciaSensivel) < settings.margemPreventiva,
     );
     const riskOk = settings.exigirConfirmacao === false || snapshot.riskAccepted === true;
     const insightOk = settings.insightsObrigatorios === false || snapshot.insightAccepted === true;
-    const safetyCore = Boolean(sensitive && !marginBlocked && riskOk && insightOk);
+    const safetyCore = Boolean(!marginBlocked && riskOk && insightOk);
     const calibrationOk = allTrue(snapshot.calibration);
     const checklistOk = allTrue(snapshot.checklist);
     const safetyOk = safetyCore && calibrationOk && checklistOk;
     const safetyDetail = !safetyCore
-      ? "Conclua área de risco e confirmação de segurança."
+      ? "Confirme a segurança da operação."
       : !calibrationOk
         ? "Faça a calibração do sistema na sequência indicada."
         : !checklistOk
@@ -235,9 +233,7 @@ export async function POST(request: NextRequest) {
             ? "Falta anexar o comprovante da autorização SARPAS."
             : `Autorização SARPAS conferida • ${sarpasNumber}`;
 
-    const weather = obj(snapshot.weather);
-    const gpsOk =
-      hasDroneCoordinates(weather);
+
     const items: Item[] = [
       {
         id: "pilot",
@@ -270,15 +266,7 @@ export async function POST(request: NextRequest) {
       { id: "safety", label: "Segurança", ok: safetyOk, detail: safetyDetail, nextView: safetyNext },
       { id: "documents", label: "Documentos", ok: documentsOk, detail: documentsDetail },
       { id: "sarpas", label: "SARPAS", ok: sarpasOk, detail: sarpasDetail },
-      {
-        id: "gps",
-        label: "GPS",
-        ok: gpsOk,
-        detail: gpsOk
-          ? `Localização registrada: ${Number(weather.latitude).toFixed(5)}, ${Number(weather.longitude).toFixed(5)}`
-          : "Capture o GPS no local da operação.",
-        nextView: "seguranca",
-      },
+
     ];
     const ready = items.every((item) => item.ok);
     const next = items.find((item) => !item.ok) || null;
