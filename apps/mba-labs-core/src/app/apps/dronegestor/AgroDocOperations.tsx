@@ -62,7 +62,6 @@ export function AgroDocOperations({
     [selected, setSelected] = useState<Item | null>(null),
     [editor, setEditor] = useState(false);
   useEffect(() => {
-    if (canManage && new URLSearchParams(window.location.search).get("nova") === "1") {setEditor(true);setTimeout(()=>(document.getElementById("agro-nova-os")||document.getElementById("agro-operation-editor"))?.scrollIntoView({behavior:"smooth",block:"start"}),100);}
     window.addEventListener("dronegestor:cadastros-updated", refresh);
     return () => window.removeEventListener("dronegestor:cadastros-updated", refresh);
   }, [refresh, canManage]);
@@ -138,13 +137,13 @@ export function AgroDocOperations({
           }}
         /></label>
         {canManage ? (
-          <button
+          <Link
             className="agro-button agro-button-primary"
-            onClick={openEditor}
+            href={`${ROOT}/gestao?nova=1`}
           >
             <Plus size={20} />
             Nova ordem de serviço
-          </button>
+          </Link>
         ) : (
           <Link
             className="agro-button agro-button-primary"
