@@ -75,6 +75,27 @@ async function rows(admin: any, c: Context, action: string, limit = 500) {
   if (error) throw error;
   return data ?? [];
 }
+async function legacyDocuments(admin: any, c: Context, osId: string) {
+  const query = admin.from("core_logs")
+    .select("id,detalhes,created_at")
+    .eq("app_slug", "dronegestor").eq("acao", DOC_ACTION)
+    .contains("detalhes", { ordemServicoId: osId })
+    .order("created_at", { ascending: false }).limit(200);
+  const result = await scopeDroneOsQuery(query, c);
+  if (result.error) throw result.error;
+  return result.data || [];
+}
+async function cloudDocuments(admin: any, c: Context, osId: string) {
+  let query = admin.from("agrodoc_cloud_files")
+    .select("id,category,original_name,created_at,os_id,status")
+    .eq("os_id", osId).eq("status", "synced").order("created_at", { ascending: false }).limit(200);
+  query = c.empresaId
+    ? query.eq("owner_type", "empresa").eq("owner_id", c.empresaId)
+    : query.eq("owner_type", "usuario").eq("owner_id", c.userId);
+  const result = await query;
+  if (result.error && !["42P01", "PGRST205"].includes(String(result.error.code))) throw result.error;
+  return (result.data || []).map((row: any) => ({ nome: row.original_name, tipo: row.category }));
+}
 function osIdFromState(state: Record<string, any>) {
   return text(obj(state.mission).ordemServicoId, 120);
 }
@@ -91,11 +112,12 @@ export async function GET(request: NextRequest) {
     const osAccess = await requireDroneOsAccess(admin, c, osId);
     const osData = osAccess.data;
 
-    const [finalizedRows, docRows, sarpasRows, mapRows] = await Promise.all([
+    const [finalizedRows, docRows, sarpasRows, mapRows, cloudDocs] = await Promise.all([
       rows(admin, c, FINALIZED_ACTION),
-      rows(admin, c, DOC_ACTION),
+      legacyDocuments(admin, c, osId),
       rows(admin, c, SARPAS_ACTION, 300),
       rows(admin, c, MAP_ACTION, 300),
+      cloudDocuments(admin, c, osId),
     ]);
     const finalized = finalizedRows.find((r: any) => {
       const d = obj(r.detalhes);
@@ -113,9 +135,10 @@ export async function GET(request: NextRequest) {
     const state = obj(details.state);
     const summary = obj(details.summary);
     const mission = obj(state.mission);
-    const docs = docRows
+    const legacyDocs = docRows
       .map((r: any) => obj(r.detalhes))
       .filter((d: any) => text(d.ordemServicoId, 120) === osId);
+    const docs = [...cloudDocs, ...legacyDocs];
     const sarpas = obj(
       sarpasRows.find((r: any) => text(r?.detalhes?.ordemServicoId, 120) === osId)?.detalhes,
     );
