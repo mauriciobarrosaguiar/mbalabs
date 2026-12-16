@@ -1,4 +1,3 @@
-import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
@@ -189,11 +188,7 @@ function buildMissing(
   add(allTrue(snapshot.calibration), "Calibração completa");
   add(allTrue(snapshot.checklist), "Checklist pré-voo completo");
   add(Boolean(snapshot.riskAccepted), "Confirmação de risco");
-  const weather = obj(snapshot.weather);
-  add(
-    hasDroneCoordinates(weather),
-    "GPS da operação",
-  );
+
   add(num(snapshot.progressHa) >= Math.max(0, num(m.area) - 0.01), "100% da área real registrada");
   add(
     Array.isArray(snapshot.tankRecords) && snapshot.tankRecords.length > 0,

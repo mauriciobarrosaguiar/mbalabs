@@ -1,4 +1,3 @@
-import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
 import { dronePilotPlanningIssue } from "@/lib/dronegestor-planning";
 import { getSessionProfile } from "@/lib/core-data";
@@ -126,8 +125,7 @@ async function requireStartPreflight(admin: any, current: ApiContext, osId: stri
   if (configResult.error) throw configResult.error;
   const settings = objectValue(configResult.data?.detalhes?.settings);
   const margin = cleanNumber(settings.margemPreventiva) || 90;
-  if (mission.semAreaSensivel !== true && cleanNumber(mission.distanciaSensivel) <= 0) throw new Error("Informe a distância da área sensível ou confirme que não há área sensível identificada.");
-  if (settings.bloquearMargemPreventiva !== false && mission.semAreaSensivel !== true && cleanNumber(mission.distanciaSensivel) < margin)
+  if (settings.bloquearMargemPreventiva !== false && mission.semAreaSensivel !== true && mission.distanciaSensivel != null && cleanNumber(mission.distanciaSensivel) < margin)
     throw new Error(`A distância informada está dentro da margem preventiva interna de ${margin} m.`);
   // The pilot measures the actual conditions on site; the numbers may be recorded separately.
   if (objectValue(snapshot.checklist).clima !== true) throw new Error("Confirme a conferência das condições locais no checklist pré-voo.");
@@ -135,8 +133,6 @@ async function requireStartPreflight(admin: any, current: ApiContext, osId: stri
   if (settings.insightsObrigatorios !== false && snapshot.insightAccepted !== true) throw new Error("Leia e confirme o insight obrigatório de segurança.");
   if (!allTrue(snapshot.calibration)) throw new Error("Conclua a calibração antes de iniciar.");
   if (!allTrue(snapshot.checklist)) throw new Error("Conclua o checklist pré-voo antes de iniciar.");
-  const weather = objectValue(snapshot.weather);
-  if (!hasDroneCoordinates(weather)) throw new Error("Capture o GPS no local da operação.");
 
   let docsQuery = admin.from("core_logs").select("detalhes").eq("app_slug", "dronegestor").eq("acao", DOC_ACTION).contains("detalhes", { ordemServicoId: osId }).limit(500);
   docsQuery = scopeQuery(docsQuery, current);
