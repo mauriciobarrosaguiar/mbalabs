@@ -343,7 +343,7 @@ class PdfWriter {
   }
   private newPage() {
     this.page = this.pdf.addPage([this.width, this.height]);
-    this.y = this.height - 50;
+    this.y = this.height - 55;
     this.page.drawText("Agrovoo", {
       x: this.margin,
       y: this.height - 28,
