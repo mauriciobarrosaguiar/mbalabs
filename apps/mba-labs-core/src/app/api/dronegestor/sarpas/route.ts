@@ -144,7 +144,8 @@ export async function POST(request: NextRequest) {
     if (access.response) return access.response;
     const current = access.current!;
     const body = await request.json();
-    const rawStatus = text(body?.status, 40);
+    const quick = typeof body?.solicitou === "boolean";
+    const rawStatus = quick ? (body.solicitou ? "solicitado" : "nao_solicitado") : text(body?.status, 40);
     if (LEGACY_INVALID.has(rawStatus))
       return NextResponse.json(
         {
@@ -155,7 +156,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
 
-    const sarpas = sanitize(body);
+    let sarpas = sanitize(quick ? { ...body, status: rawStatus, numero: "", solicitadoEm: "", validoDe: "", validoAte: "", observacao: "" } : body);
     if (!sarpas.ordemServicoId)
       return NextResponse.json(
         { ok: false, error: "Selecione uma OS antes de registrar o SARPAS." },
@@ -178,6 +179,25 @@ export async function POST(request: NextRequest) {
         },
         { status: 403 },
       );
+
+    // A declaração simplificada nunca transforma solicitação em autorização nem apaga resultado oficial anterior.
+    if (quick) {
+      let latestQuery = admin.from("core_logs").select("detalhes,created_at")
+        .eq("app_slug", "dronegestor").eq("acao", ACTION)
+        .contains("detalhes", { ordemServicoId: sarpas.ordemServicoId })
+        .order("created_at", { ascending: false }).limit(1);
+      latestQuery = scopeDroneOsQuery(latestQuery, current);
+      const { data: latest, error: latestError } = await latestQuery.maybeSingle();
+      if (latestError) throw latestError;
+      if (latest?.detalhes) {
+        const previous = sanitize(latest.detalhes);
+        if (["autorizado", "negado"].includes(previous.status))
+          return NextResponse.json({ ok: true, sarpas: previous, preservedOfficialResult: true });
+        if (previous.status === sarpas.status)
+          return NextResponse.json({ ok: true, sarpas: previous });
+        if (body.solicitou === true) sarpas = { ...previous, status: "solicitado" };
+      }
+    }
 
     const now = new Date().toISOString();
     const details = { ...sarpas, updatedAt: now, updatedBy: current.userName };

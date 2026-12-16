@@ -18,6 +18,7 @@ const MAX_BYTES = 10 * 1024 * 1024;
 
 const TYPES = new Set([
   "sarpas_autorizacao",
+  "sarpas_solicitacao",
   "sisant_certidao",
   "avaliacao_risco",
   "receituario",

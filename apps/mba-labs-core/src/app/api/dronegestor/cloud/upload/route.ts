@@ -13,7 +13,7 @@ const MIME: Record<string,string> = {
 };
 const TYPES: Record<string,string> = {
   outro:"Outros",receituario:"Receituários",mapa_aplicacao:"Mapas",
-  sarpas_autorizacao:"Autorizações",sisant_certidao:"Autorizações",
+  sarpas_autorizacao:"Autorizações",sarpas_solicitacao:"Autorizações",sisant_certidao:"Autorizações",
   avaliacao_risco:"Outros",seguro:"Autorizações",exame_piloto_anac:"Autorizações",
   registro_mapa:"Autorizações",relatorio_mapa:"Relatórios MAPA",
   foto:"Fotos",video:"Vídeos",historico_voo:"Histórico de voo",

@@ -4,6 +4,7 @@ export async function getSessionProfile(){return {user:{id:"auth"},profile:{id:"
 class Query {
  constructor(){this.conditions=[];this.max=Infinity;this.single=false;}
  select(){return this}
+ insert(row){qa.rows.unshift(row);return Promise.resolve({data:null,error:null});}
  eq(k,v){this.conditions.push(row=>row[k]===v);return this}
  contains(k,v){this.conditions.push(row=>Object.entries(v).every(([key,value])=>row[k]?.[key]===value));return this}
  order(){return this}
