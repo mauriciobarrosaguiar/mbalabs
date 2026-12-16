@@ -92,14 +92,7 @@ export function AgroDocOperations({
   }
   if (!canManage)
     return (
-      <>
-        <AgroDocHero
-          variant="operations"
-          title="Minhas operações"
-          description="Ordens atribuídas a você, execução em campo e acompanhamento dos registros."
-        />
-        <div className="agro-legacy">{children}</div>
-      </>
+      <div className="agro-legacy">{children}</div>
     );
   return (
     <>

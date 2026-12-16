@@ -40,6 +40,7 @@ const pages = [
     icon: ShieldCheck,
   },
   { path: "gestao", title: "Ordens de serviço", icon: Drone },
+  { path: "agenda", title: "Agenda", icon: CalendarDays },
   { path: "conferencia", title: "Conferência de operações", icon: ClipboardCheck },
   {
     path: "relatorio-mensal",
@@ -55,7 +56,7 @@ const pages = [
 ];
 const navigation = [
   
-  { title: "Operações", paths: ["gestao", "campo", "historico", "conferencia"] },
+  { title: "Operações", paths: ["gestao", "campo", "agenda", "historico", "conferencia"] },
   { title: "Cadastros", paths: ["cadastros", "equipamentos", "equipe", "funcionarios"] },
   { title: "Ferramentas", paths: ["ferramentas", "produtos"] },
   { title: "Documentação", paths: ["documentos", "diagnostico", "relatorio-mensal"] },
@@ -218,11 +219,11 @@ export function DroneAppShell({
           { path: "", title: "Início", icon: Home },
           { path: "gestao", title: "Operações", icon: Drone },
           { path: "ferramentas", title: "Calda", icon: Calculator },
-          { path: "#agenda", title: "Agenda", icon: CalendarDays },
+          { path: "agenda", title: "Agenda", icon: CalendarDays },
         ].map(({ path: p, title, icon: Icon }) => (
           <Link
             key={p}
-            href={p==="#agenda"?`${ROOT}#agenda`:`${ROOT}${p ? `/${p}` : ""}`}
+            href={`${ROOT}${p ? `/${p}` : ""}`}
             aria-current={
               (path === `${ROOT}${p ? `/${p}` : ""}` || (p==="gestao"&&path.startsWith(`${ROOT}/campo`))) ? "page" : undefined
             }

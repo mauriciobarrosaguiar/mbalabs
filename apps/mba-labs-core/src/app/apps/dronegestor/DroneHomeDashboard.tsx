@@ -71,7 +71,7 @@ export function DroneHomeDashboard({ userName, canManage }: { userName: string; 
     </div>
     <AgroDocError error={orders.error || history.error || diagnostic.error || corrections.error || weather.error ? "Não foi possível carregar todas as informações. Atualize para tentar novamente." : ""}/>
     <div id="agenda" className="scroll-mt-20 grid gap-4 lg:grid-cols-2">
-      <AgroDocCard title="Próximas operações" icon={CalendarDays} action={<Link href={ROOT+"/gestao"}>Ver todas</Link>}>
+      <AgroDocCard title="Próximas operações" icon={CalendarDays} action={<Link href={ROOT+"/agenda"}>Ver agenda</Link>}>
         <div className="mb-2 flex flex-wrap items-center gap-2"><label className="text-xs font-bold text-emerald-900">Dia <input className="ml-1 rounded-lg border p-2 text-sm" type="date" value={agendaDate} onChange={e=>setAgendaDate(e.target.value)} /></label>{agendaDate&&<button className="text-xs font-bold text-emerald-800" onClick={()=>setAgendaDate("")}>Todas as datas</button>}</div>
         {!orders.data ? <AgroDocEmpty>{orders.error ? "Consulta indisponível." : "Carregando operações..."}</AgroDocEmpty> : agendaItems.length ? agendaItems.slice(0,5).map(item=><Link key={item.entityId} href={ROOT+"/gestao"} className="agro-row"><CalendarDays/><div><b>{item.data?.fazendaNome || item.data?.clienteNome || item.data?.numero || "Ordem de serviço"}</b><small>{[item.data?.dataPrevista ? item.data.dataPrevista.slice(0,10).split("-").reverse().join("/") : "", item.data?.areaHa!=null ? formatArea(Number(item.data.areaHa))+" ha" : "", label[item.data?.status ?? ""]].filter(Boolean).join(" · ")}</small></div><ChevronRight/></Link>) : <AgroDocEmpty>Nenhuma OS futura para o período selecionado.</AgroDocEmpty>}
       </AgroDocCard>
