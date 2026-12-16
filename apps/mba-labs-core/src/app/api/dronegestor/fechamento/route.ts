@@ -185,7 +185,6 @@ function buildMissing(
     ),
     "Produtos, doses e unidades",
   );
-  add(allTrue(snapshot.calibration), "Calibração completa");
   add(allTrue(snapshot.checklist), "Checklist pré-voo completo");
   add(Boolean(snapshot.riskAccepted), "Confirmação de risco");
 
@@ -199,10 +198,10 @@ function buildMissing(
     add(types.has("receituario"), "Receituário agronômico anexado");
   add(types.has("sisant_certidao"), "Certidão SISANT/ANAC anexada");
   const sarpas = obj(sarpasRow?.detalhes);
-  const sarpasStatus = text(sarpas.status) || text(m.sarpasSituacao);
+  const sarpasStatus = text(sarpas.status) || "nao_solicitado";
   add(sarpasStatus === "autorizado", "Autorização SARPAS conferida");
   if (sarpasStatus === "autorizado") {
-    add(Boolean(text(sarpas.numero) || text(m.sarpasNumero)), "Referência SARPAS registrada");
+    add(Boolean(text(sarpas.numero)), "Referência SARPAS registrada");
     add(types.has("sarpas_autorizacao"), "Comprovante da autorização SARPAS anexado");
   }
   add(Boolean(mapRow) || types.has("mapa_aplicacao"), "Mapa/evidência do voo enviado");

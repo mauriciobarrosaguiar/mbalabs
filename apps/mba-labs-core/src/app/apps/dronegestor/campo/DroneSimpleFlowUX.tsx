@@ -16,7 +16,7 @@ const STATUS_KEY="dronegestor:missionStatus:v4";
 const phases:Phase[]=[
   {number:1,label:"Ordem de serviço",detail:"Confira os dados da OS e do responsável.",views:["nova"]},
   {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["calda"]},
-  {number:3,label:"Preparação",detail:"Confira equipamento, calibração, checklist e SARPAS.",views:["estrategia","controle","calibracao","checklist","sarpas"]},
+  {number:3,label:"Preparação",detail:"Confira equipamento, checklist e situação SARPAS.",views:["estrategia","controle","checklist","sarpas"]},
   {number:4,label:"Aplicação",detail:"Registre a execução, cargas, área e ocorrências.",views:["execucao"]},
   {number:5,label:"Finalização",detail:"Confira os registros e o pacote da operação.",views:["relatorios"]}
 ];
@@ -77,10 +77,8 @@ function readReadiness():Readiness {
   if(settings.bloquearMargemPreventiva!==false&&mission.semAreaSensivel!==true&&mission.distanciaSensivel!=null&&mission.distanciaSensivel!==""&&Number(mission.distanciaSensivel)<Number(settings.margemPreventiva||90)) pending.push(`Distância abaixo do padrão interno de ${Number(settings.margemPreventiva||90)} m`);
   if(settings.insightsObrigatorios!==false&&!insight) pending.push("Orientação/insight obrigatório confirmado");
   if(settings.exigirConfirmacao!==false&&!risk) pending.push("Condições locais no checklist");
-  if(!completeBooleans(calibration)) pending.push("Calibração completa");
   if(!completeBooleans(checklist)) pending.push("Checklist pré-voo completo");
-  const sarpasOk=mission.sarpasConfirmado===true&&mission.sarpasSituacao==="autorizado"&&Boolean(String(mission.sarpasNumero||"").trim());
-  if(!sarpasOk) pending.push("Situação SARPAS conferida");
+  if(mission.sarpasSituacao==="negado") pending.push("SARPAS negado");
   if(localStorage.getItem("dronegestor:syncConflict:v4")) pending.push("Conflito de sincronização");
 
   const status=String(readJson(STATUS_KEY,"rascunho")||"rascunho");

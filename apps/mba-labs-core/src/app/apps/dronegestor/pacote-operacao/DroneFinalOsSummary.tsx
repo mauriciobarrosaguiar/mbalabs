@@ -72,8 +72,8 @@ export function DroneFinalOsSummary() {
   if (loading || !payload?.state || !summary.mission?.ordemServicoId) return null;
 
   const m = summary.mission, state = summary.state;
-  const sarpasStatus = String(sarpas?.status || m.sarpasSituacao || "");
-  const sarpasNumero = String(sarpas?.numero || m.sarpasNumero || "");
+  const sarpasStatus = String(sarpas?.status || "");
+  const sarpasNumero = String(sarpas?.numero || "");
   const docsCount = docs.length;
   const closed = summary.osStatus === "concluida";
   const pdfHref = `/api/dronegestor/pacote-operacao/pdf?osId=${encodeURIComponent(String(m.ordemServicoId))}`;
@@ -102,7 +102,7 @@ export function DroneFinalOsSummary() {
             <div className="mt-3 grid gap-2">{summary.products.length ? summary.products.map((p: AnyRecord, i: number) => <div key={`${p?.nome || "produto"}-${i}`} className="rounded-xl bg-emerald-50 px-3 py-2 text-sm"><strong>{p?.nome || `Produto ${i + 1}`}</strong><span className="ml-2 text-slate-600">{n(p?.dose, 2)} {p?.unidade || ""}</span></div>) : <p className="text-sm text-slate-500">Nenhum produto registrado.</p>}</div>
           </Card>
           <Card title="Segurança e ocorrências" icon={<ShieldCheck size={18}/>}>
-            <Line label="Calibração" value={yes(Object.values(state.calibration || {}).length > 0 && Object.values(state.calibration || {}).every(Boolean))}/><Line label="Checklist pré-voo" value={yes(Object.values(state.checklist || {}).length > 0 && Object.values(state.checklist || {}).every(Boolean))}/><Line label="Análise de risco" value={yes(state.riskAccepted === true)}/><Line label="GPS" value={Number.isFinite(Number(summary.weather?.latitude)) && Number.isFinite(Number(summary.weather?.longitude)) ? `${Number(summary.weather.latitude).toFixed(5)}, ${Number(summary.weather.longitude).toFixed(5)}` : "Pendente"}/><Line label="Ocorrências" value={String(summary.occurrences.length)}/>
+            <Line label="Checklist pré-voo" value={yes(Object.values(state.checklist || {}).length > 0 && Object.values(state.checklist || {}).every(Boolean))}/><Line label="Análise de risco" value={yes(state.riskAccepted === true)}/><Line label="GPS" value={Number.isFinite(Number(summary.weather?.latitude)) && Number.isFinite(Number(summary.weather?.longitude)) ? `${Number(summary.weather.latitude).toFixed(5)}, ${Number(summary.weather.longitude).toFixed(5)}` : "Pendente"}/><Line label="Ocorrências" value={String(summary.occurrences.length)}/>
           </Card>
         </div>
 
