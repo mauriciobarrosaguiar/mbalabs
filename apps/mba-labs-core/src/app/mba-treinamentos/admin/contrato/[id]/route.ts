@@ -15,7 +15,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const {db}=await requireTrainingAdmin();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida.",400);
-  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,payment_plan_version").eq("id",id).maybeSingle();
+  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,seat,payment_plan_version").eq("id",id).maybeSingle();
   if(ee)return fail("Consulta indisponível.",503);
   if(!e)return fail("Matrícula não localizada.",404);
   const [st,se]=await Promise.all([
@@ -102,11 +102,20 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("Curso livre de Pilotagem e Operação de Drones Agrícolas • "+t.total_hours+" horas.");
     boxes([{label:"Turma / período / município / aeronave",value:safe(t.title)+" | "+date(t.starts_on)+" a "+date(t.ends_on)+" | "+safe(t.city)+" | "+safe(t.aircraft_model||"a definir")}]);
     boxes([{label:"RA",value:String(s.ra).padStart(6,"0")},{label:"RM",value:String(e.rm).padStart(6,"0")}]);
-    boxes([{label:"Valor total (R$)",value:currency(e.agreed_price_cents)},{label:"Entrada incluída no total (R$)",value:e.entry_cents>0?currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+" em "+date(e.entry_due_on!):"Sem entrada"}]);
+    boxes([{label:"Valor total (R$)",value:currency(e.agreed_price_cents)},{label:"Entrada prevista no total (R$)",value:e.entry_cents>0?currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+" em "+date(e.entry_due_on!):"Sem entrada"}]);
+    if(e.seat==="cancelada")return fail("Matrícula cancelada.",422)
+    const {data:confirmed,error:readError}=await db.from("mba_training_receipts").select("amount,kind,method,paid_on,gross").eq("enrollment_id",id).is("reversed_by",null).order("paid_on").limit(1000)
+    if(readError||!confirmed||confirmed.length>=1000)return fail("Não foi possível conferir os recebimentos.",503)
+    const received=confirmed.reduce((sum,r)=>sum+r.amount,0)
+    const deposit=confirmed.filter(r=>r.kind==="entrada").reduce((sum,r)=>sum+r.amount,0)
     const balance=e.agreed_price_cents-e.entry_cents;
-    boxes([{label:"Saldo / forma de pagamento / parcelas",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
+    boxes([{label:"Plano originalmente acordado",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
     if(e.payment_method!=="cortesia"){
-      text("Saldo após entrada: "+currency(balance)+".");
+      text("A pré-matrícula integra o investimento total. A vaga depende de confirmação da pré-matrícula, quitação ou autorização administrativa. A reserva não implica retenção automática em caso de desistência.")
+      if(e.entry_cents>0)text(deposit>=e.entry_cents?"Pré-matrícula recebida: "+currency(deposit)+".":received===e.agreed_price_cents?"Investimento integralmente quitado.":"Pré-matrícula pendente. Valor registrado como entrada: "+currency(deposit)+".")
+      for(const r of confirmed)text("Pagamento confirmado em "+date(r.paid_on)+" via "+paymentLabel(r.method)+": "+currency(r.amount)+(r.gross>r.amount?" | Acréscimo: "+currency(r.gross-r.amount):"")+".")
+      text("Saldo devedor na emissão: "+currency(e.agreed_price_cents-received)+".",true)
+      text("Condições originais, descontados os pagamentos confirmados acima para fins de cobrança:")
       const parts=splitBalance(balance,e.payment_installments);
       if(!parts.length||!e.payment_due_on)throw new Error("Plano incompleto");
       if(e.payment_method==="cartao_credito"){
@@ -125,7 +134,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("4. Materiais, deslocamento e alimentação",true);
     text("Serão disponibilizados os recursos didáticos e a estrutura previstos na oferta. Transporte, hospedagem e alimentação somente integram o preço quando expressamente informados nas condições comerciais. Nenhuma cobrança adicional poderá ser imposta sem informação e concordância prévias.");
     text("5. Pagamento",true);
-    text("O contratante pagará o valor total, entrada, saldo e parcelas nas condições estabelecidas na cláusula 2. Em caso de atraso, incidirá multa moratória de 2% sobre a prestação vencida, quando legalmente aplicável. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
+    text("O contratante pagará o saldo devido, com a entrada incluída no total, nas condições estabelecidas na cláusula 2. Em caso de atraso, incidirá multa moratória de 2% sobre a prestação vencida, quando legalmente aplicável. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
     text("6. Frequência, avaliação e segurança",true);
     text("O aluno deverá participar dos blocos obrigatórios, respeitar as orientações do instrutor, utilizar os EPIs indicados e não operar sem autorização e supervisão. Atividades inseguras serão interrompidas. Ausências e reposições serão registradas. Nenhuma disposição exclui a responsabilidade legal das partes.");
     text("7. Certificação",true);

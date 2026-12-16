@@ -1,0 +1,49 @@
+"use server"
+import {redirect} from "next/navigation"
+import {requireOperator} from "./access"
+import {parsePayment} from "./payment-plan"
+import {parsePrice} from "./student-fields"
+import {phoneBR} from "./operations"
+export async function executeOperation(form:FormData){
+ const {db,userId,owner,admin,crm,finance}=await requireOperator()
+ const get=(k:string)=>String(form.get(k)??"").trim()
+ const op=get("op")
+ const tab=["lead","contact","convert"].includes(op)?"crm":op==="staff"?"equipe":"caixa"
+ const back="/mba-treinamentos/admin?tab="+tab+"&status="
+ let status="operacao-ok"
+ try{
+ if(!admin&&!(crm&&tab==="crm")&&!(finance&&["pay","clear","reverse"].includes(op)))throw Error()
+ const cents=(k:string)=>{const n=parsePrice(get(k));if(n===null)throw Error();return n}
+ let target=get("target")
+ const follow=get("follow")?new Date(get("follow")+"-03:00").toISOString():null
+ const notes=get("notes")
+ let d:Record<string,unknown>={notes}
+ if(op==="staff"){
+ const email=get("email").toLowerCase()
+ let account
+ for(let page=1;page<=100;page++){
+ const result=await db.auth.admin.listUsers({page,perPage:100})
+ if(result.error)throw Error()
+ account=result.data.users.find(u=>u.email?.toLowerCase()===email)
+ if(account||result.data.users.length<100)break
+ }
+ if(!account?.email_confirmed_at)throw Error("account")
+ target=account.id
+ const profile=get("profile")
+ d={email,name:get("name"),profile,enabled:form.has("enabled"),all:form.has("all"),rights:["crm","finance"].filter(k=>form.has(k))}
+ }else if(tab==="crm"){
+ d={notes,follow,offer:get("offer")?cents("offer"):null,terms:get("terms")}
+ if(op==="lead")Object.assign(d,{name:get("name"),phone:phoneBR(get("phone")),city:get("city"),uf:get("uf"),source:get("source"),course:get("course"),session:get("session")||null,email:get("email")||null,agent:admin&&get("agent")?get("agent"):userId})
+ else if(op==="contact")Object.assign(d,{stage:get("stage"),loss:get("loss")})
+ else d={...parsePayment(form),student:admin?get("student")||null:null,session:get("session")}
+ }else if(op==="pay"){
+ const amount=cents("amount")
+ d={notes,amount,gross:get("gross")?cents("gross"):amount,fee:get("fee")?cents("fee"):0,date:get("date"),method:get("method"),kind:get("kind"),reference:get("reference")}
+ }else if(op==="clear")d={receipt:get("receipt"),fee:cents("fee"),date:get("date")}
+ else if(op==="reverse")d={notes,receipt:get("receipt")}
+ else if(op==="cancel")d={notes,retain:cents("retain"),requested:get("requested"),penalty:cents("penalty")}
+ const {error}=await db.rpc("mba_training_command",{actor_id:userId,owner_id:owner,request_id:get("request"),op,target_id:target,d})
+ if(error)status=error.code==="23505"?"duplicado":error.message==="full"?"lotada":error.message==="existing_student"?"existente":"operacao-erro"
+ }catch(err){status=err instanceof Error&&err.message==="account"?"conta":"operacao-erro"}
+ redirect(back+status)
+}
