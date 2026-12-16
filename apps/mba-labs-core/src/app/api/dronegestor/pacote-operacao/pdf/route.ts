@@ -168,6 +168,8 @@ async function buildPdf(data: {
   finalizedAt: string;
 }) {
   const pdf = await PDFDocument.create();
+  pdf.setTitle("Agrovoo - Pacote da Operação");
+  pdf.setCreator("Agrovoo");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const w = new PdfWriter(pdf, font, bold);
@@ -240,6 +242,7 @@ async function buildPdf(data: {
     if (tanks.length > dailyRecords.length) w.row("Cargas históricas", String(tanks.length - dailyRecords.length));
   } else w.row("Cargas", String(tanks.length));
   w.row("Volume real", `${fmt(realVolume, 1)} L`);
+  if (real > 0 && realVolume > 0) w.row("Taxa de aplicação real", `${fmt(realVolume / real, 2)} L/ha`);
   w.row("Início", dt(state.startedAt || s.iniciadaEm));
   w.row("Término", dt(state.endedAt || state.concluidaNoDispositivoEm || s.finalizadaEm || data.finalizedAt));
   w.row("Ocorrências", String(occ.length || num(s.totalOcorrencias)));
@@ -304,7 +307,9 @@ async function buildPdf(data: {
     "SARPAS",
     sarpasStatus === "autorizado"
       ? `Autorizado - ${sarpasNumber || "referência não informada"}`
-      : sarpasStatus || "Pendente",
+      : sarpasStatus === "solicitado" ? "Solicitado - autorização não confirmada"
+        : sarpasStatus === "nao_solicitado" ? "Não solicitado - atenção"
+          : sarpasStatus.replaceAll("_", " ") || "Pendente",
   );
   w.row("Mapa / evidência", data.mapOk ? "Vinculado" : "Pendente");
   w.row("Documentos vinculados", String(data.docs.length));
@@ -313,15 +318,13 @@ async function buildPdf(data: {
     w.subtitle("Pendências");
     data.osData.pendenciasFechamento.forEach((p: any) => w.text(`- ${String(p)}`));
   }
-  w.subtitle("Arquivos e evidências");
+  if (data.docs.length) w.subtitle("Arquivos e evidências");
   if (data.docs.length)
     data.docs.forEach((d: any, i: number) =>
       w.text(`${i + 1}. ${text(d.nome, 180) || text(d.tipo, 100) || "Documento"}`),
     );
-  else w.text("Nenhum documento vinculado.");
-  if (data.mapOk) w.text("- Mapa/evidência do voo vinculado.");
-  if (sarpasStatus)
-    w.text(`- Registro SARPAS: ${sarpasStatus}${sarpasNumber ? ` - ${sarpasNumber}` : ""}.`);
+
+
 
   w.section("Registro");
   w.row("Aplicação finalizada/sincronizada", dt(data.finalizedAt));
@@ -371,7 +374,7 @@ class PdfWriter {
     this.y -= 30;
   }
   section(v: string) {
-    this.ensure(42);
+    this.ensure(36);
     this.y -= 5;
     this.page.drawText(v, {
       x: this.margin,
@@ -380,10 +383,10 @@ class PdfWriter {
       font: this.bold,
       color: rgb(0.06, 0.22, 0.18),
     });
-    this.y -= 22;
+    this.y -= 18;
   }
   subtitle(v: string) {
-    this.ensure(30);
+    this.ensure(25);
     this.page.drawText(v, {
       x: this.margin,
       y: this.y,
@@ -398,12 +401,12 @@ class PdfWriter {
     const offset = Math.max(155, Math.min(210, labelWidth + 14));
     const valueX = this.margin + offset;
     const available = this.width - this.margin - valueX;
-    this.ensure(30);
+    this.ensure(25);
     this.page.drawText(label + ":", {
       x: this.margin, y: this.y, size: 9.5, font: this.bold, color: rgb(0.3, 0.35, 0.33),
     });
     this.y = this.wrap(String(value || "Não informado"), valueX, this.y, 10, available);
-    this.y -= 3;
+    this.y -= 1;
   }
   text(v: string) {
     this.ensure(24);
@@ -435,7 +438,7 @@ class PdfWriter {
       this.ensure(15);
       cursor = this.y;
       this.page.drawText(value, { x, y: cursor, size, font: this.font, color });
-      cursor -= 13;
+      cursor -= 12;
     };
     for (const word of words) {
       const candidate = line ? line + " " + word : word;

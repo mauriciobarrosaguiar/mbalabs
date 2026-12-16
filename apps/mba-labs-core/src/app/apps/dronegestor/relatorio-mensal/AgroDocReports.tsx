@@ -35,7 +35,7 @@ export function AgroDocReports({ initialMonth }: { initialMonth?: string }) {
   const reviews=useAgroData<{month:string;items:Item[]}>("/api/dronegestor/conferencia?month="+month);
   const model=useAgroData<{model:{fileName:string;uploadedAt:string}|null}>("/api/dronegestor/relatorio-mensal/modelo-oficial");
   const profile=useAgroData<{profile:{operadorNome?:string;registroMapa?:string;rtNome?:string;processoSei?:string}}>("/api/dronegestor/perfil-operacional");
-  const monthData=monthData?.month===month ? reviews.data : null;
+  const monthData=reviews.data?.month===month ? reviews.data : null;
   const items=monthData?.items || [];
   const pending=items.filter(x=>x.review?.status!=="aprovado" || x.summary.produtos?.length!==1 || !x.review?.horasAplicacao);
   const pendingIds=new Set(pending.map(x=>x.id));
