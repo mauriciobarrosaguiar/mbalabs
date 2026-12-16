@@ -328,8 +328,7 @@ async function buildPdf(data: {
 
   w.section("Registro");
   w.row("Aplicação finalizada/sincronizada", dt(data.finalizedAt));
-  w.row("Pacote gerado em", dt(new Date().toISOString()));
-  w.note("Documento gerado automaticamente pelo Agrovoo com base nos dados salvos no servidor.");
+  w.note("Gerado pelo Agrovoo em " + dt(new Date().toISOString()) + " com base nos dados salvos no servidor.");
   return Buffer.from(await pdf.save({ useObjectStreams: false }));
 }
 
@@ -338,13 +337,13 @@ class PdfWriter {
   private y = 0;
   private readonly width = 595.28;
   private readonly height = 841.89;
-  private readonly margin = 36;
+  private readonly margin = 32;
   constructor(private pdf: PDFDocument, private font: PDFFont, private bold: PDFFont) {
     this.newPage();
   }
   private newPage() {
     this.page = this.pdf.addPage([this.width, this.height]);
-    this.y = this.height - 54;
+    this.y = this.height - 50;
     this.page.drawText("Agrovoo", {
       x: this.margin,
       y: this.height - 28,
@@ -371,10 +370,10 @@ class PdfWriter {
       font: this.bold,
       color: rgb(0.03, 0.25, 0.19),
     });
-    this.y -= 30;
+    this.y -= 25;
   }
   section(v: string) {
-    this.ensure(36);
+    this.ensure(31);
     this.y -= 5;
     this.page.drawText(v, {
       x: this.margin,
@@ -383,10 +382,10 @@ class PdfWriter {
       font: this.bold,
       color: rgb(0.06, 0.22, 0.18),
     });
-    this.y -= 18;
+    this.y -= 16;
   }
   subtitle(v: string) {
-    this.ensure(25);
+    this.ensure(22);
     this.page.drawText(v, {
       x: this.margin,
       y: this.y,
@@ -394,29 +393,29 @@ class PdfWriter {
       font: this.bold,
       color: rgb(0.12, 0.25, 0.21),
     });
-    this.y -= 17;
+    this.y -= 15;
   }
   row(label: string, value: string) {
     const labelWidth = this.bold.widthOfTextAtSize(label + ":", 9.5);
     const offset = Math.max(155, Math.min(210, labelWidth + 14));
     const valueX = this.margin + offset;
     const available = this.width - this.margin - valueX;
-    this.ensure(25);
+    this.ensure(22);
     this.page.drawText(label + ":", {
       x: this.margin, y: this.y, size: 9.5, font: this.bold, color: rgb(0.3, 0.35, 0.33),
     });
     this.y = this.wrap(String(value || "Não informado"), valueX, this.y, 10, available);
-    this.y -= 1;
+    this.y -= 0.5;
   }
   text(v: string) {
-    this.ensure(24);
+    this.ensure(20);
     this.y = this.wrap(v, this.margin, this.y, 10, this.width - this.margin * 2);
-    this.y -= 4;
+    this.y -= 2;
   }
   note(v: string) {
-    this.ensure(24);
+    this.ensure(20);
     this.y = this.wrap(v, this.margin, this.y, 8.5, this.width - this.margin * 2, rgb(0.42, 0.48, 0.46));
-    this.y -= 4;
+    this.y -= 2;
   }
   private wrap(
     v: string,
@@ -438,7 +437,7 @@ class PdfWriter {
       this.ensure(15);
       cursor = this.y;
       this.page.drawText(value, { x, y: cursor, size, font: this.font, color });
-      cursor -= 12;
+      cursor -= 11.5;
     };
     for (const word of words) {
       const candidate = line ? line + " " + word : word;
