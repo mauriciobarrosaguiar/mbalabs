@@ -79,7 +79,7 @@ export function DroneOperationNextStep(){
     if(release.ready)return openField("sarpas");
     if(!next)return void refresh(true);
     if(next.id==="pilot"){window.location.href="/apps/dronegestor/gestao";return}
-    if(next.id==="sarpas"){window.location.href=next.id==="sarpas"?sarpasDocs+(next.needsRecord?"#sarpas-card":"#upload-card"):`/apps/agrovoo/documentos?osId=${encodeURIComponent(local.osId)}`;return}
+    if(next.id==="sarpas"){window.location.href=next.id==="sarpas"?sarpasDocs+"#sarpas-card":`/apps/agrovoo/documentos?osId=${encodeURIComponent(local.osId)}`;return}
     openField(next.nextView||release.nextView||"nova");
   }
 
@@ -92,7 +92,7 @@ export function DroneOperationNextStep(){
     {expanded&&<div className="mt-3 grid gap-2">{release.items.map(item=><div key={item.id} className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs ${item.ok?"bg-emerald-50 text-emerald-950":"bg-amber-50 text-amber-950"}`}>{item.ok?<CheckCircle2 size={16} className="mt-0.5 shrink-0"/>:<TriangleAlert size={16} className="mt-0.5 shrink-0"/>}<div><strong className="block">{item.label}</strong><span className="mt-0.5 block whitespace-pre-line leading-5">{item.detail}</span></div></div>)}</div>}
 
     <button type="button" onClick={solve} disabled={loading} className={`mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-black text-white disabled:opacity-50 ${release.ready?"bg-emerald-700":"bg-amber-700"}`}>{loading?<><Loader2 size={18} className="animate-spin"/>Conferindo...</>:release.ready?<><PlaneTakeoff size={18}/>Ir para registro</>:<><RefreshCw size={18}/>{next?.id==="pilot"?"Definir piloto responsável":next?.id==="documents"?"Conferir produtos e doses":next?.id==="sarpas"?"Resolver SARPAS":next?.id==="gps"?"Registrar GPS":"Resolver agora"}</>}</button>
-    {sarpas&&<div className="mt-2 grid gap-2 sm:grid-cols-2"><a href="https://sarpas.decea.mil.br/" target="_blank" rel="noopener noreferrer" className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Abrir SARPAS oficial</a>{sarpas.needsRecord&&<a href={sarpasDocs+"#sarpas-card"} className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Registrar autorização</a>}{sarpas.needsAttachment&&<a href={sarpasDocs+"#upload-card"} className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Anexar comprovante SARPAS</a>}</div>}
+    {sarpas&&<div className="mt-2 grid gap-2 sm:grid-cols-2"><a href="https://sarpas.decea.mil.br/" target="_blank" rel="noopener noreferrer" className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Abrir SARPAS oficial</a><a href={sarpasDocs+"#sarpas-card"} className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Informar solicitação / anexar</a></div>}
     {notice&&<div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-950"><TriangleAlert size={16} className="mt-0.5 shrink-0"/>{notice}</div>}
   </div></section>;
 }

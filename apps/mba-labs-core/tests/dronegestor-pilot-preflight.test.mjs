@@ -6,6 +6,7 @@ import {qa} from "./helpers/dronegestor-pilot-preflight-fixture.mjs";
 const fixture=new URL("./helpers/dronegestor-pilot-preflight-fixture.mjs",import.meta.url).href;
 const hooks=registerHooks({resolve(specifier,context,next){if(["@/lib/core-data","@mba-labs/shared/supabase/server","@/lib/dronegestor-os-access"].includes(specifier))return {url:fixture,shortCircuit:true};if(specifier==="@/lib/dronegestor-role")return {url:new URL("../src/lib/dronegestor-role.ts",import.meta.url).href,shortCircuit:true};if(specifier==="next/server")return next("next/server.js",context);return next(specifier,context);}});
 const {POST}=await import("../src/app/api/dronegestor/preflight/route.ts");
+const {POST: saveSarpas}=await import("../src/app/api/dronegestor/sarpas/route.ts");
 hooks.deregister();
 const row=(acao,detalhes,empresa_id="company")=>({app_slug:"dronegestor",acao,empresa_id,detalhes:{ordemServicoId:"OS-QA",...detalhes}});
 const doc=(tipo,company)=>row("documento_operacao_v1",{tipo},company);
@@ -24,3 +25,28 @@ test("field and administrative closure retain separate document checks",()=>{con
 test("no calibration or SARPAS request does not block field recording",async()=>{qa.rows=[];const s=snapshot();s.calibration={ar:false,fluxometro:false,bomba:false};const p=await run(s);assert.equal(p.ready,true);assert.equal(p.items.find(i=>i.id==="sarpas").warningOnly,true);assert.ok(p.items.find(i=>i.id==="sarpas").detail.includes("não voe"));});
 test("explicit denial stays blocking",async()=>{qa.rows=[sarpas("negado","")];const p=await run();assert.equal(p.ready,false);assert.equal(p.nextId,"sarpas");assert.equal(p.items.find(i=>i.id==="sarpas").warningOnly,false);});
 test("product review converts concentration to dose per hectare",async()=>{const s=snapshot();s.mission.produtos=[{nome:"QA 2",dose:50,unidade:"mL/100L"}];const p=await run(s);assert.equal(p.items.find(i=>i.id==="documents").detail,"QA 2 — 5 mL/ha");});
+
+const pilot=()=>row("piloto_operacional_v1",{usuarioId:"pilot",ativo:true,permissoes:{executarOs:true,registrarSarpas:false}});
+async function quick(solicitou,extra={}){return saveSarpas({json:async()=>({ordemServicoId:"OS-QA",solicitou,...extra})});}
+test("pilot quick request has no required number, dates or attachment and does not authorize",async()=>{
+ qa.rows=[pilot()];const r=await quick(true,{status:"autorizado",numero:"SHOULD-NOT-USE"});
+ assert.equal(r.status,200);const data=await r.json();assert.equal(data.sarpas.status,"solicitado");assert.equal(data.sarpas.numero,"");
+ const p=await run();const item=p.items.find(i=>i.id==="sarpas");assert.equal(p.ready,true);assert.equal(item.ok,false);assert.match(item.detail,/Solicitação registrada/);
+});
+test("pilot records not requested with no attachment",async()=>{
+ qa.rows=[pilot()];const r=await quick(false);assert.equal(r.status,200);assert.equal((await r.json()).sarpas.status,"nao_solicitado");assert.equal((await run()).ready,true);
+});
+test("quick request keeps previous official authorization or denial intact",async()=>{
+ for(const status of ["negado","autorizado"]){qa.rows=[pilot(),sarpas(status,"QA-EXISTING")];const r=await quick(false);const p=await r.json();assert.equal(r.status,200);assert.equal(p.sarpas.status,status);assert.equal(p.sarpas.numero,"QA-EXISTING");assert.equal(qa.rows.length,2);}
+});
+test("request attachment is not considered an authorization attachment",async()=>{
+ qa.rows=[doc("sarpas_solicitacao"),sarpas()];const p=await run();const item=p.items.find(i=>i.id==="sarpas");assert.equal(item.ok,false);assert.equal(item.needsAttachment,true);assert.equal(p.ready,true);
+});
+test("inactive or unassigned users cannot submit the quick request",async()=>{
+ qa.rows=[];assert.equal((await quick(true)).status,403);qa.rows=[pilot()];assert.notEqual((await quick(true,{ordemServicoId:"OTHER-OS"})).status,200);
+});
+test("focused view offers optional capture and import, and no file gate on continue",()=>{
+ const source=readFileSync(new URL("../src/app/apps/dronegestor/documentos/DroneDocumentsCenter.tsx",import.meta.url),"utf8");
+ const quickView=source.slice(source.indexOf("const quickSection="),source.indexOf(" if(focusedSarpas)return"));
+ assert.match(quickView,/capture="environment"/);assert.match(quickView,/Importar foto ou PDF/);assert.match(quickView,/disabled=\{saving\} onClick=\{\(\)=>void saveQuick\(\)\}/);assert.doesNotMatch(quickView,/Número \/ referência|Validade|Observação/);
+});

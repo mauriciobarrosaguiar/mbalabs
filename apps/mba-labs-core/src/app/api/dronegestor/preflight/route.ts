@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
       sarpasStatus === "negado"
         ? "Solicitação negada. Não realize o voo."
         : sarpasStatus !== "autorizado"
-        ? "SARPAS pendente. É possível preparar ou registrar dados no Agrovoo; não voe sem autorização oficial."
+        ? (sarpasStatus === "solicitado" ? "Solicitação registrada. Autorização não confirmada. Não voe sem autorização oficial." : "SARPAS pendente. É possível preparar ou registrar dados no Agrovoo; não voe sem autorização oficial.")
         : !sarpasNumber
           ? "Informe o número/referência emitido no SARPAS."
           : !sarpasDoc
