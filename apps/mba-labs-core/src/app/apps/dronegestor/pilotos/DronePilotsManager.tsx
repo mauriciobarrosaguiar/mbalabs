@@ -78,7 +78,6 @@ const permissionLabels: Array<[keyof Permissions, string, string]> = [
   ["executarOs", "Executar OS", "Assumir e executar operações atribuídas."],
   ["editarParametros", "Editar parâmetros", "Alterar dados técnicos planejados da missão."],
   ["editarSeguranca", "Registrar segurança", "Preencher clima, risco e condição de campo."],
-  ["registrarSarpas", "Registrar SARPAS", "Informar a conferência/autorização SARPAS."],
   ["anexarEvidencias", "Enviar evidências", "Anexar mapa e evidências da operação."],
   ["finalizarOperacao", "Finalizar operação", "Concluir a execução após todas as validações."],
   ["verRelatorios", "Ver relatórios", "Consultar relatórios e histórico da empresa."],

@@ -15,7 +15,7 @@ const SARPAS_ACTION = "sarpas_operacao_v1";
 const CONFIG_ACTION = "configuracao_empresa_v1";
 
 type Context = { userId: string; empresaId: string | null; canManage: boolean };
-type Item = { id: string; label: string; ok: boolean; detail: string; nextView?: string; needsAttachment?: boolean; needsRecord?: boolean };
+type Item = { id: string; label: string; ok: boolean; detail: string; nextView?: string; needsAttachment?: boolean; needsRecord?: boolean; warningOnly?: boolean };
 const defaults = {
   insightsObrigatorios: true,
   margemPreventiva: 90,
@@ -195,34 +195,38 @@ export async function POST(request: NextRequest) {
     const riskOk = settings.exigirConfirmacao === false || snapshot.riskAccepted === true;
     const insightOk = settings.insightsObrigatorios === false || snapshot.insightAccepted === true;
     const safetyCore = Boolean(!marginBlocked && riskOk && insightOk);
-    const calibrationOk = allTrue(snapshot.calibration);
     const checklistOk = allTrue(snapshot.checklist);
-    const safetyOk = safetyCore && calibrationOk && checklistOk;
+    const safetyOk = safetyCore && checklistOk;
     const safetyDetail = marginBlocked
       ? "Distância registrada abaixo do padrão interno. Solicite revisão ao gestor/RT."
       : !insightOk
         ? "Confira a orientação técnica."
-        : !calibrationOk
-          ? "Faça a calibração."
-          : !checklistOk || !riskOk
-            ? "Complete o checklist pré-voo."
-            : "Calibração e checklist conferidos.";
-    const safetyNext = !insightOk ? "estrategia" : !calibrationOk ? "calibracao" : "checklist";
+        : !checklistOk || !riskOk
+          ? "Complete o checklist pré-voo."
+          : "Checklist conferido.";
+    const safetyNext = !insightOk ? "estrategia" : "checklist";
 
     const types = new Set(docs.map((item: any) => text(item.tipo, 80)));
-    const pulverizacao = (text(mission.tipoAtividade) || "pulverizacao") === "pulverizacao";
-    const documentsOk = !pulverizacao || types.has("receituario");
-    const documentsDetail = !documentsOk
-      ? "Falta o receituário desta pulverização."
-      : pulverizacao ? "Receituário conferido." : "Nenhum receituário exigido para esta atividade.";
+    const documentsOk = products.length > 0 && products.every((p: any) => text(p?.nome) && positive(p?.dose) && text(p?.unidade));
+    const documentsDetail = documentsOk
+      ? products.map((p: any) => {
+          const unidade = text(p.unidade);
+          const por100L = unidade.endsWith("/100L");
+          const doseHa = por100L ? num(p.dose) * num(mission.volume) / 100 : num(p.dose);
+          const unidadeHa = por100L ? unidade.replace("/100L", "/ha") : unidade;
+          return `${text(p.nome)} — ${new Intl.NumberFormat("pt-BR", {maximumFractionDigits: 6}).format(doseHa)} ${unidadeHa}`;
+        }).join("\n")
+      : "Confira os produtos e doses da OS.";
 
-    const sarpasStatus = text(sarpas.status);
+    const sarpasStatus = text(sarpas.status) || "nao_solicitado";
     const sarpasNumber = text(sarpas.numero);
     const sarpasDoc = types.has("sarpas_autorizacao");
     const sarpasOk = sarpasStatus === "autorizado" && Boolean(sarpasNumber) && sarpasDoc;
     const sarpasDetail =
-      sarpasStatus !== "autorizado"
-        ? "A autorização SARPAS ainda não está registrada como autorizada."
+      sarpasStatus === "negado"
+        ? "Solicitação negada. Não realize o voo."
+        : sarpasStatus !== "autorizado"
+        ? "SARPAS pendente. É possível preparar ou registrar dados no Agrovoo; não voe sem autorização oficial."
         : !sarpasNumber
           ? "Informe o número/referência emitido no SARPAS."
           : !sarpasDoc
@@ -260,12 +264,12 @@ export async function POST(request: NextRequest) {
         nextView: "nova",
       },
       { id: "safety", label: "Equipamento e checklist", ok: safetyOk, detail: safetyDetail, nextView: safetyNext },
-      { id: "documents", label: "Receituário", ok: documentsOk, detail: documentsDetail },
-      { id: "sarpas", label: "SARPAS", ok: sarpasOk, detail: sarpasDetail, needsAttachment: !sarpasDoc, needsRecord: sarpasStatus !== "autorizado" || !sarpasNumber },
+      { id: "documents", label: "Produtos e doses/ha", ok: documentsOk, detail: documentsDetail, nextView: "nova" },
+      { id: "sarpas", label: "SARPAS", ok: sarpasOk, detail: sarpasDetail, needsAttachment: !sarpasDoc, needsRecord: sarpasStatus !== "autorizado" || !sarpasNumber, warningOnly: !sarpasOk && sarpasStatus !== "negado" },
 
     ];
-    const ready = items.every((item) => item.ok);
-    const next = items.find((item) => !item.ok) || null;
+    const ready = items.every((item) => item.ok || item.warningOnly);
+    const next = items.find((item) => !item.ok && !item.warningOnly) || null;
     return NextResponse.json({
       ok: true,
       ready,

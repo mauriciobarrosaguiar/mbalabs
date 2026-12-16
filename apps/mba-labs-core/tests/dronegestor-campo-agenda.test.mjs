@@ -12,7 +12,7 @@ test("OS start checks the pilot's local climate confirmation instead of forcing 
   const route=source("app/api/dronegestor/cadastros/route.ts");
   assert.match(route,/objectValue\(snapshot.checklist\)\.clima !== true/);
   assert.doesNotMatch(route,/!mission\.climaCampoConfirmado/);
-  assert.match(route,/allTrue\(snapshot.calibration\)/);
+  assert.doesNotMatch(route,/allTrue\(snapshot.calibration\)/);
   assert.match(route,/allTrue\(snapshot.checklist\)/);
 });
 test("pilot order layout does not repeat the dashboard heading or permission banner",()=>{
@@ -35,7 +35,7 @@ test("Optional phone GPS and numeric distance do not block the field flow; physi
   assert.doesNotMatch(field,/&& gpsReady|&& sensitiveReady/);
   assert.match(start,/snapshot.checklist\).clima !== true/);
   assert.match(state,/!summary.checklistConcluido/);
-  assert.match(state,/!summary.sarpasConfirmado/);
+  assert.match(state,/sarpasServer.autorizado/);
   assert.match(state,/summary.areaSensivel.distanciaM !== null/);
   assert.match(pre,/mission.distanciaSensivel != null/);
 });

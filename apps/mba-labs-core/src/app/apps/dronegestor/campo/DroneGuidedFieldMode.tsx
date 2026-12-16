@@ -10,6 +10,7 @@ type Mission={
   ordemServicoId?:string;ordemServicoNumero?:string;clienteNome?:string;fazendaNome?:string;talhaoNome?:string;
   cultura?:string;alvo?:string;tipoAtividade?:string;area:number;drone?:string;registroAnac?:string;
   volume:number;tanque:number;produtos:Product[];
+  sarpasSituacao?:string;sarpasConfirmado?:boolean;sarpasComprovanteAnexado?:boolean;sarpasPendenteAoIniciar?:boolean;
 };
 type TankRecord={id:string;at:string;areaHa:number;volumeL:number;note?:string};
 type Occurrence={id:string;at:string;text:string;categoria?:string;observacao?:string;latitude?:number|null;longitude?:number|null};
@@ -112,10 +113,12 @@ export function DroneGuidedFieldMode({pilotName}:{pilotName:string}){
   return <div className="fixed inset-0 z-[90] overflow-y-auto bg-[#f4f8f1] text-slate-950">
     <div className="mx-auto min-h-screen w-full max-w-2xl pb-28">
       <header className="sticky top-0 z-20 border-b border-emerald-100 bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-3"><span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${paused?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-800"}`}>{paused?<Pause size={21}/>:<Play size={21}/>}</span><div className="min-w-0 flex-1"><span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">Modo Campo • {mission.ordemServicoNumero||"OS ativa"}</span><h1 className="truncate text-lg font-black">{paused?"Aplicação pausada":"Aplicação em andamento"}</h1></div><button onClick={leaveField} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600">Sair da tela</button></div>
+        <div className="flex items-center gap-3"><span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${paused?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-800"}`}>{paused?<Pause size={21}/>:<Play size={21}/>}</span><div className="min-w-0 flex-1"><span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">Modo Campo • {mission.ordemServicoNumero||"OS ativa"}</span><h1 className="truncate text-lg font-black">{paused?"Registro pausado":"Registro de campo"}</h1></div><button onClick={leaveField} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600">Sair da tela</button></div>
       </header>
 
       <div className="grid gap-4 p-3 sm:p-5">
+        {(!mission.sarpasConfirmado || !mission.sarpasComprovanteAnexado || mission.sarpasSituacao!=="autorizado")&&<section className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-amber-950"><div className="flex gap-2"><AlertTriangle size={20} className="shrink-0"/><div><strong className="text-sm">{mission.sarpasSituacao==="negado"?"SARPAS negado":"Atenção: SARPAS pendente"}</strong><p className="mt-1 text-xs">Registre apenas dados reais. Não decole sem autorização oficial quando exigida. <a className="font-bold underline" href="https://sarpas.decea.mil.br/" target="_blank" rel="noreferrer">Abrir SARPAS</a></p></div></div></section>}
+
         <div className={`flex items-start gap-3 rounded-2xl border p-3 ${online?"border-emerald-200 bg-emerald-50 text-emerald-950":"border-amber-300 bg-amber-50 text-amber-950"}`}>{online?<Wifi className="mt-0.5 shrink-0" size={18}/>:<CloudOff className="mt-0.5 shrink-0" size={18}/>}<div><strong className="text-sm">{online?"Conectado • dados salvos neste aparelho":"Sem internet • continue trabalhando"}</strong><p className="mt-0.5 text-xs leading-5">{online?"O Agrovoo mantém uma cópia local durante a aplicação.":"Área, cargas e ocorrências continuam sendo salvas no celular. A sincronização volta automaticamente quando houver sinal."}</p></div></div>
 
         <section className="rounded-[28px] bg-gradient-to-br from-emerald-950 to-emerald-700 p-5 text-white shadow-lg">

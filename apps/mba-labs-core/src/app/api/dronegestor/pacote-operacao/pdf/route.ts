@@ -256,10 +256,6 @@ async function buildPdf(data: {
 
   w.section("Segurança e rastreabilidade");
   w.row(
-    "Calibração",
-    Object.keys(calibration).length && Object.values(calibration).every(Boolean) ? "Concluída" : "Pendente",
-  );
-  w.row(
     "Checklist pré-voo",
     Object.keys(checklist).length && Object.values(checklist).every(Boolean) ? "Concluído" : "Pendente",
   );

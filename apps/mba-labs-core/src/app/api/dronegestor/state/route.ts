@@ -319,12 +319,7 @@ function validateFinalization(
     throw new Error("O protocolo/insight obrigatório da empresa não foi confirmado.");
   if (settings.exigirConfirmacao && !summary.riscoConfirmado)
     throw new Error("A análise de risco obrigatória não foi confirmada.");
-  if (!summary.calibracaoConcluida) throw new Error("Calibração incompleta.");
   if (!summary.checklistConcluido) throw new Error("Checklist pré-voo incompleto.");
-  if (!summary.sarpasConfirmado || summary.sarpasSituacao !== "autorizado")
-    throw new Error("A autorização SARPAS precisa estar conferida para esta aplicação agrícola.");
-  if (!summary.sarpasNumero)
-    throw new Error("Informe a referência SARPAS da operação autorizada.");
   if (!summary.iniciadaEm || !summary.finalizadaEm)
     throw new Error("Horários reais de início e término precisam estar registrados.");
   const start = Date.parse(summary.iniciadaEm);
@@ -355,7 +350,7 @@ async function validateServerPreflight(
   admin: any,
   current: ApiContext,
   osId: string,
-  tipoAtividade: string,
+  _tipoAtividade: string,
 ) {
   let sarpasQuery = admin
     .from("core_logs")
@@ -381,19 +376,12 @@ async function validateServerPreflight(
   if (docsResult.error) throw docsResult.error;
 
   const sarpas = sarpasResult.data?.detalhes ?? {};
-  if (textValue(sarpas.status) !== "autorizado" || !textValue(sarpas.numero))
-    throw new Error(
-      "A autorização SARPAS desta OS ainda não está registrada no servidor. Peça ao gestor/RT para conferir antes de concluir.",
-    );
+  const types = new Set((docsResult.data ?? []).map((row: any) => textValue(row?.detalhes?.tipo)));
+  const status = textValue(sarpas.status) || "nao_solicitado";
+  const numero = textValue(sarpas.numero);
+  const autorizado = status === "autorizado" && Boolean(numero);
+  return {status, numero, autorizado, comprovante: types.has("sarpas_autorizacao")};
 
-  const types = new Set(
-    (docsResult.data ?? []).map((row: any) => textValue(row?.detalhes?.tipo)),
-  );
-  // A certidão continua pendente no fechamento administrativo, sem impedir o registro de campo.
-  if ((tipoAtividade || "pulverizacao") === "pulverizacao" && !types.has("receituario"))
-    throw new Error("Falta o receituário vinculado a esta pulverização.");
-  if (!types.has("sarpas_autorizacao"))
-    throw new Error("Falta o comprovante da autorização SARPAS vinculado a esta OS.");
 }
 
 async function setFieldCompleted(
@@ -649,12 +637,17 @@ export async function POST(request: NextRequest) {
         403,
       );
 
-    await validateServerPreflight(
+    const sarpasServer = await validateServerPreflight(
       admin,
       current,
       summary.ordemServicoId,
       summary.tipoAtividade,
     );
+    // Registre fatos, não uma autorização presumida pelo dispositivo.
+    summary.sarpasSituacao = sarpasServer.status;
+    summary.sarpasNumero = sarpasServer.numero;
+    summary.sarpasConfirmado = sarpasServer.autorizado;
+    state.mission = {...objectValue(state.mission), sarpasSituacao: sarpasServer.status, sarpasNumero: sarpasServer.numero, sarpasConfirmado: sarpasServer.autorizado, sarpasComprovanteAnexado: sarpasServer.comprovante, sarpasPendenteAoIniciar: objectValue(osData.sarpasRegistroInicio).pendente === true};
 
     const { data: existing, error: existingError } = await scopeOwnState(admin.from("core_logs").select("id,detalhes,created_at"), current)
       .eq("app_slug", "dronegestor")

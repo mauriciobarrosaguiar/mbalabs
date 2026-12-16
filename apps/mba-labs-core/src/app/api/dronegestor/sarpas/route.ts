@@ -43,7 +43,7 @@ async function context(): Promise<{ current: Context | null; response: NextRespo
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };
@@ -84,9 +84,8 @@ async function canRegisterSarpas(admin: any, current: Context) {
   query = scopeDroneOsQuery(query, current);
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
-  // A permissão padrão de SARPAS é restrita ao gestor/RT. Se o piloto não tem
-  // cadastro operacional, não presumimos autorização para registrar uma liberação oficial.
-  return data?.detalhes?.permissoes?.registrarSarpas === true;
+  // O piloto ativo pode registrar o resultado oficial apenas na OS atribuída (requireDroneOsAccess).
+  return Boolean(data && data.detalhes?.permissoes?.executarOs !== false);
 }
 
 export async function GET(request: NextRequest) {
@@ -111,8 +110,15 @@ export async function GET(request: NextRequest) {
     query = scopeDroneOsQuery(query, current);
     const { data, error } = await query.maybeSingle();
     if (error) throw error;
+    let docsQuery = admin.from("core_logs").select("id")
+      .eq("app_slug", "dronegestor").eq("acao", "documento_operacao_v1")
+      .contains("detalhes", { ordemServicoId: osId, tipo: "sarpas_autorizacao" }).limit(1);
+    docsQuery = scopeDroneOsQuery(docsQuery, current);
+    const {data: docs, error: docsError} = await docsQuery;
+    if (docsError) throw docsError;
     return NextResponse.json({
       ok: true,
+      comprovanteAnexado: Boolean(docs?.length),
       sarpas: data
         ? {
             ...sanitize(data.detalhes),
@@ -144,7 +150,7 @@ export async function POST(request: NextRequest) {
         {
           ok: false,
           error:
-            "Para aplicação agrícola, o DroneGestor exige a autorização SARPAS registrada. As opções genéricas de dispensa/não aplicável foram removidas do fluxo.",
+            "O Agrovoo não presume dispensa. Registre apenas a situação real do SARPAS.",
         },
         { status: 400 },
       );
@@ -168,7 +174,7 @@ export async function POST(request: NextRequest) {
         {
           ok: false,
           error:
-            "Seu perfil não tem permissão para registrar SARPAS. Peça ao gestor/RT para registrar a situação desta OS.",
+            "Somente gestor/RT ou piloto operacional ativo da OS pode registrar SARPAS.",
         },
         { status: 403 },
       );

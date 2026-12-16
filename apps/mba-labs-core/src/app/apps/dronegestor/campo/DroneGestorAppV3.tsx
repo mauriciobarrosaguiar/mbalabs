@@ -29,14 +29,13 @@ import {
   TimerReset,
   Undo2,
   Wind,
-  Wrench
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { getDroneSyncConflict, resolveDroneSyncConflict, snapshotDroneLocalState } from "./DronePersistenceSync";
 
 type View = "inicio" | "nova" | "calda" | "estrategia" | "seguranca" | "controle" | "calibracao" | "checklist" | "sarpas" | "execucao" | "relatorios" | "config";
 type DoseUnit = "mL/ha" | "L/ha" | "g/ha" | "kg/ha" | "mL/100L" | "g/100L";
-type SarpasStatus = "" | "autorizado";
+type SarpasStatus = "" | "nao_solicitado" | "em_preparacao" | "solicitado" | "autorizado" | "negado";
 type MissionStatus = "parcial" | "rascunho" | "preparacao" | "em_execucao" | "pausada" | "pendente_sync" | "finalizada";
 
 type Product = { id: string; nome: string; dose: number; unidade: DoseUnit };
@@ -77,6 +76,8 @@ type Mission = {
   tempoBordaduraMin: number;
   sarpasNumero: string;
   sarpasSituacao: SarpasStatus;
+  sarpasComprovanteAnexado?: boolean;
+  sarpasPendenteAoIniciar?: boolean;
   sarpasConfirmado: boolean;
   ordemServicoId?: string;
   ordemServicoNumero?: string;
@@ -127,7 +128,7 @@ const blankMission: Mission = {
 const defaultSettings: CompanySettings = { insightsObrigatorios: true, margemPreventiva: 90, exigirConfirmacao: true, protocoloBordaduraCigarrinha: false, bloquearMargemPreventiva: true };
 const blankCalibration: CalibrationState = { ar: false, fluxometro: false, bomba: false };
 const blankChecklist: ChecklistState = { area: false, pessoasAnimais: false, obstaculos: false, drone: false, controle: false, pulverizacao: false, clima: false, documentos: false };
-const flow: View[] = ["nova", "calda", "estrategia", "controle", "calibracao", "checklist", "sarpas", "execucao", "relatorios"];
+const flow: View[] = ["nova", "calda", "estrategia", "controle", "checklist", "sarpas", "execucao", "relatorios"];
 
 function readRaw<T>(key: string, fallback: T): T { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; } }
 function n(value: unknown) { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : 0; }
@@ -233,6 +234,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
     setFinalSaved(isFinalized);
     const savedView = localStorage.getItem(KEYS.view) as View | null;
     if (savedView === "seguranca") setView("controle");
+    else if (savedView === "calibracao") setView("checklist");
     else if (savedView && ["inicio", ...flow, "config"].includes(savedView)) setView(savedView);
     setHydrated(true);
   }, []);
@@ -311,21 +313,19 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
   const missionReady = Boolean(mission.cultura.trim() && mission.alvo.trim() && mission.tipoAtividade && mission.drone.trim() && mission.registroAnac.trim() && mission.pontaModelo.trim() && mission.area > 0 && mission.volume > 0 && mission.tanque > 0 && mission.faixa > 0 && mission.velocidadeKmh > 0 && mission.alturaM > 0 && productsReady);
   const marginBlocked = Boolean(settings.bloquearMargemPreventiva && !mission.semAreaSensivel && mission.distanciaSensivel !== null && mission.distanciaSensivel < settings.margemPreventiva);
   const safetyReady = Boolean(!marginBlocked && (!settings.insightsObrigatorios || insightAccepted) && (!settings.exigirConfirmacao || riskAccepted));
-  const calibrationReady = calibration.ar && calibration.fluxometro && calibration.bomba;
   const checklistReady = Object.values(checklist).every(Boolean);
-  const sarpasReady = mission.sarpasConfirmado && mission.sarpasSituacao === "autorizado" && mission.sarpasNumero.trim().length > 0;
+  const sarpasReady = mission.sarpasConfirmado && mission.sarpasSituacao === "autorizado" && mission.sarpasNumero.trim().length > 0 && mission.sarpasComprovanteAnexado === true;
   const locked = operationStarted || ["pendente_sync", "finalizada"].includes(missionStatus);
-  const canStart = missionReady && safetyReady && calibrationReady && checklistReady && sarpasReady && !syncConflict && !["pendente_sync", "finalizada"].includes(missionStatus);
+  const canStart = missionReady && safetyReady && checklistReady && (operationStarted || mission.sarpasSituacao !== "negado") && !syncConflict && !["pendente_sync", "finalizada"].includes(missionStatus);
   const areaDone = mission.area > 0 && progressHa >= mission.area - 0.01;
 
   function flash(text: string) { setNotice(text); window.setTimeout(() => setNotice(""), 4200); }
-  function go(next: View) { setView(next === "seguranca" ? "controle" : next); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  function go(next: View) { setView(next === "seguranca" ? "controle" : next === "calibracao" ? "checklist" : next); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function resumeView(): View {
     if (["pendente_sync", "finalizada"].includes(missionStatus)) return "relatorios";
     if (operationStarted) return "execucao";
     if (!missionReady) return "nova";
     if (!insightAccepted && settings.insightsObrigatorios) return "estrategia";
-    if (!calibrationReady) return "calibracao";
     if (!checklistReady || !safetyReady) return "checklist";
     if (!sarpasReady) return "sarpas";
     return "sarpas";
@@ -335,8 +335,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
     if (target === "nova") return go("nova");
     if (["calda", "estrategia"].includes(target) && !missionReady) { flash("Complete os dados obrigatórios da missão primeiro."); return go("nova"); }
     if (target === "seguranca") target = "controle";
-    if (["controle", "calibracao"].includes(target) && (!missionReady || (settings.insightsObrigatorios && !insightAccepted))) { flash("Conclua os dados e a orientação técnica."); return go(resumeView()); }
-    if (target === "checklist" && !calibrationReady) { flash("Conclua a calibração antes do checklist."); return go("calibracao"); }
+    if (["controle", "checklist", "calibracao"].includes(target) && (!missionReady || (settings.insightsObrigatorios && !insightAccepted))) { flash("Conclua os dados e a orientação técnica."); return go(resumeView()); }
     if (target === "sarpas" && (!checklistReady || !safetyReady)) { flash("Conclua o checklist antes do SARPAS."); return go(resumeView()); }
     if (target === "execucao" && !operationStarted) { flash("Inicie a operação pela etapa SARPAS."); return go("sarpas"); }
     go(target);
@@ -351,7 +350,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
   }
   function invalidateCore() {
     setInsightAccepted(false); setRiskAccepted(false); setCalibration(blankCalibration); setChecklist(blankChecklist);
-    setMission((current) => ({ ...current, sarpasConfirmado: false, sarpasSituacao: "", sarpasNumero: "" }));
+    setMission((current) => ({ ...current, sarpasConfirmado: false, sarpasSituacao: "", sarpasNumero: "", sarpasComprovanteAnexado: false }));
   }
   function updateMission<K extends keyof Mission>(key: K, value: Mission[K]) {
     if (locked) return flash("Esta missão está bloqueada. Operações em execução, pendentes ou finalizadas não podem ter parâmetros alterados.");
@@ -361,7 +360,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
       const next = { ...current, [key]: value } as Mission;
       if (key === "semAreaSensivel" && value === true) next.distanciaSensivel = null;
       if (safetyKeys.includes(key)) { next.climaCampoConfirmado = false; next.climaCampoMedidoEm = ""; }
-      if (coreKeys.includes(key)) { next.sarpasConfirmado = false; next.sarpasSituacao = ""; next.sarpasNumero = ""; }
+      if (coreKeys.includes(key)) { next.sarpasConfirmado = false; next.sarpasSituacao = ""; next.sarpasNumero = ""; next.sarpasComprovanteAnexado = false; }
       return next;
     });
     if (coreKeys.includes(key)) { setInsightAccepted(false); setRiskAccepted(false); setCalibration(blankCalibration); setChecklist(blankChecklist); }
@@ -369,7 +368,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
   }
   function updateProduct(id: string, patch: Partial<Product>) {
     if (locked) return flash("Produtos não podem ser alterados nesta fase da missão.");
-    setMission((current) => ({ ...current, produtos: current.produtos.map((p) => p.id === id ? { ...p, ...patch } : p), sarpasConfirmado: false, sarpasSituacao: "", sarpasNumero: "" }));
+    setMission((current) => ({ ...current, produtos: current.produtos.map((p) => p.id === id ? { ...p, ...patch } : p), sarpasConfirmado: false, sarpasSituacao: "", sarpasNumero: "", sarpasComprovanteAnexado: false }));
     setInsightAccepted(false); setRiskAccepted(false); setCalibration(blankCalibration); setChecklist(blankChecklist);
   }
   function addProduct() { if (locked) return; setMission((current) => ({ ...current, produtos: [...current.produtos, { id: createId("produto"), nome: "", dose: 0, unidade: "mL/ha" }] })); invalidateCore(); }
@@ -398,6 +397,8 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
     const response = await fetch("/api/dronegestor/cadastros", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "os", entityId: mission.ordemServicoId, data: { status }, preflightSnapshot }), cache: "no-store" });
     const payload = await response.json().catch(() => null);
     if (!response.ok) throw new Error(payload?.error || "Não foi possível atualizar a OS.");
+    const registro = payload?.item?.data?.sarpasRegistroInicio;
+    if (status === "em_execucao" && registro) setMission(current => ({...current, sarpasPendenteAoIniciar: registro.pendente === true, sarpasSituacao: registro.status as SarpasStatus, sarpasNumero: registro.referencia || "", sarpasConfirmado: registro.status === "autorizado" && Boolean(registro.referencia), sarpasComprovanteAnexado: registro.comprovante === true}));
     return true;
   }
 
@@ -569,13 +570,12 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
         {view === "estrategia" && <><div className="grid grid-cols-2 gap-3"><Metric icon={<Sprout/>} label="Cultura" value={mission.cultura}/><Metric icon={<Target/>} label="Alvo" value={mission.alvo}/></div><Metric icon={<Droplets/>} label="Gota" value={protocol.gota}/><Metric icon={<Route/>} label="Estratégia" value={protocol.strategy}/><Metric icon={<TimerReset/>} label="Janela" value={protocol.janela}/><Info>{protocol.note}</Info><CheckRow checked={insightAccepted} disabled={locked} onChange={setInsightAccepted} title={settings.insightsObrigatorios?"Confirmação obrigatória":"Confirmar leitura"} detail="Li a orientação e vou conferir produto, bula, receita e protocolo técnico."/><Primary disabled={settings.insightsObrigatorios&&!insightAccepted} onClick={()=>guarded("controle")}>Continuar <ChevronRight size={18}/></Primary></>}
 
 
-        {view === "controle" && <><Warning>Parâmetros calculados — ainda não liberados para voo. Faltam calibração, checklist e SARPAS.</Warning><div className="grid grid-cols-2 gap-3"><Metric icon={<Gauge/>} label="Velocidade" value={`${fmt(calc.speedMs,1)} m/s`} detail={`${fmt(mission.velocidadeKmh,1)} km/h`}/><Metric icon={<Droplets/>} label="Volume" value={`${fmt(mission.volume,1)} L/ha`}/><Metric icon={<Route/>} label="Faixa" value={`${fmt(mission.faixa,1)} m`}/><Metric icon={<Sparkles/>} label="Vazão" value={`${fmt(calc.flowLMin,2)} L/min`}/><Metric icon={<Gauge/>} label="Capacidade teórica" value={`${fmt(calc.haH,1)} ha/h`}/><Metric icon={<TimerReset/>} label="Tempo estimado" value={duration(calc.estimatedHours)}/></div><Primary onClick={()=>go("calibracao")}>Ir para calibração <ChevronRight size={18}/></Primary></>}
+        {view === "controle" && <><Warning>Confira os parâmetros antes da aplicação. Autorização de voo é externa.</Warning><div className="grid grid-cols-2 gap-3"><Metric icon={<Gauge/>} label="Velocidade" value={`${fmt(calc.speedMs,1)} m/s`} detail={`${fmt(mission.velocidadeKmh,1)} km/h`}/><Metric icon={<Droplets/>} label="Volume" value={`${fmt(mission.volume,1)} L/ha`}/><Metric icon={<Route/>} label="Faixa" value={`${fmt(mission.faixa,1)} m`}/><Metric icon={<Sparkles/>} label="Vazão" value={`${fmt(calc.flowLMin,2)} L/min`}/><Metric icon={<Gauge/>} label="Capacidade teórica" value={`${fmt(calc.haH,1)} ha/h`}/><Metric icon={<TimerReset/>} label="Tempo estimado" value={duration(calc.estimatedHours)}/></div><Primary onClick={()=>go("checklist")}>Ir para checklist <ChevronRight size={18}/></Primary></>}
 
-        {view === "calibracao" && <><Title icon={<Wrench/>} title="Calibração" text="Sequência obrigatória: eliminar ar → fluxômetro → bomba."/><Task index="1" title="Eliminar o ar do sistema" detail="Faça a liberação de ar antes das demais calibrações." checked={calibration.ar} disabled={locked} onChange={(v)=>setCalibration({ar:v,fluxometro:v?calibration.fluxometro:false,bomba:v?calibration.bomba:false})}/><Task index="2" title="Calibrar o fluxômetro" detail="Só após eliminar o ar." checked={calibration.fluxometro} disabled={locked||!calibration.ar} onChange={(v)=>setCalibration({...calibration,fluxometro:v,bomba:v?calibration.bomba:false})}/><Task index="3" title="Calibrar a bomba" detail="Última etapa da sequência." checked={calibration.bomba} disabled={locked||!calibration.fluxometro} onChange={(v)=>setCalibration({...calibration,bomba:v})}/><Primary disabled={!calibrationReady} onClick={()=>go("checklist")}>Ir para checklist <ChevronRight size={18}/></Primary></>}
 
-        {view === "checklist" && <><Title icon={<ClipboardCheck/>} title="Checklist pré-voo" text={`${Object.values(checklist).filter(Boolean).length} de 8 itens confirmados.`}/>{([ ["area","Área e decolagem","Área e ponto de decolagem conferidos."], ["pessoasAnimais","Pessoas e animais","Sem pessoas ou animais expostos."], ["obstaculos","Obstáculos e rede elétrica","Árvores, postes, fios, água e áreas sensíveis conferidos."], ["drone","Drone","Estrutura, motores, hélices, sensores e trem de pouso conferidos."], ["controle","Controle e navegação","Controle, bateria, missão, mapa e conexão conferidos."], ["pulverizacao","Pulverização","Tanque, mangueiras, filtros, atomizadores/bicos, bomba e fluxômetro conferidos."], ["clima","Condições locais e análise de risco","Confira clima, distâncias aplicáveis e riscos; mantenha os registros exigidos fora do app quando necessário."], ["documentos","Documentos","Receita/protocolo e documentos/autorizações aplicáveis conferidos."] ] as Array<[keyof ChecklistState,string,string]>).map(([key,t,d],i)=><Task key={key} index={String(i+1)} title={t} detail={d} checked={checklist[key]&&(key!=="clima"||!settings.exigirConfirmacao||riskAccepted)} disabled={locked} onChange={(v)=>{setChecklist({...checklist,[key]:v});if(key==="clima")setRiskAccepted(v);}}/>)}{marginBlocked&&<Warning>Distância já registrada abaixo do padrão da empresa. Solicite revisão ao gestor/RT antes do voo.</Warning>}<Primary disabled={!checklistReady||!safetyReady} onClick={()=>go("sarpas")}>Ir para SARPAS <ChevronRight size={18}/></Primary></>}
+        {view === "checklist" && <><Title icon={<ClipboardCheck/>} title="Checklist pré-voo" text={`${Object.values(checklist).filter(Boolean).length} de 8 itens confirmados.`}/>{([ ["area","Área e decolagem","Área e ponto de decolagem conferidos."], ["pessoasAnimais","Pessoas e animais","Sem pessoas ou animais expostos."], ["obstaculos","Obstáculos e rede elétrica","Árvores, postes, fios, água e áreas sensíveis conferidos."], ["drone","Drone","Estrutura, motores, hélices, sensores e trem de pouso conferidos."], ["controle","Controle e navegação","Controle, bateria, missão, mapa e conexão conferidos."], ["pulverizacao","Pulverização","Tanque, mangueiras, filtros, atomizadores/bicos, bomba e fluxômetro conferidos; equipamento preparado conforme fabricante."], ["clima","Condições locais e análise de risco","Confira clima, distâncias aplicáveis e riscos; mantenha os registros exigidos fora do app quando necessário."], ["documentos","Documentos","Confira receita/protocolo e documentos aplicáveis. SARPAS tem registro próprio."] ] as Array<[keyof ChecklistState,string,string]>).map(([key,t,d],i)=><Task key={key} index={String(i+1)} title={t} detail={d} checked={checklist[key]&&(key!=="clima"||!settings.exigirConfirmacao||riskAccepted)} disabled={locked} onChange={(v)=>{setChecklist({...checklist,[key]:v});if(key==="clima")setRiskAccepted(v);}}/>)}{marginBlocked&&<Warning>Distância já registrada abaixo do padrão da empresa. Solicite revisão ao gestor/RT antes do voo.</Warning>}<Primary disabled={!checklistReady||!safetyReady} onClick={()=>go("sarpas")}>Ir para SARPAS <ChevronRight size={18}/></Primary></>}
 
-        {view === "sarpas" && <><Title icon={<ShieldCheck/>} title="SARPAS" text="A consulta e a autorização acontecem no sistema oficial. Aqui, o Agrovoo apenas lê o registro salvo nesta OS."/><div className={`rounded-2xl border p-4 ${sarpasReady?"border-emerald-200 bg-emerald-50 text-emerald-950":"border-amber-200 bg-amber-50 text-amber-950"}`}><strong className="block">{sarpasReady?"SARPAS autorizado":"SARPAS ainda não autorizado"}</strong><p className="mt-1 text-sm">{sarpasReady?`Referência registrada: ${mission.sarpasNumero}`:"Registre a situação e anexe o comprovante correto antes de iniciar."}</p></div>{!sarpasReady&&<a className="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-700 px-4 font-black text-white no-underline" href={`/apps/agrovoo/documentos?osId=${encodeURIComponent(mission.ordemServicoId||"")}&documento=sarpas_autorizacao#sarpas-card`}>Registrar e anexar autorização</a>}<a href="https://sarpas.decea.mil.br/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 px-3 text-sm font-bold text-emerald-800">Abrir SARPAS oficial</a><Warning>O Agrovoo não envia nem aprova solicitações SARPAS automaticamente.</Warning><Primary disabled={!canStart} onClick={()=>void startOperation()}><Play size={18}/> Iniciar operação</Primary>{!canStart&&<p className="text-center text-xs font-semibold text-amber-700">Confira as pendências indicadas acima.</p>}</>}
+        {view === "sarpas" && <><Title icon={<ShieldCheck/>} title="SARPAS" text="A consulta e a autorização acontecem no sistema oficial. O piloto pode registrar o resultado oficial e anexar o comprovante nesta OS."/><div className={`rounded-2xl border p-4 ${sarpasReady?"border-emerald-200 bg-emerald-50 text-emerald-950":"border-amber-200 bg-amber-50 text-amber-950"}`}><strong className="block">{sarpasReady?"SARPAS registrado":mission.sarpasSituacao==="negado"?"SARPAS negado":"Atenção: SARPAS pendente"}</strong><p className="mt-1 text-sm">{sarpasReady?`Referência registrada: ${mission.sarpasNumero}`:"O registro no app pode prosseguir com pendência. Não decole sem autorização oficial quando exigida."}</p></div>{!sarpasReady&&<a className="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-700 px-4 font-black text-white no-underline" href={`/apps/agrovoo/documentos?osId=${encodeURIComponent(mission.ordemServicoId||"")}&documento=sarpas_autorizacao#sarpas-card`}>Registrar e anexar autorização</a>}<a href="https://sarpas.decea.mil.br/" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-emerald-300 px-3 text-sm font-bold text-emerald-800">Abrir SARPAS oficial</a><Warning>O Agrovoo não envia nem aprova solicitações SARPAS automaticamente.</Warning><Primary disabled={!canStart} onClick={()=>void startOperation()}><Play size={18}/> {sarpasReady?"Registrar operação":"Registrar com SARPAS pendente"}</Primary>{!canStart&&<p className="text-center text-xs font-semibold text-amber-700">Confira as pendências indicadas acima.</p>}</>}
 
         {view === "execucao" && <><div className="rounded-3xl bg-gradient-to-br from-emerald-950 to-emerald-700 p-5 text-white"><span className="text-xs font-black uppercase tracking-wider">{paused?"Operação pausada":"Aplicação em andamento"}</span><h2 className="mt-1 text-xl font-black">{mission.cultura} • {mission.alvo}</h2><div className="mt-4 flex items-end justify-between"><strong className="text-4xl">{fmt(mission.area>0?Math.min(100,progressHa/mission.area*100):0,0)}%</strong><span className="text-sm">{fmt(progressHa,2)} de {fmt(mission.area,2)} ha</span></div><div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full bg-white" style={{width:`${mission.area>0?Math.min(100,progressHa/mission.area*100):0}%`}}/></div></div><div className="grid grid-cols-2 gap-3"><Metric icon={<RotateCcw/>} label="Abastecimentos reais" value={`${tankRecords.length}`}/><Metric icon={<Droplets/>} label="Calda real registrada" value={`${fmt(calc.actualVolume,1)} L`}/><Metric icon={<Map/>} label="Área restante" value={`${fmt(Math.max(0,mission.area-progressHa),2)} ha`}/><Metric icon={<AlertTriangle/>} label="Ocorrências" value={`${occurrences.length}`}/></div><div className="rounded-2xl border border-slate-200 p-4"><strong className="text-sm">Registrar abastecimento concluído</strong><p className="mt-1 text-xs text-slate-500">Informe o que realmente foi executado; o sistema não soma hectares teoricamente.</p><div className="mt-3 grid grid-cols-2 gap-2"><input disabled={paused||areaDone} className="min-h-11 rounded-xl border border-slate-200 px-3" type="number" step="any" placeholder="Área real (ha)" value={tankArea} onChange={(e)=>setTankArea(e.target.value)}/><input disabled={paused||areaDone} className="min-h-11 rounded-xl border border-slate-200 px-3" type="number" step="any" placeholder="Volume usado (L)" value={tankVolume} onChange={(e)=>setTankVolume(e.target.value)}/></div><div className="mt-2 grid grid-cols-2 gap-2"><button disabled={paused||areaDone} className="min-h-11 rounded-xl bg-emerald-600 px-3 font-black text-white disabled:opacity-40" onClick={registerTank}><Check className="mr-1 inline" size={17}/>Registrar</button><button disabled={paused||!tankRecords.length} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 font-black text-slate-700 disabled:opacity-40" onClick={undoLastTank}><Undo2 className="mr-1 inline" size={17}/>Desfazer último</button></div></div><div className="grid grid-cols-2 gap-3"><button className="min-h-12 rounded-xl border border-slate-200 bg-white font-black text-slate-800" onClick={togglePause}>{paused?<><Play className="mr-2 inline" size={18}/>Retomar</>:<><Pause className="mr-2 inline" size={18}/>Pausar</>}</button><button className="min-h-12 rounded-xl border border-amber-200 bg-amber-50 font-black text-amber-900" onClick={addOccurrence}><AlertTriangle className="mr-2 inline" size={18}/>Ocorrência</button></div>{areaDone?<Info>100% da área planejada foi atingida pelos registros reais. Confira volumes, ocorrências e conclua.</Info>:<Warning>A conclusão permanece bloqueada até a soma das áreas realmente registradas atingir 100%.</Warning>}<Primary disabled={!areaDone||!canStart||savingFinal||finalSaved} onClick={()=>void finalizeOperation()}>{savingFinal?"Salvando...":finalSaved?"Operação salva":"Concluir e salvar no histórico"}</Primary></>}
 
