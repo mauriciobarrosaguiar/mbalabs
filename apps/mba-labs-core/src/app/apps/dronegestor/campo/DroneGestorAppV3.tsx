@@ -551,6 +551,8 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
   const title: Record<View, string> = { inicio: "Modo campo", nova: "Dados da aplicação", calda: "Cálculo de calda", estrategia: "Estratégia e insight", seguranca: "Mapa e segurança", controle: "Parâmetros do controle", calibracao: "Calibração", checklist: "Checklist pré-voo", sarpas: "SARPAS", execucao: "Operação em andamento", relatorios: "Dados e relatórios", config: "Configurações da empresa" };
   const activeMission = mission.area > 0 && !["finalizada", "pendente_sync"].includes(missionStatus);
 
+  const preparation = flow.slice(0,flow.indexOf("execucao"));
+  const stage = preparation.indexOf(view);
   if (!hydrated) return <main className="min-h-screen bg-emerald-950 grid place-items-center text-emerald-100"><div className="rounded-2xl border border-emerald-700 bg-emerald-900/70 px-5 py-4 font-bold">Carregando Agrovoo...</div></main>;
 
   return <main className="agro-field-workspace agro-field-v2 min-h-screen bg-slate-50 px-3 py-4 sm:px-5 sm:py-7">
@@ -561,6 +563,10 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
         <button className="grid size-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-700" onClick={() => { if (locked) return flash("Configurações ficam bloqueadas durante/após a execução desta missão."); setReturnView(view); go("config"); }} aria-label="Configurações"><Settings2 size={20}/></button>
       </header>
 
+      {!canManage && stage>=0 && <div className="grid gap-2 px-4 pt-3">
+        <p className="break-words text-sm font-bold text-emerald-800" aria-live="polite">Preparação · {stage+1} de {preparation.length} · {mission.ordemServicoNumero || mission.fazendaNome}</p>
+        <div className="flex gap-1" aria-hidden>{preparation.map((name,i)=><span key={name} className={"h-1.5 flex-1 rounded-full "+(i<=stage?"bg-emerald-700":"bg-slate-100")}/>)}</div>
+      </div>}
       {syncConflict && <div className="mx-4 mt-4 rounded-2xl border border-red-300 bg-red-50 p-4 text-sm text-red-950"><div className="flex gap-2"><CloudAlert size={20}/><div><strong>Conflito de registros</strong><p className="mt-1">As duas cópias têm alterações. Confira antes de escolher. Uma cópia de segurança ficará neste aparelho.</p></div></div><div className="mt-3 grid grid-cols-2 gap-2"><button className="rounded-xl border border-red-200 bg-white px-3 py-2 font-black" onClick={() => resolveConflict("cloud")}>Usar nuvem</button><button className="rounded-xl bg-red-700 px-3 py-2 font-black text-white" onClick={() => resolveConflict("local")}>Usar aparelho</button></div></div>}
       {pendingCount > 0 && <div className="mx-4 mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">{pendingCount} conclusão(ões) protegida(s) aguardando sincronização.</div>}
       {notice && <div className="mx-4 mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">{notice}</div>}
