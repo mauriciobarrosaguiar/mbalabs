@@ -123,3 +123,14 @@ export function leadPriority(l:LeadTiming,now:number,today:string){
  return 3;
 }
 export const leadPriorityLabel=(n:number)=>["Retorno atrasado","Retorno hoje","Primeiro contato","Negociação ativa","Encerrado"][n]??"";
+
+/** A máscara limita a entrada nacional, mas aceita colagem com +55. */
+export function formatPhoneBR(value:string) {
+ let d=value.replace(/\D/g,"");
+ if(d.length>11&&d.startsWith("55"))d=d.slice(2);
+ d=d.slice(0,11);
+ if(!d)return "";
+ if(d.length<=2)return "("+d;
+ const local=d.slice(2),split=local.length>8?5:4;
+ return "("+d.slice(0,2)+") "+local.slice(0,split)+(local.length>split?"-"+local.slice(split):"");
+}

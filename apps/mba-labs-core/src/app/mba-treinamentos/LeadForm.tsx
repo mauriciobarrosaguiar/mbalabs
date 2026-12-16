@@ -5,9 +5,10 @@ import {ArrowRight,MessageCircle} from "lucide-react";
 import {contactUrl} from "./contact";
 import {captureLead} from "./capture-lead";
 import {UFS} from "./admin/student-fields";
+import {formatPhoneBR} from "./admin/operations";
 import styles from "./landing.module.css";
 export default function LeadForm(){
- const running=useRef(false);const [pending,setPending]=useState(false),[error,setError]=useState("");
+ const running=useRef(false);const [phone,setPhone]=useState("");const [pending,setPending]=useState(false),[error,setError]=useState("");
  async function send(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(running.current)return;
   const data=new FormData(e.currentTarget);running.current=true;setPending(true);setError("");
@@ -18,7 +19,7 @@ export default function LeadForm(){
  }
  return <form className={styles.leadForm} onSubmit={send}><div><p className={styles.label}>FALE COM A MBA</p><h3>Tenho interesse</h3><p>Preencha os dados para iniciar uma conversa.</p></div>
  <label>Seu nome<input name="name" autoComplete="name" placeholder="Nome completo" required minLength={2} maxLength={150}/></label>
- <label>WhatsApp com DDD<input name="phone" type="tel" autoComplete="tel" placeholder="(63) 99999-9999" required maxLength={22}/></label>
+ <label>WhatsApp com DDD<input name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="(63) 99999-9999" required maxLength={18} value={phone} onChange={e=>setPhone(formatPhoneBR(e.target.value))}/></label>
  <label>Município<input name="city" autoComplete="address-level2" placeholder="Ex.: Palmas" required minLength={2} maxLength={100}/></label>
  <label>UF<select name="uf" defaultValue="TO" required>{UFS.map(v=><option key={v}>{v}</option>)}</select></label>
  <label>Curso de interesse<select name="course" required defaultValue="Piloto de drone agrícola">{["Piloto de drone agrícola","Piloto de drone agrícola + CAAR","Treinamento corporativo"].map(v=><option key={v}>{v}</option>)}</select></label>

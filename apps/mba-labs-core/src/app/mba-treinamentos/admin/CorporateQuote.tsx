@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {listCorporateQuotes,readCorporateQuote,readCorporateQuotePdf,saveCorporateQuote} from "./corporate-history-actions";
 import {quoteReference,quoteSnapshotSchema,type QuoteSnapshot,type QuoteSummary} from "./corporate-history-model";
 import {money} from "./payment-plan";
+import {mask} from "./operations";
 import {corporateSavings,individualCashPrice} from "./corporate-savings";
 import styles from "./admin.module.css";
 import quoteStyles from "./corporate.module.css";
@@ -13,6 +14,10 @@ const plans:Plan[]=["4","6","8","10"];
 const defaultOptions=[{n:1,bps:549},{n:3,bps:1199},{n:6,bps:1399},{n:12,bps:1829}];
 const cents=(s:string)=>Math.min(100000000,Math.max(0,Math.round((Number(s)||0)*100)));
 const priceText=(v:number)=>(v/100).toFixed(2);
+// Estado e snapshots continuam em reais decimais canônicos; só a interface usa centavos progressivos.
+function QuoteMoneyInput({value,onChange,onBlur,placeholder}:{value:string;onChange:(v:string)=>void;onBlur?:()=>void;placeholder?:string}){
+ return <input inputMode="numeric" value={value===""?"":mask(String(cents(value)))} onChange={e=>onChange(mask(e.target.value).replace(",","."))} onBlur={onBlur} onFocus={e=>e.currentTarget.select()} onClick={e=>e.currentTarget.select()} placeholder={placeholder??"0,00"}/>;
+}
 function installments(total:number,n:number){
  const low=Math.floor(total/n),rest=total%n;
  if(!rest)return n+"x de "+money(low);
@@ -160,11 +165,11 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
     <label>Participantes do treinamento<input type="number" min="1" max={plan} step="1" value={team} onChange={e=>{setTeam(e.target.value);const next=Math.max(1,Math.min(Number(plan),Math.floor(Number(e.target.value)||1)));setCaar(prev=>String(Math.min(next,Math.max(0,Math.floor(Number(prev)||0)))));}} onBlur={()=>setTeam(String(participants))}/></label>
     <label>Participantes do CAAR — {money(prices.caar)} por pessoa<input type="number" min="0" max={participants} step="1" value={caar} onChange={e=>setCaar(e.target.value)} onBlur={()=>setCaar(String(count))}/></label>
     <h3 className={styles.full}>Despesas logísticas</h3>
-    <label>Deslocamento (R$)<input type="number" min="0" step=".01" value={travel} onChange={e=>setTravel(e.target.value)}/></label>
-    <label>Hospedagem (R$)<input type="number" min="0" step=".01" value={hotel} onChange={e=>setHotel(e.target.value)}/></label>
-    <label>Alimentação (R$)<input type="number" min="0" step=".01" value={food} onChange={e=>setFood(e.target.value)}/></label>
+    <label>Deslocamento (R$)<QuoteMoneyInput value={travel} onChange={setTravel}/></label>
+    <label>Hospedagem (R$)<QuoteMoneyInput value={hotel} onChange={setHotel}/></label>
+    <label>Alimentação (R$)<QuoteMoneyInput value={food} onChange={setFood}/></label>
     <h3 className={styles.full}>Pagamento</h3>
-    <label>Entrada no Pix (opcional)<input type="number" min="0" max={net/100} step=".01" value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>setEntry(priceText(upfront))}/></label>
+    <label>Entrada no Pix (opcional)<QuoteMoneyInput value={entry} onChange={setEntry} onBlur={()=>setEntry(priceText(upfront))}/></label>
     <label>Forma de pagamento do saldo<select value={method} onChange={e=>{setMethod(e.target.value);setStatus("");}}><option value="pix">Pix — sem acréscimo</option>{options.map(o=><option key={o.n} value={o.n}>Cartão {o.n}x — {(o.bps/100).toFixed(2).replace(".",",")}%</option>)}<option value="custom">Cartão — taxa personalizada</option></select></label>
     {custom&&<><label>Quantidade de parcelas<input type="number" min="1" max="12" step="1" value={customN} onChange={e=>setCustomN(e.target.value)}/></label><label>Taxa descontada pela maquininha (%)<input inputMode="decimal" value={customRate} onChange={e=>setCustomRate(e.target.value)} placeholder="Ex.: 18,29"/></label></>}
     <label className={styles.full}>Observações da proposta (opcional)<textarea rows={4} maxLength={2000} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Datas, condições negociadas, responsabilidades da empresa ou informações complementares."/></label>
@@ -184,7 +189,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
   </section>
   <section className={styles.card}><h2>Controle interno — não enviado ao cliente</h2><p>Estime o resultado antes dos impostos, considerando que a logística seja integralmente reembolsada.</p>
-    <div className={styles.form}><label>Aluguel do drone (R$)<input type="number" min="0" step=".01" value={rental} onChange={e=>setRental(e.target.value)}/></label><label>Custo real do CAAR por aluno (R$)<input type="number" min="0" step=".01" value={caarCost} onChange={e=>setCaarCost(e.target.value)} placeholder="Informe o custo do parceiro"/></label><label>Outros custos (R$)<input type="number" min="0" step=".01" value={other} onChange={e=>setOther(e.target.value)}/></label></div>
+    <div className={styles.form}><label>Aluguel do drone (R$)<QuoteMoneyInput value={rental} onChange={setRental}/></label><label>Custo real do CAAR por aluno (R$)<QuoteMoneyInput value={caarCost} onChange={setCaarCost} placeholder="Informe o custo do parceiro"/></label><label>Outros custos (R$)<QuoteMoneyInput value={other} onChange={setOther}/></label></div>
     {costKnown?<div className={quoteStyles.internal}><span>Resultado estimado antes de impostos</span><strong>{money(margin)}</strong></div>:<p>Informe o custo real do CAAR para calcular o resultado.</p>}
   </section>
  </>;

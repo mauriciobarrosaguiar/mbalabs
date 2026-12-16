@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {leadPriority,leadPriorityLabel,activeLead} from "../src/app/mba-treinamentos/admin/operations.ts";
+import {leadPriority,leadPriorityLabel,activeLead,formatPhoneBR,phoneBR} from "../src/app/mba-treinamentos/admin/operations.ts";
 test("CRM prioriza retornos vencidos, hoje, novos e ativos; encerrados por último",()=>{
  const now=Date.parse("2026-12-16T16:00:00Z");
  const today="2026-12-16";
@@ -15,3 +15,5 @@ test("CRM prioriza retornos vencidos, hoje, novos e ativos; encerrados por últi
  for(const [l,p] of examples){assert.equal(leadPriority(l,now,today),p);assert.equal(activeLead(l),p!==4);}
  assert.equal(leadPriorityLabel(0),"Retorno atrasado");
 });
+
+test("Máscara de telefone aceita DDD e colagem internacional",{concurrency:false},()=>{assert.equal(formatPhoneBR("63999999999"),"(63) 99999-9999");assert.equal(formatPhoneBR("+55 63 99999-9999"),"(63) 99999-9999");assert.equal(phoneBR(formatPhoneBR("+55 63 99999-9999")),"5563999999999");assert.equal(formatPhoneBR(""),"");});

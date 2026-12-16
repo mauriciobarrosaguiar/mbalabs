@@ -6,7 +6,7 @@ import { requireOperator } from "./access";
 import { executeOperation } from "./operation-actions";
 import { phoneBR, ledger, stages, type Receipt } from "./operations";
 import { money, paymentLabel } from "./payment-plan";
-import { Permissions, Amount, Receive, Terms, Whats } from "./OperationFields";
+import { Permissions, Amount, Receive, Terms, Whats, PhoneInput } from "./OperationFields";
 import { UFS } from "./student-fields";
 import s from "./admin.module.css";
 const messages: Record<string, string> = {
@@ -77,7 +77,7 @@ export default async function Operations({
   q?: string;
   filters?: {course?:string;sessionFilter?:string;agent?:string;source?:string;priority?:string};
 }) {
-  const { db, userId, admin, crm, finance, all } = await requireOperator();
+  const { db, userId, owner, admin, crm, finance, all } = await requireOperator();
   const feedback =
     status && messages[status] ? (
       <p
@@ -207,7 +207,7 @@ export default async function Operations({
         <Action op="lead" returnQuery={returnQuery}>
           <h3>Dados do contato</h3>
           <label>Nome completo<input name="name" minLength={2} maxLength={150} autoComplete="name" required/></label>
-          <label>WhatsApp com DDD<input name="phone" type="tel" autoComplete="tel" placeholder="(63) 99999-9999" required maxLength={22}/></label>
+          <label>WhatsApp com DDD<PhoneInput/></label>
           <label>E-mail (opcional)<input type="email" name="email" maxLength={200}/></label>
           <label>Cidade<input name="city" minLength={2} maxLength={100} required/></label>
           <label>UF<select name="uf" defaultValue="TO">{UFS.map(v=><option key={v}>{v}</option>)}</select></label>
@@ -251,6 +251,17 @@ export default async function Operations({
             <Whats phone={l.phone} fields={{nome:l.name,curso:l.course,cidade:l.city,data:t?.starts_on.split("-").reverse().join("/"),valor:l.offer!=null?money(l.offer):""}}/>
             {!l.enrollment_id&&<>
               <Action op="contact" id={l.id} returnQuery={returnQuery}>
+                <details className={s.full}><summary>Editar dados do contato e oportunidade</summary><div className={s.form}>
+                  <label>Nome completo<input name="edit_name" defaultValue={l.name} minLength={2} maxLength={150} required/></label>
+                  <label>WhatsApp com DDD<PhoneInput name="edit_phone" value={l.phone}/></label>
+                  <label>E-mail<input type="email" name="edit_email" defaultValue={l.email??""} maxLength={200}/></label>
+                  <label>Cidade<input name="edit_city" defaultValue={l.city} minLength={2} maxLength={100} required/></label>
+                  <label>UF<select name="edit_uf" defaultValue={l.uf}>{UFS.map(v=><option key={v}>{v}</option>)}</select></label>
+                  <label>Curso<input name="edit_course" defaultValue={l.course} required maxLength={180}/></label>
+                  <label>Turma<select name="edit_session" defaultValue={l.session_id??""}><option value="">A definir</option>{l.session_id&&!classes.some(c=>c.id===l.session_id)&&<option value={l.session_id}>Turma anterior (preservar)</option>}{sessionOptions}</select></label>
+                  <label>Origem<select name="edit_source" defaultValue={l.source}>{[...new Set([...sources,l.source])].map(v=><option key={v}>{v}</option>)}</select></label>
+                  {admin&&<label>Responsável<select name="edit_agent" defaultValue={l.agent}><option value={owner}>Administrador responsável</option>{staff.data.filter(m=>m.enabled&&(m.profile==="admin"||m.rights.includes("crm"))&&m.id!==owner).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}{l.agent!==owner&&!staff.data.some(m=>m.id===l.agent&&m.enabled&&(m.profile==="admin"||m.rights.includes("crm")))&&<option value={l.agent}>Responsável atual (preservar)</option>}</select></label>}
+                </div></details>
                 <h3>Acompanhamento</h3>
                 <label>Etapa do funil<select name="stage" defaultValue={l.stage}><Options items={Object.fromEntries(Object.entries(stages).filter(([k])=>k!=="convertido"))}/></select></label>
                 <label>Próximo retorno<input type="datetime-local" name="follow" defaultValue={l.follow_up?local(l.follow_up):""}/></label>

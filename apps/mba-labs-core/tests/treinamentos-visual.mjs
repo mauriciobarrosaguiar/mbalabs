@@ -148,6 +148,7 @@ const child = spawn(
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "local-only",
       SUPABASE_SERVICE_ROLE_KEY: "local-only",
       MBA_TRAINING_OWNER_USER_ID: owner,
+      MBA_TRAINING_CORPORATE_PRICES: JSON.stringify({caar:70000,packages:{4:500000,6:600000,8:700000,10:800000}}),
     },
     stdio: "inherit",
   },
@@ -183,6 +184,18 @@ try {
   await page
     .context()
     .addCookies([{ name: "sb-127-auth-token", value, url: base }]);
+  if(process.env.MBA_TEST_QUOTE_ONLY==="1"){
+    await page.goto(panel+"?tab=corporativo");
+    const input=page.getByLabel("Deslocamento (R$)",{exact:true});
+    await input.fill("");
+    for(const [digit,expected] of [["1","0,01"],["0","0,10"],["0","1,00"],["0","10,00"]]){
+      await input.pressSequentially(digit);
+      assert.equal(await input.inputValue(),expected);
+    }
+    const logistics=page.locator("dt").filter({hasText:/^Logística$/}).first().locator("xpath=following-sibling::dd[1]");
+    assert.match(await logistics.innerText(),/10,00/);
+    console.log("OK moeda progressiva e cálculo logístico no orçamento");
+  }else{
   async function pdfText(route) {
     const res = await page.request.get(panel + route, { maxRedirects: 0 });
     assert.equal(res.status(), 200);
@@ -271,6 +284,7 @@ try {
         console.log("OK", role, width, tab);
       }
     }
+  }
   }
 } finally {
   await browser?.close();

@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireOperator } from "./access";
 import { parsePayment } from "./payment-plan";
-import { parsePrice } from "./student-fields";
+import { parsePrice, UFS } from "./student-fields";
 import { phoneBR } from "./operations";
 export async function executeOperation(form: FormData) {
   const { db, userId, owner, admin, crm, finance } = await requireOperator();
@@ -98,8 +98,14 @@ export async function executeOperation(form: FormData) {
           email: get("email") || null,
           agent: admin && get("agent") ? get("agent") : userId,
         });
-      else if (op === "contact")
+      else if (op === "contact"){
         Object.assign(d, { stage: get("stage"), loss: get("loss") });
+        if(form.has("edit_name")){
+          const name=get("edit_name"),phone=phoneBR(get("edit_phone")),city=get("edit_city"),uf=get("edit_uf"),course=get("edit_course"),email=get("edit_email"),source=get("edit_source");
+          if(name.length<2||name.length>150||!/^55[1-9]\d{9,10}$/.test(phone)||city.length<2||city.length>100||!UFS.some(v=>v===uf)||course.length<2||course.length>180||email.length>200||(email&&!/^\S+@\S+\.\S+$/.test(email))||!source||source.length>120)throw Error();
+          d.edit={name,phone,city,uf,course,email:email||null,source,session:get("edit_session")||null,...(admin&&get("edit_agent")?{agent:get("edit_agent")}:{})};
+        }
+      }
       else
         d = {
           ...parsePayment(form),
@@ -129,7 +135,7 @@ export async function executeOperation(form: FormData) {
         penalty: cents("penalty"),
       };
     if (op !== "invite") {
-      const { error } = await db.rpc("mba_training_command", {
+      const { error } = await db.rpc(op==="contact"&&d.edit?"mba_training_update_contact":"mba_training_command", {
         actor_id: userId,
         owner_id: owner,
         request_id: get("request"),

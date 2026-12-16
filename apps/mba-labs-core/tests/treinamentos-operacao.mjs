@@ -23,6 +23,7 @@ create table mba_training_students(id uuid primary key default gen_random_uuid()
 create table mba_training_enrollments(id uuid primary key default gen_random_uuid(),student_id uuid references mba_training_students,session_id uuid references mba_training_sessions,created_by uuid,agreed_price_cents integer,payment_method text,payment_due_on date,payment_terms text,payment_installments integer,commercial_updated_by uuid,commercial_updated_at timestamptz,unique(student_id,session_id));`);
   await db.exec(source("payment-plan"));
   await db.exec(source("20261216-operacao"));
+  await db.exec(source("edit-contact"));
   const run = async (actor, op, id, data, key = uuid()) =>
     (
       await db.query("select mba_training_command($1,$2,$3,$4,$5,$6) as id", [
@@ -73,6 +74,17 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
       )
     ).follow_up,
   );
+  const update=(actor,id,data,key=uuid())=>db.query("select mba_training_update_contact($1,$2,$3,'contact',$4,$5)",[actor,owner,key,id,JSON.stringify(data)]);
+  const contactEdit={stage:"negociacao",notes:"Contato atualizado",follow:"2027-01-01T14:00:00Z",offer:269700,edit:{name:"Contato revisado",phone:lead.phone,city:"Araguaína",uf:"TO",course:"Piloto",email:null,source:"Site",session:null}};
+  const editKey=uuid();
+  await update(sales,first,contactEdit,editKey);
+  assert.equal((await one("select city from mba_training_leads where id='"+first+"'")).city,"Araguaína");
+  await assert.rejects(update(sales,first,{...contactEdit,edit:{...contactEdit.edit,agent:finance}}),/denied/);
+  await assert.rejects(update(finance,first,contactEdit),/denied/);
+  await update(sales,first,{...contactEdit,edit:{...contactEdit.edit,city:"Palmas"}});
+  await update(sales,first,contactEdit,editKey);
+  assert.equal((await one("select city from mba_training_leads where id='"+first+"'")).city,"Palmas");
+  assert.equal((await one("select detail->'previous_contact'->>'city' city from mba_training_events where id='"+editKey+"'")).city,"Palmas");
   const terms = {
     session,
     p_price: 269700,
@@ -94,6 +106,8 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     1,
   );
   await run(sales, "lead", second, { ...lead, phone: "5563999999901" });
+  await assert.rejects(update(sales,second,contactEdit),/duplicate/);
+  assert.equal((await one("select stage from mba_training_leads where id='"+second+"'")).stage,"novo");
   await assert.rejects(
     run(sales, "convert", second, { ...terms, p_entry: 300000 }),
   );
@@ -199,6 +213,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
   await db.exec("reset role");
   await db.exec("set role anon");
   await assert.rejects(capture("5563988888877","Piloto de drone agrícola"),/permission denied/);
+  await assert.rejects(update(sales,first,contactEdit),/permission denied/);
   await db.exec("reset role");
   await db.exec("set role authenticated");
   await assert.rejects(capture("5563988888877","Piloto de drone agrícola"),/permission denied/);

@@ -1,9 +1,13 @@
 "use client";
 import { useState } from "react";
-import { mask, cardGross } from "./operations";
+import { mask, cardGross, formatPhoneBR } from "./operations";
 import { money, splitBalance } from "./payment-plan";
 import { parsePrice, PAYMENTS } from "./student-fields";
 import PaymentFields from "./PaymentFields";
+export function PhoneInput({name="phone",value="",required=true}:{name?:string;value?:string;required?:boolean}){
+ const [phone,setPhone]=useState(()=>formatPhoneBR(value));
+ return <input name={name} type="tel" inputMode="tel" autoComplete="tel" placeholder="(63) 99999-9999" required={required} maxLength={18} value={phone} onChange={e=>setPhone(formatPhoneBR(e.target.value))}/>;
+}
 export function Amount({
   name,
   label,

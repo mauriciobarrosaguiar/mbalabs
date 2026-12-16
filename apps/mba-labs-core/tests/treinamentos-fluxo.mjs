@@ -81,6 +81,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
   await db.exec(source("payment-plan"));
   await db.exec(source("20261216-operacao"));
   await db.exec(source("site-capture"));
+  await db.exec(source("edit-contact"));
   const run = async (actor, op, id, data, key = uuid()) =>
     (
       await db.query("select mba_training_command($1,$2,$3,$4,$5,$6) as id", [
@@ -128,13 +129,13 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
           user_metadata: {},
           aud: "authenticated",
         };
-      else if (path === "mba_training_command") {
+      else if (path === "mba_training_command" || path === "mba_training_update_contact") {
         let raw = "";
         for await (const part of req) raw += part;
         const d = JSON.parse(raw);
         assert.equal(d.actor_id, operator);
         value = (
-          await b.query("select mba_training_command($1,$2,$3,$4,$5,$6) id", [
+          await b.query("select "+path+"($1,$2,$3,$4,$5,$6) id", [
             operator,
             d.owner_id,
             d.request_id,
@@ -254,6 +255,8 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     assert.equal(await field("offer").inputValue(), "2697,00");
     await submit("Salvar lead");
     await page.getByRole("button",{name:"Ver detalhes"}).first().click();
+    await page.getByText("Editar dados do contato e oportunidade",{exact:true}).click();
+    await page.locator("dialog[open] input[name=edit_city]").fill("Araguaína");
     await page.locator("dialog[open] select[name=stage]").selectOption("negociacao");
     await field("notes").fill("Contato isolado");
     await field("follow").fill("2098-12-01T11:30");
@@ -262,6 +265,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
       (await one("select stage from mba_training_leads")).stage,
       "negociacao",
     );
+    assert.equal((await one("select city from mba_training_leads")).city,"Araguaína");
     await page.getByRole("button",{name:"Ver detalhes"}).first().click();
     await click("Converter em aluno");
     await field("payment_mode").selectOption("entrada");
