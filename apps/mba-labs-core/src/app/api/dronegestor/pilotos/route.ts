@@ -116,7 +116,7 @@ async function context(): Promise<{ current: Context | null; response: NextRespo
   const master = ["super_admin", "admin_master"].includes(type);
   const allowed = (data.appsLiberados ?? []).some((app) => app.slug === "dronegestor" && app.canAccess);
   if (!master && !allowed) {
-    return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao DroneGestor não liberado." }, { status: 403 }) };
+    return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao Agrovoo não liberado." }, { status: 403 }) };
   }
 
   return {

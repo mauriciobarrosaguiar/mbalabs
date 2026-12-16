@@ -49,7 +49,7 @@ async function getContext() {
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };
@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="DroneGestor-Pacote-${safe}.pdf"`,
+        "Content-Disposition": `inline; filename="Agrovoo-Pacote-${safe}.pdf"`,
         "Cache-Control": "private, no-store",
       },
     });
@@ -183,7 +183,7 @@ async function buildPdf(data: {
     tanks.reduce((sum: number, item: any) => sum + Math.max(0, num(item?.volumeL)), 0) ||
     num(s.totalCaldaRealL);
   const weather = obj(state.weather);
-  const calibration = obj(state.calibration);
+  const dailyRecords = tanks.filter((record: any) => record?.daily);
   const checklist = obj(state.checklist);
   const pilot =
     text(s.piloto, 180) ||
@@ -235,14 +235,32 @@ async function buildPdf(data: {
   );
   w.row("Área planejada", `${fmt(area, 2)} ha`);
   w.row("Área realizada", `${fmt(real, 2)} ha`);
-  w.row("Cargas", String(tanks.length));
+  if (dailyRecords.length) {
+    w.row("Registros diários", String(dailyRecords.length));
+    if (tanks.length > dailyRecords.length) w.row("Cargas históricas", String(tanks.length - dailyRecords.length));
+  } else w.row("Cargas", String(tanks.length));
   w.row("Volume real", `${fmt(realVolume, 1)} L`);
   w.row("Início", dt(state.startedAt || s.iniciadaEm));
   w.row("Término", dt(state.endedAt || state.concluidaNoDispositivoEm || s.finalizadaEm || data.finalizedAt));
   w.row("Ocorrências", String(occ.length || num(s.totalOcorrencias)));
+  for (const item of occ) w.text([text(item?.tipo, 100), text(item?.observacao, 600)].filter(Boolean).join(" - ") || "Ocorrência registrada");
 
-  w.section("Parâmetros e produtos");
-  w.row("Volume", `${fmt(m.volume || s.volumeLHa, 1)} L/ha`);
+  if (dailyRecords.length) {
+    w.section("Registros diários de aplicação");
+    for (const record of dailyRecords) {
+      const day = record.daily;
+      w.subtitle(text(day.date, 10));
+      w.row("Área / volume", fmt(record.areaHa, 2) + " ha / " + fmt(record.volumeL, 1) + " L");
+      w.row("Início / término", dt(day.startedAt) + " / " + dt(day.endedAt));
+      const minutes = num(day.effectiveMinutes);
+      w.row("Tempo efetivo", String(Math.floor(minutes / 60)) + "h " + String(minutes % 60).padStart(2, "0") + "min");
+      for (const product of (Array.isArray(day.products) ? day.products : [])) {
+        w.text((text(product.nome, 180) || "Produto") + " - " + fmt(product.dose, 2) + " " + text(product.unidade, 40));
+      }
+    }
+  }
+  w.section(dailyRecords.length ? "Planejamento (referência)" : "Parâmetros e produtos");
+  w.row("Volume planejado", `${fmt(m.volume || s.volumeLHa, 1)} L/ha`);
   w.row(
     "Faixa / velocidade / altura",
     `${fmt(m.faixa || s.faixaM, 1)} m / ${fmt(m.velocidadeKmh || s.velocidadeKmh, 1)} km/h / ${fmt(m.alturaM || s.alturaM, 1)} m`,
@@ -262,19 +280,24 @@ async function buildPdf(data: {
   w.row("Análise de risco", state.riskAccepted === true ? "Confirmada" : "Pendente");
   w.row(
     "GPS",
-    Number.isFinite(Number(weather.latitude)) && Number.isFinite(Number(weather.longitude))
+    weather.latitude != null && weather.longitude != null && weather.latitude !== "" && weather.longitude !== "" && Number.isFinite(Number(weather.latitude)) && Number.isFinite(Number(weather.longitude))
       ? `${Number(weather.latitude).toFixed(5)}, ${Number(weather.longitude).toFixed(5)}`
       : "Não registrado",
   );
-  w.row("Clima medido em", dt(m.climaCampoMedidoEm || s.climaCampoMedidoEm));
-  w.row(
-    "Vento / direção",
-    `${fmt(m.ventoCampoKmh ?? s.climaCampo?.ventoKmh, 1)} km/h / ${text(m.direcaoVentoCampo, 60) || text(s.climaCampo?.direcaoVento, 60) || "Não informado"}`,
-  );
-  w.row(
-    "Temperatura / umidade",
-    `${fmt(m.temperaturaCampo ?? s.climaCampo?.temperaturaC, 1)} °C / ${fmt(m.umidadeCampo ?? s.climaCampo?.umidadePct, 0)}%`,
-  );
+  const measuredAt = text(m.climaCampoMedidoEm || s.climaCampoMedidoEm, 60);
+  const hasMeasurement = Boolean(measuredAt);
+  const measured = (value: unknown, unit: string, decimals = 1) => {
+    if (value == null || value === "" || !Number.isFinite(Number(value)) ||
+        (Number(value) === 0 && !hasMeasurement)) return "Não registrado";
+    return fmt(value, decimals) + unit;
+  };
+  const wind = measured(m.ventoCampoKmh ?? s.climaCampo?.ventoKmh, " km/h");
+  const temp = measured(m.temperaturaCampo ?? s.climaCampo?.temperaturaC, " °C");
+  const humidity = measured(m.umidadeCampo ?? s.climaCampo?.umidadePct, "%", 0);
+  if (hasMeasurement) w.row("Clima medido em", dt(measuredAt));
+  if (wind !== "Não registrado") w.row("Vento / direção", wind + " / " + (text(m.direcaoVentoCampo || s.climaCampo?.direcaoVento, 60) || "Não registrada"));
+  if (temp !== "Não registrado" || humidity !== "Não registrado") w.row("Temperatura / umidade", temp + " / " + humidity);
+  if (!hasMeasurement && [wind, temp, humidity].every(v => v === "Não registrado")) w.row("Medições meteorológicas", "Não registradas");
 
   w.section("Regularização e documentos");
   w.row(
@@ -371,22 +394,16 @@ class PdfWriter {
     this.y -= 17;
   }
   row(label: string, value: string) {
+    const labelWidth = this.bold.widthOfTextAtSize(label + ":", 9.5);
+    const offset = Math.max(155, Math.min(210, labelWidth + 14));
+    const valueX = this.margin + offset;
+    const available = this.width - this.margin - valueX;
     this.ensure(30);
-    this.page.drawText(`${label}:`, {
-      x: this.margin,
-      y: this.y,
-      size: 9.5,
-      font: this.bold,
-      color: rgb(0.3, 0.35, 0.33),
+    this.page.drawText(label + ":", {
+      x: this.margin, y: this.y, size: 9.5, font: this.bold, color: rgb(0.3, 0.35, 0.33),
     });
-    this.y = this.wrap(
-      String(value || "Não informado"),
-      this.margin + 180,
-      this.y,
-      10,
-      this.width - this.margin - (this.margin + 180),
-    );
-    this.y -= 5;
+    this.y = this.wrap(String(value || "Não informado"), valueX, this.y, 10, available);
+    this.y -= 3;
   }
   text(v: string) {
     this.ensure(24);
@@ -406,25 +423,31 @@ class PdfWriter {
     maxWidth: number,
     color = rgb(0.13, 0.17, 0.16),
   ) {
-    const words = v.replace(/[\r\n]+/g, " ").split(/\s+/).filter(Boolean);
+    const safe = Array.from(v.replace(/[\r\n]+/g, " "), char => {
+      try { this.font.encodeText(char); return char; } catch { return "?"; }
+    }).join("");
+    const words = safe.split(/\s+/).filter(Boolean);
     let line = "";
     let cursor = y;
+    const emit = (value: string) => {
+      if (!value) return;
+      this.y = cursor;
+      this.ensure(15);
+      cursor = this.y;
+      this.page.drawText(value, { x, y: cursor, size, font: this.font, color });
+      cursor -= 13;
+    };
     for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (this.font.widthOfTextAtSize(candidate, size) <= maxWidth) {
-        line = candidate;
-        continue;
+      const candidate = line ? line + " " + word : word;
+      if (this.font.widthOfTextAtSize(candidate, size) <= maxWidth) { line = candidate; continue; }
+      emit(line);
+      line = "";
+      for (const char of word) {
+        if (this.font.widthOfTextAtSize(line + char, size) > maxWidth) { emit(line); line = ""; }
+        line += char;
       }
-      if (line) {
-        this.page.drawText(line, { x, y: cursor, size, font: this.font, color });
-        cursor -= 14;
-      }
-      line = word;
     }
-    if (line) {
-      this.page.drawText(line, { x, y: cursor, size, font: this.font, color });
-      cursor -= 14;
-    }
+    emit(line);
     return cursor;
   }
 }

@@ -112,7 +112,7 @@ export function DroneHistoricoClient({ userName, companyMode }: { userName: stri
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `dronegestor-historico-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.download = `agrovoo-historico-${new Date().toISOString().slice(0, 10)}.csv`;
     anchor.click();
     URL.revokeObjectURL(url);
   }
@@ -122,7 +122,7 @@ export function DroneHistoricoClient({ userName, companyMode }: { userName: stri
       <div style={{ width: "min(980px,100%)", margin: "0 auto", display: "grid", gap: 16 }}>
         <header style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <Link href="/apps/dronegestor" aria-label="Voltar ao DroneGestor" style={{ width: 42, height: 42, borderRadius: 13, display: "grid", placeItems: "center", color: "#d1fae5", background: "rgba(16,185,129,.12)", border: "1px solid rgba(52,211,153,.25)" }}><ArrowLeft size={20} /></Link>
+            <Link href="/apps/dronegestor" aria-label="Voltar ao Agrovoo" style={{ width: 42, height: 42, borderRadius: 13, display: "grid", placeItems: "center", color: "#d1fae5", background: "rgba(16,185,129,.12)", border: "1px solid rgba(52,211,153,.25)" }}><ArrowLeft size={20} /></Link>
             <div><small style={{ color: "#6ee7b7", fontWeight: 900, letterSpacing: ".08em", textTransform: "uppercase" }}>Agrovoo</small><h1 style={{ margin: "3px 0 0", fontSize: "clamp(24px,5vw,36px)", lineHeight: 1.05 }}>Histórico de operações</h1><p style={{ margin: "6px 0 0", color: "#a7f3d0", fontSize: 13 }}>{companyMode ? "Visão consolidada da empresa" : `Operações registradas por ${userName}`}</p></div>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

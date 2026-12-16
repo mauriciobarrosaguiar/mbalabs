@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
   if (!session.user || !session.profile) return NextResponse.json({ok:false,error:'Autenticação necessária.'},{status:401});
   const master = ['super_admin','admin_master'].includes(session.profile.tipo);
   if (session.profile.status !== 'ativo' || (!master && !session.appsLiberados?.some(a=>a.slug==='dronegestor' && a.canAccess)))
-    return NextResponse.json({ok:false,error:'DroneGestor não liberado.'},{status:403});
+    return NextResponse.json({ok:false,error:'Agrovoo não liberado.'},{status:403});
   const c = {userId:session.profile.id, empresaId:session.profile.empresa_id, canManage:canManageDroneGestor({tipo:session.profile.tipo,permissoes:session.permissoes,isAdminMaster:master})};
   const body = await request.json();
   if (typeof body.requestId !== 'string' || !/^[a-zA-Z0-9-]{8,100}$/.test(body.requestId)) throw new DroneOsAccessError('Identificador da solicitação inválido.',400);

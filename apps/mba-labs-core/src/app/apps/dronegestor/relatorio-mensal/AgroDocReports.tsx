@@ -1,331 +1,102 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
-import {
-  Download,
-  RefreshCw,
-  ShieldCheck,
-  TriangleAlert,
-  FileSpreadsheet,
-  Table2,
-} from "lucide-react";
-import {
-  AgroDocHero,
-  AgroDocCard,
-  AgroDocKpiCard,
-  AgroDocTable,
-  AgroDocEmpty,
-  AgroDocStatus,
-  AgroDocError,
-  useAgroData,
-  ROOT,
-  currentAgroMonth,
-} from "../AgroDocUi";
+import { useState } from "react";
+import { Download, Printer, RefreshCw, ClipboardCheck } from "lucide-react";
+import { AgroDocCard, AgroDocError, AgroDocEmpty, AgroDocStatus, useAgroData, ROOT, currentAgroMonth } from "../AgroDocUi";
 import { OfficialMapTemplateManager } from "./OfficialMapTemplateManager";
+
 type Summary = {
-  municipio?: string;
-  uf?: string;
-  registroAnac?: string;
-  cultura?: string;
-  areaHa?: number;
-  areaConcluidaHa?: number;
-  totalCaldaRealL?: number;
-  totalCaldaL?: number;
+  dataAplicacao?: string; finalizadaEm?: string; municipio?: string; uf?: string;
+  registroAnac?: string; cultura?: string; areaHa?: number; areaConcluidaHa?: number;
+  totalCaldaRealL?: number; volumeLHa?: number; horasEfetivas?: string;
   produtos?: { nome: string; dose: number; unidade: string }[];
   ordemServicoNumero?: string;
 };
-type Review = {
-  status: string;
-  horasAplicacao?: string;
-  classe?: string;
-  tipoServico?: string;
-  tipoAeronave?: string;
-};
+type Review = { status: string; horasAplicacao?: string; classe?: string; tipoServico?: string; tipoAeronave?: string };
 type Item = { id: string; summary: Summary; review: Review | null };
-export function AgroDocReports({ children }: { children: ReactNode }) {
-  const [month, setMonth] = useState(currentAgroMonth),
-    [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
-  const reviews = useAgroData<{ items: Item[] }>(
-      `/api/dronegestor/conferencia?month=${month}`,
-    ),
-    model = useAgroData<{
-      model: { fileName: string; uploadedAt: string } | null;
-    }>("/api/dronegestor/relatorio-mensal/modelo-oficial"),
-    profile = useAgroData<{
-      profile: {
-        operadorNome?: string;
-        registroMapa?: string;
-        rtNome?: string;
-      };
-    }>("/api/dronegestor/perfil-operacional");
-  const items = reviews.data?.items || [],
-    approved = items.filter((x) => x.review?.status === "aprovado"),
-    pending = items.filter(
-      (x) =>
-        x.review?.status !== "aprovado" || x.summary.produtos?.length !== 1,
-    ),
-    hasProfile = Boolean(
-      profile.data?.profile.operadorNome &&
-      profile.data?.profile.registroMapa,
-    );
-  const ready = Boolean(
-    reviews.data &&
-    model.data?.model &&
-    hasProfile &&
-    !pending.length,
-  );
-  async function download() {
-    setBusy(true);
-    setError("");
-    try {
-      const r = await fetch(
-        `/api/dronegestor/relatorio-mensal/xlsx?month=${encodeURIComponent(month)}`,
-        { cache: "no-store" },
-      );
-      if (!r.ok) {
-        const p = await r.json();
-        throw new Error(p.error || "Exportação bloqueada.");
-      }
-      if (r.headers.get("X-DroneGestor-Modelo") !== "oficial-2026-validado")
-        throw new Error(
-          "Arquivo não identificado como modelo oficial validado.",
-        );
-      const url = URL.createObjectURL(await r.blob()),
-        a = document.createElement("a");
-      a.href = url;
-      a.download = `relatorio-MAPA-oficial-2026-${month}.xlsx`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao exportar");
-    } finally {
-      setBusy(false);
-    }
+function fmt(value: number | undefined, max = 2) {
+  return value == null || !Number.isFinite(value) ? "—" : value.toLocaleString("pt-BR", { maximumFractionDigits: max });
+}
+function rate(s: Summary) {
+  const area = s.areaConcluidaHa ?? s.areaHa ?? 0;
+  return area > 0 && s.totalCaldaRealL != null && s.totalCaldaRealL > 0 ? s.totalCaldaRealL / area : s.volumeLHa;
+}
+function applicationDay(s: Summary) {
+  if (s.dataAplicacao) return s.dataAplicacao.split("-").reverse().join("/");
+  if (s.finalizadaEm && Number.isFinite(Date.parse(s.finalizadaEm))) return new Date(s.finalizadaEm).toLocaleDateString("pt-BR", {timeZone:"America/Araguaina"});
+  return "—";
+}
+const columns = ["Data / OS","Município / UF","Aeronave / prefixo","Horas efetivas","Cultura / serviço","Classe","Área (ha)","Produto / dose","Volume (L/ha)","Conferência"];
+
+export function AgroDocReports({ initialMonth }: { initialMonth?: string }) {
+  const [month,setMonth] = useState(initialMonth || currentAgroMonth());
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  const reviews=useAgroData<{month:string;items:Item[]}>("/api/dronegestor/conferencia?month="+month);
+  const model=useAgroData<{model:{fileName:string;uploadedAt:string}|null}>("/api/dronegestor/relatorio-mensal/modelo-oficial");
+  const profile=useAgroData<{profile:{operadorNome?:string;registroMapa?:string;rtNome?:string;processoSei?:string}}>("/api/dronegestor/perfil-operacional");
+  const monthData=monthData?.month===month ? reviews.data : null;
+  const items=monthData?.items || [];
+  const pending=items.filter(x=>x.review?.status!=="aprovado" || x.summary.produtos?.length!==1 || !x.review?.horasAplicacao);
+  const pendingIds=new Set(pending.map(x=>x.id));
+  const approved=items.length-pending.length;
+  const hasProfile=Boolean(profile.data?.profile?.operadorNome && profile.data?.profile?.registroMapa);
+  const ready=Boolean(monthData && model.data?.model && hasProfile && !pending.length && month.startsWith("2026-") && !reviews.error && !model.error && !profile.error);
+  const area=items.reduce((sum,x)=>sum+(x.summary.areaConcluidaHa ?? x.summary.areaHa ?? 0),0);
+  async function download(){
+    setBusy(true);setError("");
+    try{
+      const response=await fetch("/api/dronegestor/relatorio-mensal/xlsx?month="+encodeURIComponent(month),{cache:"no-store"});
+      if(!response.ok){const result=await response.json();throw new Error(result.error||"Exportação bloqueada.");}
+      if(response.headers.get("X-DroneGestor-Modelo")!=="oficial-2026-validado")throw new Error("Arquivo não identificado como modelo oficial validado.");
+      const url=URL.createObjectURL(await response.blob()),a=document.createElement("a");
+      a.href=url;a.download="relatorio-MAPA-oficial-2026-"+month+".xlsx";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){setError(e instanceof Error?e.message:"Falha ao exportar.");}finally{setBusy(false);}
   }
-  return (
-    <>
-      <AgroDocHero
-        variant="reports"
-        title={
-          <>
-            Relatórios <em>MAPA</em>
-          </>
-        }
-        description="Consolidação mensal, conferência e exportação do modelo oficial 2026."
-      />
-      <div className="agro-toolbar agro-toolbar-reports">
-        <label className="agro-date-label agro-report-month">Competência<input
-          type="month"
-          aria-label="Competência do relatório"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-        /></label>
-        <Link className="agro-button agro-report-operator" href={`${ROOT}/perfil-operacional`} title={profile.data?.profile.operadorNome || "Perfil do operador"} aria-label="Abrir perfil do operador">
-          {profile.data?.profile.operadorNome || "Perfil do operador"}
-        </Link>
-        <button
-          className="agro-button"
-          onClick={() => {
-            reviews.refresh();
-            model.refresh();
-            profile.refresh();
-          }}
-        >
-          <RefreshCw size={20} />
-          Atualizar
-        </button>
-        <button
-          className="agro-button agro-button-primary"
-          disabled={!ready || busy}
-          onClick={() => void download()}
-        >
-          <Download size={20} />
-          {busy ? "Gerando..." : "Baixar XLSX oficial"}
-        </button>
-      </div>
-      <div className="agro-kpis">
-        <AgroDocKpiCard
-          title="Operações aprovadas"
-          icon={ShieldCheck}
-          value={reviews.data ? approved.length : "—"}
-        />
-        <AgroDocKpiCard
-          title="Linhas conferidas"
-          value={
-            reviews.data
-              ? approved.filter((x) => x.summary.produtos?.length === 1).length
-              : "—"
-          }
-        />
-        <AgroDocKpiCard
-          title="Pendências bloqueantes"
-          icon={TriangleAlert}
-          value={
-            reviews.data
-              ? pending.length +
-                (model.data && !model.data.model ? 1 : 0) +
-                (profile.data && !hasProfile ? 1 : 0)
-              : "—"
-          }
-        />
-        <AgroDocKpiCard
-          title="Modelo oficial carregado"
-          icon={FileSpreadsheet}
-          value={model.data ? (model.data.model ? "2026" : "Ausente") : "—"}
-        />
-      </div>
-      <AgroDocError
-        error={error || reviews.error || model.error || profile.error}
-      />
-      <div className="agro-two-col">
-        <AgroDocCard title="Resumo da competência">
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 22,
-              flexWrap: "wrap",
-            }}
-          >
-            <div
-              className="agro-donut"
-              style={{
-                background: items.length
-                  ? `conic-gradient(#169a30 ${(approved.length / items.length) * 100}%, #edaf28 0)`
-                  : "#dce4de",
-              }}
-            >
-              <b>{reviews.data ? items.length : "—"}</b>
-              <small>operações</small>
-            </div>
-            <div className="agro-stack" style={{ flex: 1 }}>
-              {[
-                [
-                  "Operações conferidas",
-                  Boolean(reviews.data && items.length && !pending.length),
-                ],
-                ["Modelo oficial 2026 cadastrado", Boolean(model.data?.model)],
-                ["Perfil operacional preenchido", hasProfile],
-                [
-                  "Horas efetivas revisadas",
-                  Boolean(
-                    approved.length &&
-                    approved.every((x) => x.review?.horasAplicacao),
-                  ),
-                ],
-              ].map(([label, ok]) => (
-                <div className="agro-row" key={String(label)}>
-                  <AgroDocStatus tone={ok ? "good" : "warn"}>
-                    {ok ? "✓" : "!"}
-                  </AgroDocStatus>
-                  <span>{label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </AgroDocCard>
-        <AgroDocCard title="Pendências para exportação" icon={TriangleAlert}>
-          {pending.slice(0, 3).map((x) => (
-            <Link
-              key={x.id}
-              href={`${ROOT}/conferencia?month=${month}&operation=${encodeURIComponent(x.id)}`}
-              className="agro-row"
-              style={{ color: "inherit" }}
-            >
-              <FileSpreadsheet />
-              <div>
-                <b>
-                  Operação {x.summary.ordemServicoNumero || x.id.slice(0, 8)}
-                </b>
-                <small>
-                  {x.summary.produtos?.length !== 1
-                    ? "Conferir produtos sem duplicar área e horas."
-                    : "Operação ainda não aprovada."}
-                </small>
-              </div>
-            </Link>
-          ))}
-          {!model.data?.model && (
-            <p className="agro-form-note">
-              Cadastre o XLSX oficial para liberar a exportação.
-            </p>
-          )}
-          {!hasProfile && (
-            <Link className="agro-row" href={`${ROOT}/perfil-operacional`}>
-              Completar perfil operacional →
-            </Link>
-          )}
-          {!pending.length && ready && (
-            <AgroDocEmpty>
-              Sem pendências na conferência. O servidor valida os dados
-              novamente ao exportar.
-            </AgroDocEmpty>
-          )}
-          <Link
-            className="agro-soft-link"
-            href={`${ROOT}/conferencia?month=${month}`}
-          >
-            Ver todas as pendências →
-          </Link>
-        </AgroDocCard>
-      </div>
-      <div className="agro-two-col" style={{ marginTop: 20 }}>
-        <AgroDocCard title="Prévia dos dados da planilha oficial" icon={Table2}>
-          <AgroDocTable
-            head={[
-              "UF",
-              "Município",
-              "Tipo aeronave",
-              "Prefixo",
-              "Horas efetivas",
-              "Cultura",
-              "Tipo de serviço",
-              "Classe",
-              "Área (ha)",
-              "Produto",
-              "Volume (L)",
-              "Dosagem",
-            ]}
-          >
-            {approved.slice(0, 8).map((x) => (
-              <tr key={x.id}>
-                <td>{x.summary.uf}</td>
-                <td>{x.summary.municipio}</td>
-                <td>{x.review?.tipoAeronave}</td>
-                <td>{x.summary.registroAnac}</td>
-                <td>{x.review?.horasAplicacao}</td>
-                <td>{x.summary.cultura}</td>
-                <td>{x.review?.tipoServico}</td>
-                <td>{x.review?.classe}</td>
-                <td>{x.summary.areaConcluidaHa ?? x.summary.areaHa}</td>
-                <td>{x.summary.produtos?.[0]?.nome}</td>
-                <td>
-                  {x.summary.totalCaldaRealL ?? x.summary.totalCaldaL ?? "—"}
-                </td>
-                <td>
-                  {x.summary.produtos?.[0]?.dose}{" "}
-                  {x.summary.produtos?.[0]?.unidade}
-                </td>
-              </tr>
-            ))}
-          </AgroDocTable>
-          {!approved.length && (
-            <AgroDocEmpty>
-              Nenhuma operação aprovada nesta competência.
-            </AgroDocEmpty>
-          )}
-        </AgroDocCard>
-        <AgroDocCard title="Arquivos oficiais">
-          <OfficialMapTemplateManager />
-        </AgroDocCard>
-      </div>
-      <details style={{ marginTop: 22 }}>
-        <summary className="agro-button">
-          Abrir relatório operacional para impressão e dados detalhados
-        </summary>
-        <div className="agro-legacy">{children}</div>
-      </details>
-    </>
-  );
+  function refresh(){setError("");reviews.refresh();model.refresh();profile.refresh();}
+  return <section className="agro-mapa-report min-w-0 space-y-4">
+    <div className="no-print">
+      <h1 className="text-2xl font-black text-slate-950">Relatórios MAPA</h1>
+      <p className="mt-1 text-sm text-slate-600">Conferência e exportação da competência.</p>
+    </div>
+    <div className="agro-toolbar agro-toolbar-reports no-print">
+      <label className="agro-date-label agro-report-month">Competência<input type="month" aria-label="Competência do relatório" value={month} onChange={e=>{if(e.target.value){setMonth(e.target.value);setError("");}}}/></label>
+      <button className="agro-button" onClick={refresh}><RefreshCw size={17}/> Atualizar</button>
+      <Link className="agro-button" href={ROOT+"/conferencia?month="+month}><ClipboardCheck size={17}/> Conferir</Link>
+      <button className="agro-button" disabled={!monthData || Boolean(reviews.error)} onClick={()=>window.print()}><Printer size={17}/> Imprimir / PDF</button>
+      <button className="agro-button agro-button-primary" disabled={!ready||busy} onClick={()=>void download()}><Download size={17}/>{busy?"Gerando...":"Baixar XLSX oficial"}</button>
+    </div>
+    <AgroDocError error={error||reviews.error||model.error||profile.error}/>
+    <div className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {[[ "Registros", monthData?items.length:"—" ],["Conferidos",monthData?approved:"—"],["Pendentes",monthData?pending.length:"—"],["Área (ha)",monthData?fmt(area):"—"]].map(([label,value])=><div key={label} className="rounded-xl border border-slate-200 bg-white p-3"><small className="text-xs text-slate-600">{label}</small><strong className="block text-xl text-emerald-900">{value}</strong></div>)}
+    </div>
+    <div className="no-print rounded-xl border border-slate-200 bg-white p-3 text-sm">
+      <strong>{ready?"Competência pronta para exportação":"Situação da exportação"}</strong>
+      {!month.startsWith("2026-")&&<p>O modelo cadastrado atende ao ano de 2026.</p>}
+      {pending.length>0&&<p>{pending.length} registro(s) aguardando conferência.</p>}
+      {profile.data&&!hasProfile&&<p><Link className="underline" href={ROOT+"/perfil-operacional"}>Completar perfil operacional</Link></p>}
+      {model.data&&!model.data.model&&<p>Cadastre o modelo oficial abaixo.</p>}
+      <p className="text-xs text-slate-600">O XLSX passa por validação no servidor. A impressão é uma conferência interna, não um protocolo de envio ao MAPA.</p>
+      <a href="https://www.gov.br/agricultura/pt-br/assuntos/insumos-agropecuarios/aviacao-agricola/relatorios-mensais/relatorios-mensais" target="_blank" rel="noreferrer" className="text-xs font-bold underline">Orientações oficiais do MAPA</a>
+    </div>
+    <div className="agro-print-heading">
+      <h1 className="text-xl font-bold">Agrovoo — Conferência mensal de operações</h1>
+      <p>Competência: {month} · Documento interno, não substitui o XLSX oficial nem protocolo.</p>
+    </div>
+    <AgroDocCard title="Registros da competência">
+      <p className="mb-3 text-sm text-slate-600">{profile.data?.profile?.operadorNome || "Operador não informado"} · Registro MAPA: {profile.data?.profile?.registroMapa || "—"} · {month}</p>
+      {profile.data?.profile?.rtNome&&<p className="mb-3 text-sm">RT: {profile.data.profile.rtNome}</p>}
+      {!monthData&&!reviews.error&&<AgroDocEmpty>Carregando registros...</AgroDocEmpty>}
+      {monthData&&items.length===0&&<AgroDocEmpty>Nenhum registro de aplicação nesta competência.</AgroDocEmpty>}
+      {items.length>0&&<div className="agro-table-scroll"><table className="agro-table agro-report-table"><thead><tr>{columns.map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>
+        {items.map(item=>{
+          const s=item.summary,r=item.review;
+          const valid=!pendingIds.has(item.id);
+          const cells=[<>{applicationDay(s)}<br/>{s.ordemServicoNumero||"—"}</>,[s.municipio,s.uf].filter(Boolean).join(" / ")||"—",[r?.tipoAeronave,s.registroAnac].filter(Boolean).join(" / ")||"—",r?.horasAplicacao||s.horasEfetivas||"—",[s.cultura,r?.tipoServico].filter(Boolean).join(" / ")||"—",r?.classe||"—",fmt(s.areaConcluidaHa??s.areaHa),s.produtos?.length?<ul>{s.produtos.map((p,i)=><li key={i}>{p.nome} — {fmt(p.dose)} {p.unidade}</li>)}</ul>:"—",fmt(rate(s)),<AgroDocStatus tone={valid?"good":"warn"}>{valid?"Conferido":"Pendente"}</AgroDocStatus>];
+          return <tr key={item.id}>{cells.map((cell,i)=><td key={columns[i]} data-label={columns[i]}>{cell}</td>)}</tr>;
+        })}
+      </tbody></table></div>}
+    </AgroDocCard>
+    <details className="no-print rounded-xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer font-bold">Modelo oficial XLSX {model.data?.model?"· cadastrado":""}</summary><OfficialMapTemplateManager onModelChanged={()=>model.refresh()}/></details>
+  </section>;
 }

@@ -63,7 +63,7 @@ const navigation = [
   { title: "Ajuda", paths: ["regulacao", "piloto-pro"] },
   { title: "Configurações", paths: ["perfil-operacional", "configuracoes", "administracao"] },
 ];
-const managerPaths = new Set(["conferencia", "cadastros", "pilotos", "equipe", "configuracoes"]);
+const managerPaths = new Set(["relatorio-mensal", "conferencia", "cadastros", "pilotos", "equipe", "configuracoes"]);
 export function DroneAppShell({
   children,
   userName = "Minha conta",

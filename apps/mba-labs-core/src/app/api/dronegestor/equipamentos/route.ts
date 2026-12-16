@@ -56,7 +56,7 @@ async function getContext(): Promise<{ current: ApiContext | null; response: Nex
   const admin = ["super_admin", "admin_master"].includes(normalized);
   const allowed = (context.appsLiberados ?? []).some((app) => app.slug === "dronegestor" && app.canAccess);
   if (!admin && !allowed) {
-    return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao DroneGestor não liberado." }, { status: 403 }) };
+    return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao Agrovoo não liberado." }, { status: 403 }) };
   }
   return {
     current: {

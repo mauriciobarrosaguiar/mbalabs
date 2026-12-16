@@ -2083,3 +2083,23 @@
 .agro-shell .agro-hero h1{font-size:clamp(20px,3.5vw,26px)!important;line-height:1.2!important;gap:8px!important;}
 .agro-shell .agro-hero h1>svg{width:26px!important;height:26px!important;flex:0 0 26px!important;}
 .agro-shell .agro-hero p{margin-top:4px!important;font-size:13px!important;line-height:1.3!important;max-width:100%!important;}
+
+/* Monthly report: single data source, cards on narrow screens, printable table. */
+.agro-mapa-report .agro-print-heading { display:none; }
+@media screen and (max-width:760px){
+  .agro-mapa-report .agro-report-table,.agro-mapa-report .agro-report-table tbody{display:block;min-width:0!important;width:100%}
+  .agro-mapa-report .agro-report-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .agro-mapa-report .agro-report-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border:1px solid #d9e8df;border-radius:12px;margin-bottom:10px;padding:8px;background:white}
+  .agro-mapa-report .agro-report-table td{display:block;min-width:0;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;border:0}
+  .agro-mapa-report .agro-report-table td::before{content:attr(data-label);display:block;color:#5b6c62;font-size:10px;font-weight:700;margin-bottom:3px}
+  .agro-mapa-report .agro-report-table td:first-child,.agro-mapa-report .agro-report-table td:nth-child(8){grid-column:1/-1}
+}
+@media print {
+  @page{size:A4 landscape;margin:10mm}
+  .agro-mapa-report .no-print{display:none!important}
+  .agro-mapa-report .agro-table-scroll{overflow:visible!important}
+  .agro-mapa-report table{width:100%!important;min-width:0!important;table-layout:fixed;font-size:9px!important}
+  .agro-mapa-report th,.agro-mapa-report td{padding:4px!important;white-space:normal!important;overflow-wrap:anywhere}
+  .agro-mapa-report tr{break-inside:avoid}
+  .agro-mapa-report .agro-print-heading{display:block!important}
+}

@@ -29,7 +29,7 @@ async function getContext(): Promise<{ current: Context | null; response: NextRe
   const type = normalizeType(session.profile.tipo || "");
   const admin = ["super_admin", "admin_master"].includes(type);
   const allowed = (session.appsLiberados ?? []).some((app) => app.slug === "dronegestor" && app.canAccess);
-  if (!admin && !allowed) return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao DroneGestor não liberado." }, { status: 403 }) };
+  if (!admin && !allowed) return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao Agrovoo não liberado." }, { status: 403 }) };
   return { current: { userId: session.profile.id, userName: session.profile.nome || "Piloto", empresaId: session.profile.empresa_id, canManage: canManageDroneGestor({ tipo: session.profile.tipo, isAdminMaster: admin, permissoes: session.permissoes }) }, response: null };
 }
 

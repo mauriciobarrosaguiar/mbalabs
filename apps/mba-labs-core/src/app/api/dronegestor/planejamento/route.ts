@@ -10,7 +10,7 @@ async function context(){
  const s=await getSessionProfile();
  if(!s.user||!s.profile)throw new DroneOsAccessError('Autenticação necessária.',401);
  if(s.profile.status!=='ativo'||!canManageDroneGestor({tipo:s.profile.tipo,permissoes:s.permissoes}))throw new DroneOsAccessError('Somente gestor ou responsável técnico pode planejar a missão.',403);
- if(!['super_admin','admin_master'].includes(s.profile.tipo)&&!(s.appsLiberados??[]).some(a=>a.slug==='dronegestor'&&a.canAccess))throw new DroneOsAccessError('DroneGestor não liberado.',403);
+ if(!['super_admin','admin_master'].includes(s.profile.tipo)&&!(s.appsLiberados??[]).some(a=>a.slug==='dronegestor'&&a.canAccess))throw new DroneOsAccessError('Agrovoo não liberado.',403);
  return {admin:createSupabaseAdminClient() as any,current:{userId:s.profile.id,empresaId:s.profile.empresa_id,canManage:true}};
 }
 function failure(e:unknown){const a=droneOsErrorResponse(e);return NextResponse.json({ok:false,error:a?.message||'Não foi possível salvar o planejamento. Atualize e tente novamente.'},{status:a?.status||500,headers});}

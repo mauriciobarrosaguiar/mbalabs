@@ -36,7 +36,7 @@ async function context():Promise<{current:Context|null;response:NextResponse|nul
   const type=normalize(session.profile.tipo||"");
   const master=["super_admin","admin_master"].includes(type);
   const allowed=(session.appsLiberados??[]).some(app=>app.slug==="dronegestor"&&app.canAccess);
-  if(!master&&!allowed)return{current:null,response:NextResponse.json({ok:false,error:"Acesso ao DroneGestor não liberado."},{status:403})};
+  if(!master&&!allowed)return{current:null,response:NextResponse.json({ok:false,error:"Acesso ao Agrovoo não liberado."},{status:403})};
   return{current:{userId:session.profile.id,userName:session.profile.nome||"Piloto",userType:session.profile.tipo,empresaId:session.profile.empresa_id,companyHistory:canManageDroneGestor({tipo:session.profile.tipo,isAdminMaster:master,permissoes:session.permissoes})},response:null};
 }
 function scope(query:any,current:Context){return current.companyHistory&&current.empresaId?query.eq("empresa_id",current.empresaId):query.eq("usuario_id",current.userId);}

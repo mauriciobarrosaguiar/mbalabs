@@ -119,7 +119,7 @@ async function getContext(): Promise<{ current: ApiContext | null; response: Nex
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };

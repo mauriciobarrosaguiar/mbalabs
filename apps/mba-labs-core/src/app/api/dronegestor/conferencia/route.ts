@@ -23,7 +23,7 @@ async function context():Promise<{user?:Scope;error?:NextResponse}>{
   const type=value(session.profile.tipo).toLowerCase();
   const master=["super_admin","admin_master"].includes(type);
   const allowed=(session.appsLiberados??[]).some(app=>app.slug==="dronegestor"&&app.canAccess);
-  if(!master&&!allowed)return {error:NextResponse.json({error:"DroneGestor não liberado."},{status:403})};
+  if(!master&&!allowed)return {error:NextResponse.json({error:"Agrovoo não liberado."},{status:403})};
   const canManage=canManageDroneGestor({tipo:session.profile.tipo,isAdminMaster:master,permissoes:session.permissoes});
   if(!canManage)return {error:NextResponse.json({error:"Somente gestor ou responsável técnico pode revisar registros."},{status:403})};
   return {user:{userId:session.profile.id,empresaId:session.profile.empresa_id,canManage,userName:session.profile.nome||"Gestor"}};
