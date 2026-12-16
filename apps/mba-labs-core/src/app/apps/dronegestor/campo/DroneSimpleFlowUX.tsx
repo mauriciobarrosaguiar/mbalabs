@@ -17,7 +17,7 @@ const phases:Phase[]=[
   {number:1,label:"Ordem de serviço",detail:"Confira os dados da OS e do responsável.",views:["nova"]},
   {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["calda"]},
   {number:3,label:"Preparação",detail:"Confira equipamento, checklist e situação SARPAS.",views:["estrategia","controle","checklist","sarpas"]},
-  {number:4,label:"Aplicação",detail:"Registre a execução, cargas, área e ocorrências.",views:["execucao"]},
+  {number:4,label:"Aplicação",detail:"Registre o trabalho do dia.",views:["execucao"]},
   {number:5,label:"Finalização",detail:"Confira os registros e o pacote da operação.",views:["relatorios"]}
 ];
 const tips:Record<View,Tip>={
@@ -30,7 +30,7 @@ const tips:Record<View,Tip>={
   calibracao:{title:"Calibre conforme o modelo",text:"Siga a sequência de preparação, retirada de ar e calibração indicada pelo fabricante."},
   checklist:{title:"Faça a conferência física",text:"Marque somente depois de verificar cada item no equipamento e na área."},
   sarpas:{title:"Liberação para voo",text:"Confira o sistema oficial. O quadro abaixo mostra exatamente o que ainda impede o início."},
-  execucao:{title:"Registre o que aconteceu",text:"A cada carga, informe hectares e volume realmente utilizados. Registre qualquer ocorrência."},
+  execucao:{title:"Registre o que aconteceu",text:"Informe o total de hectares, litros e horas efetivas do dia."},
   relatorios:{title:"Feche a operação",text:"Confira área, volume, ocorrências e evidências. Depois use o pacote da operação para conferir a documentação."},
   config:{title:"Padrão da empresa",text:"Configurações internas são definidas pelo ADMIN/RT e não substituem legislação, bula ou receita."}
 };
@@ -92,7 +92,7 @@ function simplifyVisibleLabels(view:View){
   while(node){ const current=node.nodeValue?.trim()||"", replacement=replacements.get(current); if(replacement&&node.nodeValue) node.nodeValue=node.nodeValue.replace(current,replacement); else if(/^Etapa\s+\d+\s+de\s+8$/i.test(current)&&active&&node.nodeValue) node.nodeValue=node.nodeValue.replace(current,`Fase ${active.number} de ${phases.length} • ${active.label}`); node=walker.nextNode(); }
 }
 
-export function DroneSimpleFlowUX(){
+export function DroneSimpleFlowUX({canManage=true}:{canManage?:boolean}){
   const [view,setView]=useState<View>("inicio");
   const [readiness,setReadiness]=useState<Readiness>({ready:false,pending:[],status:"rascunho"});
   useEffect(()=>{
@@ -112,7 +112,7 @@ export function DroneSimpleFlowUX(){
   const closed=["finalizada","pendente_sync"].includes(readiness.status);
 
   return <>
-    {active && <section className="agro-field-phase bg-slate-50 px-3 pt-3 sm:px-5 sm:pt-5">
+    {canManage && active && <section className="agro-field-phase bg-slate-50 px-3 pt-3 sm:px-5 sm:pt-5">
       <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-xl bg-emerald-950 p-2.5 text-white sm:p-3">
         <div className="flex items-start justify-between gap-3">
           <div><span className="text-[11px] font-black uppercase tracking-[.14em] text-[#8fe0b4]">Fase {active.number} de {phases.length}</span><h2 className="mt-1 text-xl font-black leading-6">{active.label}</h2></div>
@@ -127,7 +127,7 @@ export function DroneSimpleFlowUX(){
       <details className="mx-auto mt-2 w-full max-w-3xl rounded-xl border border-[#cfe4d7] bg-white p-3"><summary className="cursor-pointer text-xs font-bold text-[#123d30]"><CircleHelp size={16} className="mr-1 inline"/>{tip.title}</summary><p className="mt-2 text-xs text-[#6c7a72]">{tip.text}</p></details>
     </section>}
 
-    {view==="sarpas" && <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl">
+    {canManage && view==="sarpas" && <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl">
       <div className={`rounded-2xl border p-4 shadow-sm ${readiness.ready?"border-emerald-200 bg-emerald-50":"border-amber-200 bg-amber-50"}`}>
         <div className="flex items-start gap-3">
           <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${readiness.ready?"bg-emerald-600 text-white":"bg-amber-100 text-amber-800"}`}>{readiness.ready?<CheckCircle2 size={20}/>:<TriangleAlert size={20}/>}</span>
@@ -138,7 +138,7 @@ export function DroneSimpleFlowUX(){
     </div></section>}
 
 
-    {view==="relatorios"&&closed&&<section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl rounded-2xl border border-[#cfe4d7] bg-white p-4 shadow-sm">
+    {canManage&&view==="relatorios"&&closed&&<section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl rounded-2xl border border-[#cfe4d7] bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e9f5ed] text-[#087a55]"><FolderCheck size={20}/></span><div><strong className="block text-sm font-black text-[#123d30]">Próximo passo: conferir o fechamento</strong><p className="mt-1 text-xs leading-5 text-[#6c7a72]">A aplicação terminou. Agora confira o dossiê e os documentos antes de considerar a OS administrativamente encerrada.</p></div></div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Link href="/apps/dronegestor/pacote-operacao" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#087a55] px-3 text-xs font-black text-white no-underline"><FolderCheck size={16}/> Pacote da operação</Link>

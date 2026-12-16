@@ -1,4 +1,5 @@
 import test,{beforeEach} from 'node:test';
+import {projectDroneReportEvents} from '../src/lib/dronegestor-daily-report.ts';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -32,4 +33,23 @@ test('pacote PDF real exporta aplicação fictícia sem criar evento no banco',a
  const before=structuredClone(qa.rows);const r=await pdfGet({nextUrl:new URL('https://example.invalid/api/dronegestor/pacote-operacao/pdf?osId=OS-QA')});assert.equal(r.status,200,await readError(r));assert.match(r.headers.get('Content-Type'),/pdf/);
  const {PDFDocument,StandardFonts,rgb}=await import('pdf-lib');const doc=await PDFDocument.load(await r.arrayBuffer());assert.ok(doc.getPageCount()>0);const font=await doc.embedFont(StandardFonts.HelveticaBold);for(const page of doc.getPages()){page.drawText('SIMULACAO - SEM VALIDADE OFICIAL - NAO ENVIAR',{x:30,y:page.getHeight()-20,size:10,font,color:rgb(.7,.1,.1)});}assert.deepEqual(qa.rows,before);
  if(process.env.DRONE_QA_OUTPUT)await writeFile(process.env.DRONE_QA_OUTPUT+'/HOMOLOGACAO_PACOTE_GERADOR_REAL.pdf',await doc.save());
+});
+
+test('XLSX real inclui dia parcial na competência correta e não repete ao finalizar a OS',async()=>{
+ const mission={ordemServicoId:'OS-DIA',ordemServicoNumero:'OS-DIA',municipio:'Palmas',uf:'TO',cultura:'Milho',drone:'QA',registroAnac:'QA'};
+ const make=(id,date,area,volume)=>({id,at:date+'T20:00:00Z',areaHa:area,volumeL:volume,daily:{date,startedAt:date+'T09:00:00-03:00',endedAt:date+'T10:00:00-03:00',effectiveMinutes:45,products:[{nome:'Produto fictício diário',dose:1,unidade:'L/ha'}]}});
+ const a=make('daily-test-1','2026-11-30',35,350),b=make('daily-test-2','2026-12-01',25,300);
+ const os=action('ordem_servico',{entityId:'OS-DIA',data:{execucoesParciais:[{snapshot:{mission,tankRecords:[a]},pilotoNome:'QA',at:'2026-12-01T10:00:00Z'}]}},'OS-ROW');
+ qa.rows.push(os);
+ const day1=projectDroneReportEvents([],[os])[0];
+ qa.rows.push(action('operacao_revisao_mapa_2026_v1',{operationEventId:day1.id,status:'aprovado',category:'outros',tipoServico:'OUTROS',horasAplicacao:'00:45'},'review-day1'));
+ const partial=await GET(req('2026-11'));assert.equal(partial.status,200,await readError(partial));
+ const final=action('operacao_finalizada',{summary:{ordemServicoId:'OS-DIA',piloto:'QA',areaConcluidaHa:60,finalizadaEm:'2026-12-01T20:00:00Z'},state:{mission,tankRecords:[a,b]}},'final-daily');
+ qa.rows.push(final);
+ const day2=projectDroneReportEvents([final],[os]).find(e=>e.id!==day1.id);
+ qa.rows.push(action('operacao_revisao_mapa_2026_v1',{operationEventId:day2.id,status:'aprovado',category:'outros',tipoServico:'OUTROS',horasAplicacao:'00:45'},'review-day2'));
+ const nov=await GET(req('2026-11')),dec=await GET(req('2026-12'));assert.equal(nov.status,200,await readError(nov));assert.equal(dec.status,200,await readError(dec));
+ const n=new ExcelJS.Workbook(),d=new ExcelJS.Workbook();await n.xlsx.load(Buffer.from(await nov.arrayBuffer()));await d.xlsx.load(Buffer.from(await dec.arrayBuffer()));
+ const novAreas=[n.getWorksheet('NOV').getCell('J6').value,n.getWorksheet('NOV').getCell('J7').value].sort((x,y)=>x-y);assert.deepEqual(novAreas,[1.5,35]);assert.equal(n.getWorksheet('NOV').getCell('J8').value,null);
+ assert.equal(d.getWorksheet('DEZ').getCell('J6').value,25);assert.equal(d.getWorksheet('DEZ').getCell('P6').value,12);assert.equal(d.getWorksheet('DEZ').getCell('J7').value,null);
 });

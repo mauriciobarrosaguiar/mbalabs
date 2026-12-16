@@ -25,7 +25,7 @@ export function DroneMissionContextReset() {
       // A sincronização V4 é responsável por comparar aparelho/nuvem e abrir conflito se necessário.
       const status = readStatus();
       const started = readBoolean("dronegestor:started:v3");
-      if (started || ["em_execucao", "pausada", "suspensa", "pendente_sync", "finalizada"].includes(status)) {
+      if (started || ["em_execucao", "pausada", "suspensa", "parcial", "pendente_sync", "finalizada"].includes(status)) {
         localStorage.setItem(RESET_MARKER, osId);
         return;
       }

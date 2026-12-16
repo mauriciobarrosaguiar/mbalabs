@@ -44,8 +44,13 @@ export async function POST(request: NextRequest) {
   const previous = history.at(-1);
   if (previous && (totals.areaAplicadaHa < previous.areaAplicadaHa || previous.snapshot.tankRecords.some((old:any)=>!state.tankRecords.some((item:any)=>JSON.stringify(item)===JSON.stringify(old)))))
     throw new DroneOsAccessError('A complementação não pode remover ou alterar cargas anteriores.',409);
+  if(body.reason === 'Fim do dia') {
+    const oldIds=new Set((previous?.snapshot?.tankRecords||[]).map((item:any)=>item.id));
+    const newRecords=state.tankRecords.filter((item:any)=>!oldIds.has(item.id));
+    if(newRecords.filter((item:any)=>item.daily).length!==1 || !newRecords.at(-1)?.daily) throw new DroneOsAccessError('Registre somente um novo trabalho diário por encerramento.',400);
+  }
   const at = new Date().toISOString();
-  const execution = {...totals, requestId:body.requestId, at, usuarioId:c.userId, snapshot:state};
+  const execution = {...totals, requestId:body.requestId, at, usuarioId:c.userId, pilotoNome:session.profile.nome||'Piloto', snapshot:state};
   const next = {...os.row.detalhes,updatedAt:at,data:{...os.data,status:'suspensa',execucaoParcialAtiva:true,execucoesParciais:[...history,execution]}};
   let update=admin.from('core_logs').update({detalhes:next}).eq('id',os.row.id);
   const version=os.row.detalhes.updatedAt;

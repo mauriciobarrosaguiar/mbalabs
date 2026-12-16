@@ -24,6 +24,8 @@ import {
 
 type Product = { nome?: string; dose?: number; unidade?: string };
 type Summary = {
+  horasEfetivas?: string;
+  dataAplicacao?: string;
   climaCampoConfirmado?: boolean;
   sarpasConfirmado?: boolean;
   ordemServicoId?: string;
@@ -92,6 +94,7 @@ function dateLabel(value?: string) {
     ? new Date(value).toLocaleString("pt-BR", {
         dateStyle: "short",
         timeStyle: "short",
+        timeZone: "America/Araguaina",
       })
     : "Data não informada";
 }
@@ -101,7 +104,7 @@ function initial(item: Item): Draft {
     classe: item.review?.classe || "",
     tipoAeronave: item.review?.tipoAeronave || "Drone",
     tipoServico: item.review?.tipoServico || "",
-    horasAplicacao: item.review?.horasAplicacao || "",
+    horasAplicacao: item.review?.horasAplicacao || item.summary.horasEfetivas || "",
     observacao: item.review?.observacao || "",
   };
 }

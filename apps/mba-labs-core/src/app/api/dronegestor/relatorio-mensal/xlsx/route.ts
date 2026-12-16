@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
+import { projectDroneReportEvents, readDroneReportOrders, readDroneReportFinals, reportApplicationMonth, realApplicationRate } from "../../../../../lib/dronegestor-daily-report.ts";
 import { populateMapaArchive } from "@/lib/dronegestor-mapa-archive";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
@@ -204,26 +205,18 @@ export async function GET(request:NextRequest){
    monthRange(month);
    if(!/^2026-(0[1-9]|1[0-2])$/.test(month))
      return NextResponse.json({error:"Para esta exportação utilize o modelo MAPA 2026 e selecione um mês de 2026."},{status:422});
-   const events=admin.from("core_logs").select("id,detalhes,created_at").eq("app_slug","dronegestor")
-     .eq("acao",FINALIZED_ACTION).order("created_at",{ascending:true}).limit(3000);
    const approvals=admin.from("core_logs").select("detalhes,created_at").eq("app_slug","dronegestor")
      .eq("acao","operacao_revisao_mapa_2026_v1").order("created_at",{ascending:true}).limit(5000);
-   const [{data,error},revisions,p,template]=await Promise.all([
-     scope(events,current),scope(approvals,current),profile(admin,current),officialTemplate(admin,current)]);
-   if(error)throw error;if(revisions.error)throw revisions.error;
+   const [finals,orders,revisions,p,template]=await Promise.all([readDroneReportFinals(admin,q=>scope(q,current)),readDroneReportOrders(admin,q=>scope(q,current)),scope(approvals,current),profile(admin,current),officialTemplate(admin,current)]);
+   if(revisions.error)throw revisions.error;
    if(!template)return NextResponse.json({error:"Cadastre uma única vez o XLSX oficial de 2026 em Relatório mensal MAPA."},{status:422});
-   if((data??[]).length===3000)return NextResponse.json({error:"Histórico excedeu o limite seguro de extração. Solicite paginação."},{status:422});
    if((revisions.data??[]).length===5000)return NextResponse.json({error:"Revisões excederam o limite seguro de extração. Solicite paginação."},{status:422});
    const reviewById=new Map<string,Record<string,any>>();
    for(const event of revisions.data??[]){
      const r=obj(event.detalhes),id=text(r.operationEventId);
      if(id)reviewById.set(id,r);
    }
-   const selected=(data??[]).filter((event:any)=>{
-     const summary=obj(event.detalhes?.summary);
-     const timestamp=text(summary.finalizadaEm)||text(event.detalhes?.finalizedAt)||text(event.created_at);
-     return reportMonth(timestamp)===month;
-   });
+   const selected=projectDroneReportEvents(finals,orders).filter(event=>reportApplicationMonth(event)===month);
    const pending=selected.filter((event:any)=>reviewById.get(String(event.id))?.status!=="aprovado");
    if(pending.length)return NextResponse.json({error:`Existem ${pending.length} operações sem aprovação válida. Revise-as na Central de conferência antes de exportar.`,pending:pending.length},{status:422});
    const rows:OfficialRow[]=[];
@@ -235,7 +228,7 @@ export async function GET(request:NextRequest){
      if(!["agrotoxico","bioinsumo","outros","semeadura"].includes(category))throw new Error("Categoria de produto ausente na revisão.");
      if(!["APLICAÇÃO DE AGROTÓXICO","APLICAÇÃO DE BIOINSUMO","APLICAÇÃO DE FERTILIZANTE","APLICAÇÃO ADJUVANTE","SEMEADURA","OUTROS"].includes(service))
        throw new Error("Tipo de serviço fora das opções suportadas do modelo MAPA.");
-     const area=num(s.areaConcluidaHa??s.areaHa),dose=num(product.dose),volume=num(s.volumeLHa),unit=text(product.unidade);
+     const area=num(s.areaConcluidaHa??s.areaHa),dose=num(product.dose),volume=realApplicationRate(s),unit=text(product.unidade);
      const duration=hhmm(text(review.horasAplicacao));
      if(area<=0||dose<=0||!text(s.municipio)||!text(s.uf)||!text(s.registroAnac)||!unit)
        throw new Error(`Dados incompletos na OS ${text(s.ordemServicoNumero)||event.id}. Corrija antes de exportar.`);
