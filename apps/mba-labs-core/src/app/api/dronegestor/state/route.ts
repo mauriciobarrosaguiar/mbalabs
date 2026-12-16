@@ -1,3 +1,4 @@
+import { validateDailyRecords } from "@/lib/dronegestor-daily";
 import { hasDroneCoordinates } from "@/lib/dronegestor-coordinates";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionProfile } from "@/lib/core-data";
@@ -118,7 +119,7 @@ async function getContext(): Promise<{ current: ApiContext | null; response: Nex
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };
@@ -262,6 +263,7 @@ function validateFinalization(
 ) {
   if (!summary.ordemServicoId)
     throw new DroneOsAccessError("Selecione uma OS antes de concluir a aplicação em campo.", 400);
+  validateDailyRecords(state.tankRecords,Number(state.progressHa));
   if (summary.areaHa <= 0) throw new Error("Área planejada inválida.");
   const actual = Number(state.progressHa);
   if (!Number.isFinite(actual) || actual < 0 || actual > summary.areaHa)
@@ -599,7 +601,7 @@ export async function POST(request: NextRequest) {
     const state = validateState(body?.state);
     const operationId =
       textValue(body?.operationId) || textValue(state.operationId) || crypto.randomUUID();
-    const pilotName = textValue(body?.pilotName) || current.usuario.nome || "Piloto";
+    const pilotName = current.usuario.nome || textValue(body?.pilotName) || "Piloto";
     const admin = createSupabaseAdminClient() as any;
     const settings = await loadSettings(admin, current);
     const summary = buildOperationSummary(state, pilotName, settings);
@@ -679,8 +681,8 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    if (osData.status === "concluida")
-      throw new DroneOsAccessError("Esta OS já foi encerrada.", 409);
+    if (["concluida","campo_concluido"].includes(osData.status))
+      throw new DroneOsAccessError("Esta OS já foi concluída em campo.", 409);
 
     const finalizedAt = new Date().toISOString();
     const detalhes = {

@@ -1,4 +1,6 @@
-export const interruptionReasons = ['Chuva', 'Vento', 'Drone', 'Bateria', 'Falta de produto', 'Equipamento', 'Obstáculos', 'Solicitação do cliente', 'Outro'] as const;
+import { validateDailyRecords } from "./dronegestor-daily.ts";
+
+export const interruptionReasons = ['Chuva', 'Vento', 'Drone', 'Bateria', 'Falta de produto', 'Equipamento', 'Obstáculos', 'Solicitação do cliente', 'Outro', 'Fim do dia'] as const;
 
 type RecordValue = Record<string, any>;
 export function validatePartialExecution(state: RecordValue, plannedArea: number, reason: unknown, justification: unknown) {
@@ -11,6 +13,8 @@ export function validatePartialExecution(state: RecordValue, plannedArea: number
   if (Number(state.mission?.area) !== plannedArea) throw new Error('A área planejada diverge da OS.');
   const tanks = state.tankRecords;
   if (!Array.isArray(tanks) || !tanks.length) throw new Error('Registre as cargas efetivamente aplicadas.');
+  validateDailyRecords(tanks, area);
+  if(reason === 'Fim do dia' && !tanks.at(-1)?.daily) throw new Error('Informe os dados reais do trabalho do dia.');
   const ids = new Set<string>();
   let applied = 0;
   for (const tank of tanks) {

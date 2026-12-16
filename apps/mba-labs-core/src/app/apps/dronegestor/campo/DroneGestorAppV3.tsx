@@ -399,7 +399,7 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
     if (!response.ok) throw new Error(payload?.error || "Não foi possível atualizar a OS.");
     const registro = payload?.item?.data?.sarpasRegistroInicio;
     if (status === "em_execucao" && registro) setMission(current => ({...current, sarpasPendenteAoIniciar: registro.pendente === true, sarpasSituacao: registro.status as SarpasStatus, sarpasNumero: registro.referencia || "", sarpasConfirmado: registro.status === "autorizado" && Boolean(registro.referencia), sarpasComprovanteAnexado: registro.comprovante === true}));
-    return true;
+    return payload?.item?.data || null;
   }
 
   async function startOperation() {
@@ -412,11 +412,22 @@ export function DroneGestorAppV3({ userName, userType, canManage }: { userName: 
       return flash("O padrão da empresa foi atualizado. Revise o checklist antes de iniciar.");
     }
     if (!canStart) return flash("Ainda existem etapas obrigatórias pendentes. Confira as pendências.");
-    try { await patchOs("em_execucao"); } catch (error) { return flash(error instanceof Error ? error.message : "Não foi possível iniciar a OS."); }
+    let checkpoint:any;
+    try {
+      const serverOs=await patchOs("em_execucao");
+      checkpoint=serverOs?.execucoesParciais?.at(-1);
+      if(checkpoint?.snapshot?.mission?.ordemServicoId===mission.ordemServicoId && Array.isArray(checkpoint.snapshot.tankRecords)){
+        const saved=checkpoint.snapshot.tankRecords as TankRecord[];
+        const local=readRaw<TankRecord[]>(KEYS.tankRecords,[]);
+        if(local.some(r=>!saved.some(s=>JSON.stringify(s)===JSON.stringify(r))))return flash("Há registros locais diferentes do checkpoint da OS. Confira a sincronização antes de continuar.");
+        setTankRecords(saved);setProgressHa(Number(checkpoint.areaAplicadaHa));setOccurrences(checkpoint.snapshot.occurrences||[]);
+        localStorage.setItem(KEYS.tankRecords,JSON.stringify(saved));localStorage.setItem(KEYS.progress,JSON.stringify(checkpoint.areaAplicadaHa));
+      }
+    } catch (error) { return flash(error instanceof Error ? error.message : "Não foi possível iniciar a OS."); }
     let id = localStorage.getItem(KEYS.operationId) || "";
     if (!id) { id = createId("op"); localStorage.setItem(KEYS.operationId, id); }
     const now = new Date().toISOString();
-    setStartedAt(startedAt || now); localStorage.removeItem("dronegestor:partialRequest:v1:" + mission.ordemServicoId); setEndedAt(""); setOperationStarted(true); setPaused(false); setMissionStatus("em_execucao"); setFinalSaved(false); go("execucao");
+    setStartedAt(checkpoint?.snapshot?.startedAt || startedAt || now); localStorage.removeItem("dronegestor:partialRequest:v1:" + mission.ordemServicoId); setEndedAt(""); setOperationStarted(true); setPaused(false); setMissionStatus("em_execucao"); setFinalSaved(false); go("execucao");
   }
   function togglePause() {
     if (!operationStarted) return;

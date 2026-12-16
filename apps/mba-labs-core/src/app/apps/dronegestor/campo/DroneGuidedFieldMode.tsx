@@ -1,153 +1,122 @@
 "use client";
 
-import { AlertTriangle, Check, Clock3, CloudOff, CloudUpload, Droplets, MapPinned, Pause, Play, RotateCcw, Send, ShieldCheck, UserRound, Wifi } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { interruptionReasons } from "@/lib/dronegestor-partial";
+import { AlertTriangle, Check, CloudOff, MapPinned, Wifi } from "lucide-react";
+import { useEffect, useState } from "react";
+import { applicationDate, dailyIssue, effectiveMinutes, type ApplicationRecord, type DailyProduct, validateDailyRecords } from "@/lib/dronegestor-daily";
 import { snapshotDroneLocalState } from "./DronePersistenceSync";
 
-type Product={id?:string;nome:string;dose:number;unidade:string};
-type Mission={
-  ordemServicoId?:string;ordemServicoNumero?:string;clienteNome?:string;fazendaNome?:string;talhaoNome?:string;
-  cultura?:string;alvo?:string;tipoAtividade?:string;area:number;drone?:string;registroAnac?:string;
-  volume:number;tanque:number;produtos:Product[];
-  sarpasSituacao?:string;sarpasConfirmado?:boolean;sarpasComprovanteAnexado?:boolean;sarpasPendenteAoIniciar?:boolean;
-};
-type TankRecord={id:string;at:string;areaHa:number;volumeL:number;note?:string};
+type Mission={ordemServicoId?:string;ordemServicoNumero?:string;clienteNome?:string;fazendaNome?:string;talhaoNome?:string;cultura?:string;area:number;drone?:string;volume:number;produtos:DailyProduct[];sarpasSituacao?:string;sarpasConfirmado?:boolean;sarpasComprovanteAnexado?:boolean};
 type Occurrence={id:string;at:string;text:string;categoria?:string;observacao?:string;latitude?:number|null;longitude?:number|null};
 type PendingFinalization={operationId:string;pilotName:string;state:Record<string,unknown>;requestedAt:string;ordemServicoId?:string};
-type Weather={latitude?:number;longitude?:number;capturedAt?:string};
-
-const K={
-  mission:"dronegestor:mission:v2",progress:"dronegestor:progress:v2",tanks:"dronegestor:tankRecords:v4",
-  occurrences:"dronegestor:occurrences:v2",started:"dronegestor:started:v3",paused:"dronegestor:paused:v3",
-  status:"dronegestor:missionStatus:v4",startedAt:"dronegestor:startedAt:v4",endedAt:"dronegestor:endedAt:v4",
-  view:"dronegestor:view:v3",operationId:"dronegestor:operationId:v3",lastFinalized:"dronegestor:lastFinalizedOperationId:v3",
-  queue:"dronegestor:finalizationQueue:v4",weather:"dronegestor:weather",calibration:"dronegestor:calibration:v2",
-  checklist:"dronegestor:checklist:v2",insight:"dronegestor:insightAccepted:v2",risk:"dronegestor:riskAccepted:v2"
-} as const;
-const occurrenceTypes=["Clima mudou","Falha no drone","Bateria","Vazamento","Obstáculo","Risco de deriva","Acidente / queda","Outro"];
-
+type PartialRequest={osId:string;requestId:string;reason:string;justification:string;state:Record<string,unknown>};
+type Draft={date:string;start:string;end:string;hours:string;area:string;volume:string;products:DailyProduct[];note:string};
+const K={mission:"dronegestor:mission:v2",progress:"dronegestor:progress:v2",tanks:"dronegestor:tankRecords:v4",occurrences:"dronegestor:occurrences:v2",started:"dronegestor:started:v3",paused:"dronegestor:paused:v3",status:"dronegestor:missionStatus:v4",startedAt:"dronegestor:startedAt:v4",endedAt:"dronegestor:endedAt:v4",view:"dronegestor:view:v3",operationId:"dronegestor:operationId:v3",lastFinalized:"dronegestor:lastFinalizedOperationId:v3",queue:"dronegestor:finalizationQueue:v4",weather:"dronegestor:weather",calibration:"dronegestor:calibration:v2",checklist:"dronegestor:checklist:v2",risk:"dronegestor:riskAccepted:v2"};
+const input="min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base";
+const label="grid gap-1 text-sm font-semibold text-slate-700";
 function read<T>(key:string,fallback:T):T{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as T:fallback}catch{return fallback}}
 function write(key:string,value:unknown){localStorage.setItem(key,JSON.stringify(value))}
-function n(v:unknown){const x=Number(v);return Number.isFinite(x)?x:0}
-function round(v:number,d=2){const f=10**d;return Math.round(v*f)/f}
-function fmt(v:number,d=1){return new Intl.NumberFormat("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number.isFinite(v)?v:0)}
-function id(prefix:string){return typeof crypto!=="undefined"&&"randomUUID" in crypto?crypto.randomUUID():`${prefix}-${Date.now()}-${Math.random().toString(36).slice(2)}`}
-function amount(product:Product,area:number,volumeL:number){const dose=n(product.dose);let value=0,unit="";if(product.unidade==="mL/ha"){value=area*dose;unit="mL"}else if(product.unidade==="L/ha"){value=area*dose;unit="L"}else if(product.unidade==="g/ha"){value=area*dose;unit="g"}else if(product.unidade==="kg/ha"){value=area*dose;unit="kg"}else if(product.unidade==="mL/100L"){value=volumeL/100*dose;unit="mL"}else if(product.unidade==="g/100L"){value=volumeL/100*dose;unit="g"}if(unit==="mL"&&value>=1000)return{value:value/1000,unit:"L"};if(unit==="g"&&value>=1000)return{value:value/1000,unit:"kg"};return{value,unit}}
-function clock(iso:string){if(!iso)return"—";const d=new Date(iso);return Number.isNaN(d.getTime())?"—":d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
-function elapsed(start:string,now:number){const ms=Math.max(0,now-Date.parse(start||""));if(!Number.isFinite(ms))return"—";const total=Math.floor(ms/60000);return`${Math.floor(total/60)}h ${String(total%60).padStart(2,"0")}min`}
-
+function fmt(v:number,d=2){return new Intl.NumberFormat("pt-BR",{maximumFractionDigits:d}).format(v)}
+function round(v:number,d=3){return Number(v.toFixed(d))}
+function id(){return crypto.randomUUID()}
+function ownerKey(osId:string){return (localStorage.getItem("dronegestor:deviceOwner:v1")||"local")+":"+osId}
+function emptyDraft(m:Mission):Draft{return{date:applicationDate(new Date().toISOString()),start:"",end:"",hours:"",area:"",volume:"",products:(m.produtos||[]).map(p=>({...p})),note:""}}
+function dateTime(date:string,time:string){return time?date+"T"+time+":00-03:00":""}
+function leave(view="inicio"){localStorage.setItem(K.view,view);window.location.reload()}
+function openMap(){const button=document.querySelector('button[aria-label="Registrar mapa usado no voo"]') as HTMLButtonElement|null;button?.click();return Boolean(button)}
 export function DroneGuidedFieldMode({pilotName}:{pilotName:string}){
-  const[active,setActive]=useState(false),[mission,setMission]=useState<Mission|null>(null),[progress,setProgress]=useState(0),[tanks,setTanks]=useState<TankRecord[]>([]),[occurrences,setOccurrences]=useState<Occurrence[]>([]),[paused,setPaused]=useState(false),[startedAt,setStartedAt]=useState(""),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
-  const[partialOpen,setPartialOpen]=useState(false),[partialReason,setPartialReason]=useState<string>(interruptionReasons[0]),[partialNote,setPartialNote]=useState("");
-  const[areaInput,setAreaInput]=useState(""),[volumeInput,setVolumeInput]=useState(""),[notice,setNotice]=useState(""),[occOpen,setOccOpen]=useState(false),[occType,setOccType]=useState(occurrenceTypes[0]),[occNote,setOccNote]=useState(""),[finishing,setFinishing]=useState(false);
-
-  useEffect(()=>{
-    const refresh=()=>{
-      const view=localStorage.getItem(K.view)||"";const started=Boolean(read(K.started,false));
-      const should=view==="execucao"&&started;
-      setActive(should);
-      if(!should)return;
-      setMission(read<Mission|null>(K.mission,null));setProgress(n(read(K.progress,0)));setTanks(read<TankRecord[]>(K.tanks,[]));setOccurrences(read<Occurrence[]>(K.occurrences,[]));setPaused(Boolean(read(K.paused,false)));setStartedAt(read(K.startedAt,""));
-    };
-    const connectivity=()=>setOnline(navigator.onLine);
-    refresh();connectivity();
-    const timer=window.setInterval(refresh,700),clockTimer=window.setInterval(()=>setNow(Date.now()),30000);
-    window.addEventListener("online",connectivity);window.addEventListener("offline",connectivity);window.addEventListener("pageshow",refresh);
-    return()=>{window.clearInterval(timer);window.clearInterval(clockTimer);window.removeEventListener("online",connectivity);window.removeEventListener("offline",connectivity);window.removeEventListener("pageshow",refresh)};
-  },[]);
-
-  useEffect(()=>{
-    if(!active)return;
-    const persist=()=>{write(K.progress,progress);write(K.tanks,tanks);write(K.occurrences,occurrences);write(K.paused,paused);write(K.status,paused?"pausada":"em_execucao")};
-    persist();const timer=window.setInterval(persist,900);return()=>window.clearInterval(timer);
-  },[active,progress,tanks,occurrences,paused]);
-
-  const totalArea=Math.max(0,n(mission?.area)),remaining=Math.max(0,totalArea-progress),areaDone=totalArea>0&&progress>=totalArea-.01;
-  const actualVolume=useMemo(()=>tanks.reduce((s,r)=>s+n(r.volumeL),0),[tanks]);
-  const nextLoad=useMemo(()=>{
-    const rate=Math.max(0,n(mission?.volume)),capacity=Math.max(0,n(mission?.tanque));if(!rate||!capacity||!remaining)return{volume:0,area:0,products:[] as Array<{product:Product;result:{value:number;unit:string};formula:string}>};
-    const volume=Math.min(capacity,remaining*rate),area=volume/rate;
-    const products=(mission?.produtos||[]).filter(p=>p.nome&&n(p.dose)>0).map(product=>{const result=amount(product,area,volume);const formula=product.unidade.includes("/100L")?`${fmt(n(product.dose),3)} × (${fmt(volume,1)} ÷ 100) = ${fmt(result.value,3)} ${result.unit}`:`${fmt(n(product.dose),3)} × ${fmt(area,2)} = ${fmt(result.value,3)} ${result.unit}`;return{product,result,formula}});
-    return{volume,area,products};
-  },[mission,remaining]);
-
-  function flash(text:string){setNotice(text);window.setTimeout(()=>setNotice(""),4500)}
-  function fillNext(){if(!nextLoad.area)return;setAreaInput(String(round(nextLoad.area,3)));setVolumeInput(String(round(nextLoad.volume,2)));flash("Valores calculados preenchidos. Ajuste se o realizado for diferente.")}
-  function registerLoad(){if(paused)return flash("Retome a aplicação antes de registrar a carga.");const area=n(areaInput),volume=n(volumeInput);if(area<=0||volume<=0)return flash("Informe a área e o volume realmente aplicados nesta carga.");if(area>remaining+.01)return flash(`A área informada ultrapassa os ${fmt(remaining,2)} ha restantes.`);if(n(mission?.tanque)>0&&volume>n(mission?.tanque)+.01)return flash("O volume ultrapassa a capacidade cadastrada do tanque. Confira antes de salvar.");const rec:TankRecord={id:id("tanque"),at:new Date().toISOString(),areaHa:round(area,3),volumeL:round(volume,2)};const next=[...tanks,rec],nextProgress=round(Math.min(totalArea,progress+area),3);setTanks(next);setProgress(nextProgress);write(K.tanks,next);write(K.progress,nextProgress);setAreaInput("");setVolumeInput("");flash(nextProgress>=totalArea-.01?"Área planejada atingida. Confira o resumo e conclua a aplicação em campo.":"Carga registrada. O próximo cálculo já foi atualizado.")}
-  function undo(){if(paused||!tanks.length)return;const last=tanks[tanks.length-1];if(!window.confirm(`Desfazer a última carga de ${fmt(last.areaHa,2)} ha / ${fmt(last.volumeL,1)} L?`))return;const next=tanks.slice(0,-1),nextProgress=round(Math.max(0,progress-last.areaHa),3);setTanks(next);setProgress(nextProgress);write(K.tanks,next);write(K.progress,nextProgress)}
-  function togglePause(){const next=!paused;setPaused(next);write(K.paused,next);write(K.status,next?"pausada":"em_execucao");flash(next?"Aplicação pausada. Os dados continuam salvos neste aparelho.":"Aplicação retomada.")}
-  function saveOccurrence(){const note=occNote.trim(),weather=read<Weather>(K.weather,{});const text=`${occType}${note?`: ${note}`:""}`;const item:Occurrence={id:id("oc"),at:new Date().toISOString(),text,categoria:occType,observacao:note,latitude:Number.isFinite(Number(weather.latitude))?Number(weather.latitude):null,longitude:Number.isFinite(Number(weather.longitude))?Number(weather.longitude):null};const next=[...occurrences,item];setOccurrences(next);write(K.occurrences,next);setOccOpen(false);setOccNote("");flash("Ocorrência registrada com horário e localização disponível.")}
-  function openMap(){const button=document.querySelector('button[aria-label="Registrar mapa usado no voo"]') as HTMLButtonElement|null;if(button){button.click();return}flash("Abra “Mapa da área” para anexar a evidência desta OS.")}
-  function leaveField(){localStorage.setItem(K.view,"inicio");window.location.reload()}
-
-  async function sendFinalization(payload:PendingFinalization){const response=await fetch("/api/dronegestor/state",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({state:payload.state,operationId:payload.operationId,pilotName:payload.pilotName}),cache:"no-store",keepalive:true});const data=await response.json().catch(()=>null);if(!response.ok)throw new Error(data?.error||"Não foi possível registrar a aplicação.");if(payload.ordemServicoId&&data?.osConcluida!==true)throw new Error("A aplicação foi salva, mas a OS ainda não confirmou a conclusão em campo.");return data}
-  function buildFinalState(end:string){const currentMission=read<Record<string,unknown>>(K.mission,{}),state=snapshotDroneLocalState({mission:currentMission,progressHa:progress,tankRecords:tanks,insightAccepted:Boolean(read(K.insight,false)),riskAccepted:Boolean(read(K.risk,false)),calibration:read(K.calibration,{}),checklist:read(K.checklist,{}),occurrences,weather:read(K.weather,{}),operationStarted:false,paused:false,missionStatus:"pendente_sync",startedAt,endedAt:end} as any) as Record<string,unknown>;state.concluida=true;state.concluidaNoDispositivoEm=end;return state}
-  async function finishPartial(){
-    if(finishing)return;
-    if(!navigator.onLine)return flash("Sem internet: pause a aplicação. O encerramento parcial precisa ser confirmado pelo servidor.");
-    setFinishing(true);
-    try {
-      const requestKey="dronegestor:partialRequest:v1:"+mission?.ordemServicoId;
-      const requestId=localStorage.getItem(requestKey)||id("partial");localStorage.setItem(requestKey,requestId);
-      const response=await fetch("/api/dronegestor/execucao-parcial",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({osId:mission?.ordemServicoId,requestId,reason:partialReason,justification:partialNote,state:snapshotDroneLocalState({progressHa:progress,tankRecords:tanks,occurrences,startedAt})})});
-      const data=await response.json();if(!response.ok)throw new Error(data.error||"Falha ao encerrar parcialmente.");
-      const savedMission=read<Record<string,unknown>>(K.mission,{});
-      write(K.mission,{...savedMission,climaCampoConfirmado:false,climaCampoMedidoEm:""});
-      write(K.risk,false);
-      const calibration=read<Record<string,boolean>>(K.calibration,{}),checklist=read<Record<string,boolean>>(K.checklist,{});
-      write(K.calibration,Object.fromEntries(Object.keys(calibration).map(k=>[k,false])));
-      write(K.checklist,Object.fromEntries(Object.keys(checklist).map(k=>[k,false])));
-      write(K.started,false);write(K.paused,true);write(K.status,"parcial");localStorage.setItem(K.view,"inicio");
-      localStorage.removeItem(requestKey);
-      window.location.reload();
-    }catch(error){flash(error instanceof Error?error.message:"Falha ao encerrar parcialmente.");setFinishing(false);}
-  }
-  async function finish(){if(finishing||!areaDone)return flash("Conclua 100% da área real antes de finalizar o campo.");if(!window.confirm(`Concluir a aplicação em campo com ${fmt(progress,2)} ha e ${tanks.length} carga(s) registradas?`))return;setFinishing(true);const end=new Date().toISOString(),operationId=localStorage.getItem(K.operationId)||id("op");localStorage.setItem(K.operationId,operationId);const state=buildFinalState(end);state.operationId=operationId;const payload:PendingFinalization={operationId,pilotName,state,requestedAt:end,ordemServicoId:mission?.ordemServicoId};write(K.endedAt,end);
-    if(!navigator.onLine){const queue=read<PendingFinalization[]>(K.queue,[]);if(!queue.some(i=>i.operationId===operationId))write(K.queue,[...queue,payload]);write(K.started,false);write(K.paused,false);write(K.status,"pendente_sync");localStorage.setItem(K.view,"relatorios");setFinishing(false);flash("Sem internet: a conclusão ficou protegida neste aparelho e será enviada quando o sinal voltar.");window.setTimeout(()=>window.location.reload(),1300);return}
-    try{await sendFinalization(payload);localStorage.setItem(K.lastFinalized,operationId);write(K.started,false);write(K.paused,false);write(K.status,"finalizada");localStorage.setItem(K.view,"relatorios");window.location.href="/apps/dronegestor/pacote-operacao"}catch(error){const queue=read<PendingFinalization[]>(K.queue,[]);if(!queue.some(i=>i.operationId===operationId))write(K.queue,[...queue,payload]);write(K.started,false);write(K.paused,false);write(K.status,"pendente_sync");localStorage.setItem(K.view,"relatorios");setFinishing(false);flash(error instanceof Error?`${error.message} A conclusão ficou protegida para nova tentativa.`:"Conclusão protegida para sincronização.");window.setTimeout(()=>window.location.reload(),1600)}
-  }
-
-  if(!active||!mission)return null;
-  const pct=totalArea>0?Math.min(100,progress/totalArea*100):0;
-  return <div className="fixed inset-0 z-[90] overflow-y-auto bg-[#f4f8f1] text-slate-950">
-    <div className="mx-auto min-h-screen w-full max-w-2xl pb-28">
-      <header className="sticky top-0 z-20 border-b border-emerald-100 bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-3"><span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${paused?"bg-amber-100 text-amber-800":"bg-emerald-100 text-emerald-800"}`}>{paused?<Pause size={21}/>:<Play size={21}/>}</span><div className="min-w-0 flex-1"><span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">Modo Campo • {mission.ordemServicoNumero||"OS ativa"}</span><h1 className="truncate text-lg font-black">{paused?"Registro pausado":"Registro de campo"}</h1></div><button onClick={leaveField} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-black text-slate-600">Sair da tela</button></div>
-      </header>
-
-      <div className="grid gap-4 p-3 sm:p-5">
-        {(!mission.sarpasConfirmado || !mission.sarpasComprovanteAnexado || mission.sarpasSituacao!=="autorizado")&&<section className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-amber-950"><div className="flex gap-2"><AlertTriangle size={20} className="shrink-0"/><div><strong className="text-sm">{mission.sarpasSituacao==="negado"?"SARPAS negado":"Atenção: SARPAS pendente"}</strong><p className="mt-1 text-xs">Registre apenas dados reais. Não decole sem autorização oficial quando exigida. <a className="font-bold underline" href="https://sarpas.decea.mil.br/" target="_blank" rel="noreferrer">Abrir SARPAS</a></p></div></div></section>}
-
-        <div className={`flex items-start gap-3 rounded-2xl border p-3 ${online?"border-emerald-200 bg-emerald-50 text-emerald-950":"border-amber-300 bg-amber-50 text-amber-950"}`}>{online?<Wifi className="mt-0.5 shrink-0" size={18}/>:<CloudOff className="mt-0.5 shrink-0" size={18}/>}<div><strong className="text-sm">{online?"Conectado • dados salvos neste aparelho":"Sem internet • continue trabalhando"}</strong><p className="mt-0.5 text-xs leading-5">{online?"O Agrovoo mantém uma cópia local durante a aplicação.":"Área, cargas e ocorrências continuam sendo salvas no celular. A sincronização volta automaticamente quando houver sinal."}</p></div></div>
-
-        <section className="rounded-[28px] bg-gradient-to-br from-emerald-950 to-emerald-700 p-5 text-white shadow-lg">
-          <div className="grid gap-3 sm:grid-cols-2"><div><span className="text-xs font-bold text-emerald-200">Piloto</span><strong className="mt-1 flex items-center gap-2 text-lg"><UserRound size={18}/>{pilotName}</strong></div><div><span className="text-xs font-bold text-emerald-200">Drone</span><strong className="mt-1 block text-lg">{mission.drone||"—"}</strong></div><div><span className="text-xs font-bold text-emerald-200">Área</span><strong className="mt-1 block">{[mission.fazendaNome,mission.talhaoNome].filter(Boolean).join(" • ")||"Talhão da OS"}</strong></div><div><span className="text-xs font-bold text-emerald-200">Início / tempo</span><strong className="mt-1 flex items-center gap-2"><Clock3 size={17}/>{clock(startedAt)} • {elapsed(startedAt,now)}</strong></div></div>
-          <div className="mt-5 flex items-end justify-between gap-3"><div><span className="text-xs font-bold text-emerald-200">Progresso real</span><strong className="mt-1 block text-5xl">{fmt(pct,0)}%</strong></div><div className="text-right"><span className="text-xs text-emerald-200">Área restante</span><strong className="block text-xl">{fmt(remaining,2)} ha</strong></div></div><div className="mt-3 h-3 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white transition-all" style={{width:`${pct}%`}}/></div><p className="mt-2 text-sm text-emerald-100">{fmt(progress,2)} de {fmt(totalArea,2)} ha • {tanks.length} carga(s) • {fmt(actualVolume,1)} L registrados</p>
-        </section>
-
-        {!areaDone&&<section className="rounded-[26px] border border-sky-200 bg-white p-4 shadow-sm">
-          <div className="flex items-start gap-3"><span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-sky-100 text-sky-800"><Droplets size={21}/></span><div><strong className="block text-base font-black">Próxima carga</strong><p className="mt-1 text-sm leading-5 text-slate-600">O sistema calcula. Você confere antes de preparar e registra o que realmente foi aplicado ao terminar a carga.</p></div></div>
-          <div className="mt-4 rounded-2xl bg-sky-50 p-4"><div className="grid grid-cols-2 gap-3"><div><span className="text-xs text-slate-500">Volume da próxima carga (L)</span><strong className="block text-xl">{fmt(nextLoad.volume,1)} L</strong></div><div><span className="text-xs text-slate-500">Taxa de aplicação</span><strong className="block text-xl">{fmt(n(mission.volume),1)} L/ha</strong></div></div><div className="mt-3 rounded-xl bg-white px-3 py-2 text-sm font-black text-sky-950">M ÷ V = {fmt(nextLoad.volume,1)} ÷ {fmt(n(mission.volume),1)} = {fmt(nextLoad.area,2)} ha</div></div>
-          <div className="mt-3 grid gap-2">{nextLoad.products.map(({product,result,formula})=><div key={`${product.nome}-${product.unidade}`} className="rounded-xl border border-slate-200 p-3"><span className="text-xs font-bold text-slate-500">Produto</span><strong className="block">{product.nome}</strong><p className="mt-1 text-sm font-black text-emerald-800">{formula}</p><small className="text-slate-500">Quantidade calculada: {fmt(result.value,3)} {result.unit}</small></div>)}</div>
-          <button type="button" onClick={fillNext} disabled={paused} className="mt-3 min-h-12 w-full rounded-xl bg-sky-700 px-4 font-black text-white disabled:opacity-40">Usar valores desta carga</button>
-          <div className="mt-4 border-t border-slate-100 pt-4"><strong className="text-sm">Ao terminar esta carga, confirme o realizado</strong><div className="mt-2 grid grid-cols-2 gap-2"><label className="grid gap-1 text-xs font-black text-slate-600">Área real (ha)<input value={areaInput} onChange={e=>setAreaInput(e.target.value)} disabled={paused} type="number" step="any" className="min-h-12 rounded-xl border border-slate-200 px-3 text-base"/></label><label className="grid gap-1 text-xs font-black text-slate-600">Volume usado (L)<input value={volumeInput} onChange={e=>setVolumeInput(e.target.value)} disabled={paused} type="number" step="any" className="min-h-12 rounded-xl border border-slate-200 px-3 text-base"/></label></div><div className="mt-2 grid grid-cols-2 gap-2"><button onClick={registerLoad} disabled={paused} className="min-h-12 rounded-xl bg-emerald-700 px-3 font-black text-white disabled:opacity-40"><Check className="mr-1 inline" size={18}/>Confirmar carga</button><button onClick={undo} disabled={paused||!tanks.length} className="min-h-12 rounded-xl border border-slate-200 bg-white px-3 font-black text-slate-700 disabled:opacity-40"><RotateCcw className="mr-1 inline" size={18}/>Desfazer última</button></div></div>
-        </section>}
-
-        {!areaDone&&<section className="grid grid-cols-2 gap-3"><button onClick={togglePause} className={`min-h-16 rounded-2xl border px-3 font-black ${paused?"border-emerald-200 bg-emerald-50 text-emerald-900":"border-slate-200 bg-white text-slate-800"}`}>{paused?<><Play className="mr-2 inline"/>Retomar</>:<><Pause className="mr-2 inline"/>Pausar</>}</button><button onClick={()=>setOccOpen(true)} className="min-h-16 rounded-2xl border border-amber-200 bg-amber-50 px-3 font-black text-amber-950"><AlertTriangle className="mr-2 inline"/>Ocorrência</button></section>}
-
-        {!areaDone&&progress>0&&<button onClick={()=>setPartialOpen(true)} disabled={finishing} className="min-h-12 rounded-xl border border-amber-300 bg-amber-50 px-4 font-black text-amber-950">Encerrar execução parcial</button>}
-        {partialOpen&&<section className="grid gap-3 rounded-2xl border border-amber-300 bg-white p-4"><h2 className="font-black">Encerrar com {fmt(progress,2)} ha aplicados e {fmt(remaining,2)} ha pendentes</h2><p className="text-sm">A OS fica suspensa. Cargas e evidências são preservadas; a área pendente exige complementação.</p><label>Motivo<select value={partialReason} onChange={e=>setPartialReason(e.target.value)} className="min-h-12 w-full rounded-xl border p-2">{interruptionReasons.map(reason=><option key={reason}>{reason}</option>)}</select></label><label>Justificativa obrigatória<textarea value={partialNote} onChange={e=>setPartialNote(e.target.value)} maxLength={1000} className="min-h-24 w-full rounded-xl border p-2"/></label><button onClick={()=>void finishPartial()} disabled={finishing||partialNote.trim().length<5} className="min-h-12 rounded-xl bg-amber-800 px-4 font-black text-white disabled:opacity-50">Confirmar encerramento parcial</button><button onClick={()=>setPartialOpen(false)} className="min-h-12">Cancelar</button></section>}
-        {occurrences.length>0&&<section className="rounded-2xl border border-slate-200 bg-white p-4"><div className="flex items-center justify-between"><strong>Ocorrências</strong><span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-black text-amber-900">{occurrences.length}</span></div><div className="mt-3 grid gap-2">{occurrences.slice(-3).reverse().map(item=><div key={item.id} className="rounded-xl bg-slate-50 px-3 py-2 text-sm"><strong>{item.categoria||item.text}</strong><span className="ml-2 text-xs text-slate-500">{clock(item.at)}</span>{item.observacao&&<p className="mt-1 text-slate-600">{item.observacao}</p>}</div>)}</div></section>}
-
-        {areaDone&&<section className="rounded-[28px] border-2 border-emerald-300 bg-emerald-50 p-5"><div className="flex gap-3"><ShieldCheck className="shrink-0 text-emerald-700" size={26}/><div><span className="text-xs font-black uppercase tracking-wider text-emerald-700">Aplicação em campo concluída</span><h2 className="mt-1 text-xl font-black text-emerald-950">Confira antes de concluir</h2></div></div><div className="mt-4 grid grid-cols-2 gap-2 text-sm"><Summary label="Área prevista" value={`${fmt(totalArea,2)} ha`}/><Summary label="Área realizada" value={`${fmt(progress,2)} ha`}/><Summary label="Cargas" value={String(tanks.length)}/><Summary label="Ocorrências" value={String(occurrences.length)}/><Summary label="Início" value={clock(startedAt)}/><Summary label="Duração" value={elapsed(startedAt,now)}/></div><div className="mt-4 grid gap-2 sm:grid-cols-2"><button onClick={openMap} className="inline-flex min-h-13 items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-white px-4 font-black text-emerald-800"><MapPinned size={19}/>Anexar mapa (opcional)</button><button onClick={()=>void finish()} disabled={finishing} className="inline-flex min-h-13 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 font-black text-white disabled:opacity-50">{finishing?<CloudUpload className="animate-pulse" size={19}/>:<Send size={19}/>}Concluir aplicação em campo</button></div><p className="mt-3 text-xs leading-5 text-emerald-900/75">Depois da conclusão, a OS segue para regularização e encerramento do pacote. O piloto não precisa refazer a aplicação se faltar algum documento.</p></section>}
-
-        {notice&&<div className="fixed bottom-4 left-3 right-3 z-[130] mx-auto max-w-lg rounded-2xl border border-slate-200 bg-slate-950 px-4 py-3 text-sm font-bold text-white shadow-xl">{notice}</div>}
-      </div>
+ const[active,setActive]=useState(false),[mission,setMission]=useState<Mission|null>(null),[progress,setProgress]=useState(0),[tanks,setTanks]=useState<ApplicationRecord[]>([]),[online,setOnline]=useState(true),[draft,setDraft]=useState<Draft|null>(null),[key,setKey]=useState(""),[pending,setPending]=useState<PartialRequest|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[editProducts,setEditProducts]=useState(false);
+ useEffect(()=>{
+  const refresh=()=>{
+   const on=localStorage.getItem(K.view)==="execucao"&&Boolean(read(K.started,false));setActive(on);if(!on)return;
+   const m=read<Mission|null>(K.mission,null);if(!m)return;
+   setMission(m);setProgress(Number(read(K.progress,0))||0);setTanks(read<ApplicationRecord[]>(K.tanks,[]));
+   const k=ownerKey(m.ordemServicoId||"");setKey(k);
+  };
+  const connectivity=()=>setOnline(navigator.onLine);refresh();connectivity();
+  const timer=window.setInterval(refresh,700);window.addEventListener("online",connectivity);window.addEventListener("offline",connectivity);
+  return()=>{clearInterval(timer);window.removeEventListener("online",connectivity);window.removeEventListener("offline",connectivity)};
+ },[]);
+ useEffect(()=>{if(!key||!mission)return;setDraft(read("dronegestor:dailyDraft:v1:"+key,emptyDraft(mission)));setPending(read("dronegestor:dailyPending:v1:"+key,null));setNotice("");},[key]); // draft is scoped to the authenticated device owner and OS
+ function change(patch:Partial<Draft>){if(!draft||pending||busy)return;const next={...draft,...patch};setDraft(next);write("dronegestor:dailyDraft:v1:"+key,next);}
+ const remaining=Math.max(0,round(Number(mission?.area||0)-progress)),areaDone=Number(mission?.area)>0&&remaining<=0.01;
+ function clearDraft(){localStorage.removeItem("dronegestor:dailyDraft:v1:"+key);localStorage.removeItem("dronegestor:dailyPending:v1:"+key);}
+ async function submitPartial(payload:PartialRequest){
+  if(busy)return;setBusy(true);setNotice("");
+  try{
+   if(!navigator.onLine){setNotice("Registro protegido neste aparelho. Envie quando recuperar a conexão.");return;}
+   const response=await fetch("/api/dronegestor/execucao-parcial",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Não foi possível salvar o dia.");
+   write(K.tanks,payload.state.tankRecords);write(K.progress,payload.state.progressHa);write(K.occurrences,payload.state.occurrences);
+   const saved=read<Record<string,unknown>>(K.mission,{});
+   write(K.mission,{...saved,climaCampoConfirmado:false,climaCampoMedidoEm:"",ventoCampoKmh:null,direcaoVentoCampo:"",temperaturaCampo:null,umidadeCampo:null});
+   write(K.risk,false);
+   for(const k of [K.calibration,K.checklist])write(k,Object.fromEntries(Object.keys(read<Record<string,boolean>>(k,{})).map(v=>[v,false])));
+   write(K.started,false);write(K.paused,true);write(K.status,"parcial");clearDraft();leave();
+  }catch(e){setNotice(e instanceof Error?e.message:"Falha ao salvar. O registro continua protegido neste aparelho.");}finally{setBusy(false);}
+ }
+ async function finish(records:ApplicationRecord[],area:number,occurrences:Occurrence[]){
+  if(busy)return;setBusy(true);setNotice("");
+  const ends=records.map(r=>r.daily?.endedAt||r.at).filter(v=>Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+  const starts=[read<string>(K.startedAt,""),...records.flatMap(r=>r.daily?[r.daily.startedAt]:[])].filter(v=>Number.isFinite(Date.parse(v))).sort((a,b)=>Date.parse(a)-Date.parse(b));
+  const end=records.some(r=>r.daily)?ends.at(-1)||new Date().toISOString():new Date().toISOString();
+  const operationId=localStorage.getItem(K.operationId)||id();localStorage.setItem(K.operationId,operationId);
+  const state=snapshotDroneLocalState({progressHa:area,tankRecords:records,occurrences,operationStarted:false,paused:false,missionStatus:"pendente_sync",startedAt:starts[0]||read(K.startedAt,""),endedAt:end} as any) as Record<string,unknown>;
+  Object.assign(state,{concluida:true,concluidaNoDispositivoEm:new Date().toISOString(),operationId});
+  const payload:PendingFinalization={operationId,pilotName,state,requestedAt:new Date().toISOString(),ordemServicoId:mission?.ordemServicoId};
+  // Save the exact request before the network call; the existing sync queue can retry it.
+  const queue=read<PendingFinalization[]>(K.queue,[]);if(!queue.some(i=>i.operationId===operationId))write(K.queue,[...queue,payload]);
+  write(K.tanks,records);write(K.progress,area);write(K.occurrences,occurrences);write(K.endedAt,end);
+  try{
+   if(!navigator.onLine)throw new Error("Sem conexão.");
+   const response=await fetch("/api/dronegestor/state",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({state,operationId,pilotName}),cache:"no-store"});
+   const data=await response.json();if(!response.ok||data?.osConcluida!==true)throw new Error(data?.error||"Conclusão ainda não confirmada.");
+   write(K.queue,read<PendingFinalization[]>(K.queue,[]).filter(i=>i.operationId!==operationId));localStorage.setItem(K.lastFinalized,operationId);
+   write(K.started,false);write(K.paused,false);write(K.status,"finalizada");clearDraft();window.location.href="/apps/agrovoo/pacote-operacao?osId="+encodeURIComponent(mission?.ordemServicoId||"");
+  }catch(e){
+   write(K.started,false);write(K.paused,false);write(K.status,"pendente_sync");clearDraft();
+   setNotice((e instanceof Error?e.message+" ":"")+"Registro protegido para sincronização.");window.setTimeout(()=>leave("relatorios"),1800);
+  }finally{setBusy(false)}
+ }
+ async function saveDay(){
+  if(!draft||!mission?.ordemServicoId||busy||pending)return;
+  const area=Number(draft.area),volume=Number(draft.volume);
+  if(!Number.isFinite(area)||area<=0||area>remaining+0.000001||!Number.isFinite(volume)||volume<=0){setNotice("Confira os hectares restantes e o volume real utilizado.");return;}
+  const record:ApplicationRecord={id:id(),at:new Date().toISOString(),areaHa:round(area),volumeL:round(volume,3),daily:{date:draft.date,startedAt:dateTime(draft.date,draft.start),endedAt:dateTime(draft.date,draft.end),effectiveMinutes:effectiveMinutes(draft.hours),products:draft.products.map(p=>({nome:p.nome.trim(),dose:Number(p.dose),unidade:p.unidade}))}};
+  const issue=dailyIssue(record);if(issue){setNotice(issue);return;}
+  const actual=round(progress+record.areaHa);
+  if(actual>Number(mission.area)+0.000001){setNotice("A área informada ultrapassa o planejamento.");return;}
+  if(!window.confirm("Salvar "+fmt(record.areaHa)+" ha e "+fmt(record.volumeL)+" L realmente aplicados, com os produtos e horários informados?"))return;
+  const records=[...tanks,record],occurrences=read<Occurrence[]>(K.occurrences,[]);
+  try{validateDailyRecords(records,actual);}catch(e){setNotice(e instanceof Error?e.message:"Confira os registros.");return;}
+  if(draft.note.trim())occurrences.push({id:id(),at:record.daily!.endedAt,text:draft.note.trim(),categoria:"Registro diário",observacao:draft.note.trim()});
+  if(actual>=Number(mission.area)-.01){await finish(records,actual,occurrences);return;}
+  const payload:PartialRequest={osId:mission.ordemServicoId,requestId:id(),reason:"Fim do dia",justification:"Registro diário da aplicação",state:snapshotDroneLocalState({progressHa:actual,tankRecords:records,occurrences,startedAt:read(K.startedAt,"")}) as Record<string,unknown>};
+  // A retry uses the same immutable request (including the ID).
+  write("dronegestor:dailyPending:v1:"+key,payload);setPending(payload);await submitPartial(payload);
+ }
+ if(!active||!mission||!draft)return null;
+ const disabled=busy||!!pending;
+ const sarpasPending=!mission.sarpasConfirmado||!mission.sarpasComprovanteAnexado||mission.sarpasSituacao!=="autorizado";
+ return <div className="fixed inset-0 z-[90] overflow-y-auto bg-slate-50 text-slate-950"><div className="mx-auto max-w-lg pb-8">
+  <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b bg-white px-4 py-3"><h1 className="text-lg font-black">Trabalho do dia</h1><button type="button" disabled={busy} onClick={()=>leave()} className="rounded-lg border px-3 py-2 text-sm">Sair</button></header>
+  <main className="grid gap-3 p-3 sm:p-4">
+   <section className="rounded-xl border border-emerald-200 bg-white p-3"><p className="text-xs font-semibold text-emerald-700">{mission.ordemServicoNumero||"OS"} · {pilotName}</p><h2 className="mt-1 text-base font-bold break-words">{mission.clienteNome||mission.fazendaNome||"Cliente da OS"}</h2><p className="text-sm text-slate-600 break-words">{[mission.fazendaNome,mission.talhaoNome,mission.cultura].filter(Boolean).join(" · ")}</p><p className="mt-1 text-xs text-slate-600">{mission.drone}</p><p className="mt-2 text-sm"><b>{fmt(remaining)} ha restantes</b> · {fmt(progress)} de {fmt(Number(mission.area))} ha registrados</p></section>
+   {sarpasPending&&<div className="flex gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950"><AlertTriangle size={17} className="shrink-0"/><span><b>{mission.sarpasSituacao==="negado"?"SARPAS negado":"SARPAS pendente"}.</b> Não decole sem autorização quando exigida. <a href="https://sarpas.decea.mil.br/" target="_blank" rel="noreferrer" className="font-bold underline">Abrir SARPAS</a></span></div>}
+   {pending?<section className="grid gap-2 rounded-xl border bg-white p-4"><b>Registro do dia aguardando envio</b><p className="text-sm">Os dados estão protegidos neste aparelho. Não registre novamente.</p><button disabled={busy||!online} onClick={()=>void submitPartial(pending)} className="min-h-12 rounded-xl bg-emerald-700 font-bold text-white disabled:opacity-50">{busy?"Enviando…":"Enviar registro salvo"}</button></section>:areaDone?<section className="grid gap-2 rounded-xl border bg-white p-4"><b>Área já registrada: {fmt(progress)} ha</b><p className="text-sm">Confira o total e conclua a OS em campo.</p><button disabled={busy} onClick={()=>{if(window.confirm("Concluir os registros existentes?"))void finish(tanks,progress,read(K.occurrences,[]))}} className="min-h-12 rounded-xl bg-emerald-700 font-bold text-white">Concluir registro</button></section>:<section className="grid gap-3 rounded-xl border bg-white p-3">
+    <label className={label}>Data da aplicação<input type="date" max={applicationDate(new Date().toISOString())} value={draft.date} onChange={e=>change({date:e.target.value})} disabled={disabled} className={input}/></label>
+    <div className="grid grid-cols-2 gap-2"><label className={label}>Área aplicada (ha)<input type="number" inputMode="decimal" min="0" step="any" max={remaining} value={draft.area} onChange={e=>change({area:e.target.value})} disabled={disabled} placeholder="0,00" className={input}/></label><label className={label}>Calda usada (L)<input type="number" inputMode="decimal" min="0" step="any" value={draft.volume} onChange={e=>change({volume:e.target.value})} disabled={disabled} placeholder="0,00" className={input}/></label></div>
+    <div className="grid grid-cols-2 gap-2"><label className={label}>Início<input type="time" value={draft.start} onChange={e=>change({start:e.target.value})} className={input}/></label><label className={label}>Término<input type="time" value={draft.end} onChange={e=>change({end:e.target.value})} className={input}/></label></div>
+    <label className={label}>Horas efetivas (sem pausas)<input value={draft.hours} onChange={e=>change({hours:e.target.value})} placeholder="Ex.: 02:30" maxLength={5} className={input}/></label>
+    <div className="border-t pt-2"><div className="flex items-center justify-between gap-2"><b className="text-sm">Produtos utilizados</b><button onClick={()=>setEditProducts(v=>!v)} className="text-sm font-bold text-emerald-700">{editProducts?"Fechar edição":"Alterar"}</button></div>
+    {draft.products.map((p,i)=>editProducts?<div key={i} className="mt-2 grid gap-2 rounded-lg border p-2"><input aria-label="Nome do produto" value={p.nome} onChange={e=>change({products:draft.products.map((x,j)=>i===j?{...x,nome:e.target.value}:x)})} className={input}/><div className="grid grid-cols-2 gap-2"><input aria-label="Dose utilizada" type="number" step="any" min="0" value={p.dose||""} onChange={e=>change({products:draft.products.map((x,j)=>i===j?{...x,dose:Number(e.target.value)}:x)})} className={input}/><select aria-label="Unidade" value={p.unidade} onChange={e=>change({products:draft.products.map((x,j)=>i===j?{...x,unidade:e.target.value}:x)})} className={input}>{["mL/ha","L/ha","g/ha","kg/ha","mL/100L","g/100L"].map(u=><option key={u}>{u}</option>)}</select></div><button onClick={()=>change({products:draft.products.filter((_,j)=>j!==i)})} className="text-xs text-rose-700">Remover</button></div>:<p key={i} className="mt-1 text-sm break-words">{p.nome} · <b>{fmt(p.dose,3)} {p.unidade}</b></p>)}
+    {editProducts&&<button onClick={()=>change({products:[...draft.products,{nome:"",dose:0,unidade:"mL/ha"}]})} className="mt-2 text-sm font-bold text-emerald-700">+ Produto utilizado</button>}
     </div>
-
-    {occOpen&&<div className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/55 p-2 sm:items-center"><section className="w-full max-w-lg rounded-[26px] bg-white p-4 shadow-2xl"><h2 className="text-lg font-black">O que aconteceu?</h2><p className="mt-1 text-sm text-slate-600">Escolha uma opção. O sistema registra horário e a localização disponível.</p><div className="mt-3 grid grid-cols-2 gap-2">{occurrenceTypes.map(type=><button key={type} onClick={()=>setOccType(type)} className={`min-h-12 rounded-xl border px-2 text-sm font-black ${occType===type?"border-amber-400 bg-amber-50 text-amber-950":"border-slate-200 bg-white text-slate-700"}`}>{type}</button>)}</div><label className="mt-3 grid gap-1 text-sm font-black text-slate-700">Observação opcional<textarea value={occNote} onChange={e=>setOccNote(e.target.value)} rows={3} className="rounded-xl border border-slate-200 p-3 font-normal" placeholder="Ex.: vento aumentou e a aplicação foi pausada."/></label><div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>setOccOpen(false)} className="min-h-12 rounded-xl border border-slate-200 bg-white font-black text-slate-700">Cancelar</button><button onClick={saveOccurrence} className="min-h-12 rounded-xl bg-amber-700 font-black text-white">Registrar ocorrência</button></div></section></div>}
-  </div>
+    <details><summary className="cursor-pointer text-sm font-semibold text-slate-600">Ocorrência / observação (opcional)</summary><textarea rows={2} maxLength={1000} value={draft.note} onChange={e=>change({note:e.target.value})} placeholder="Se houve alguma ocorrência, registre aqui." className={input+" mt-2"}/></details>
+    <button type="button" onClick={()=>{if(!openMap())setNotice("Mapa: anexe na documentação da OS.")}} className="flex items-center gap-2 text-sm font-semibold text-emerald-800"><MapPinned size={17}/>Anexar mapa / evidência</button>
+    <button onClick={()=>void saveDay()} disabled={disabled} className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-700 font-bold text-white disabled:opacity-50"><Check size={20}/>{busy?"Salvando…":"Salvar trabalho do dia"}</button>
+    <p className="text-xs text-slate-500">Se restar área, a OS ficará disponível para continuar em outro dia.</p>
+   </section>}
+   {notice&&<p role="alert" className="rounded-xl border bg-white p-3 text-sm font-semibold">{notice}</p>}
+   <p className="flex items-center gap-1 text-xs text-slate-500">{online?<Wifi size={15}/>:<CloudOff size={15}/>} {online?"Conectado":"Sem internet — dados mantidos no aparelho"}</p>
+  </main></div></div>;
 }
-
-function Summary({label,value}:{label:string;value:string}){return <div className="rounded-xl bg-white/80 p-3"><span className="block text-xs text-slate-500">{label}</span><strong className="mt-1 block text-base text-slate-950">{value}</strong></div>}

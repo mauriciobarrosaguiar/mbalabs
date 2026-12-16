@@ -45,7 +45,7 @@ async function getContext(): Promise<{ current: ApiContext | null; response: Nex
   if (!context.user || !context.profile) return { current: null, response: NextResponse.json({ ok: false, error: "Autenticação necessária." }, { status: 401 }) };
   const admin = ["super_admin", "admin_master"].includes(normalizeType(context.profile.tipo));
   const allowed = (context.appsLiberados ?? []).some((app) => app.slug === "dronegestor" && app.canAccess);
-  if (!admin && !allowed) return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao DroneGestor não liberado." }, { status: 403 }) };
+  if (!admin && !allowed) return { current: null, response: NextResponse.json({ ok: false, error: "Acesso ao Agrovoo não liberado." }, { status: 403 }) };
   const roleInput = { tipo: context.profile.tipo, isAdminMaster: admin, permissoes: context.permissoes };
   return { current: { usuarioId: context.profile.id, usuarioNome: context.profile.nome || "Piloto", usuarioTipo: droneGestorRole(roleInput), empresaId: context.profile.empresa_id, canManage: canManageDroneGestor(roleInput) }, response: null };
 }

@@ -17,7 +17,7 @@ async function context():Promise<{user?:Context;error?:NextResponse}>{
  if(!s.user||!s.profile)return{error:NextResponse.json({error:"Autenticação necessária."},{status:401})};
  const t=str(s.profile.tipo).toLowerCase(),master=["super_admin","admin_master"].includes(t);
  if(!master&&!(s.appsLiberados??[]).some(a=>a.slug==="dronegestor"&&a.canAccess))
-    return{error:NextResponse.json({error:"Acesso ao DroneGestor não liberado."},{status:403})};
+    return{error:NextResponse.json({error:"Acesso ao Agrovoo não liberado."},{status:403})};
  return{user:{userId:s.profile.id,empresaId:s.profile.empresa_id,canManage:canManageDroneGestor({tipo:s.profile.tipo,isAdminMaster:master,permissoes:s.permissoes}),userName:s.profile.nome||"Usuário"}};
 }
 function scope(q:any,c:Context){return c.empresaId?q.eq("empresa_id",c.empresaId):q.eq("usuario_id",c.userId)}

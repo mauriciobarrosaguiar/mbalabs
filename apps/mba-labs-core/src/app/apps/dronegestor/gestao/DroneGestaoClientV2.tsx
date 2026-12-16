@@ -191,7 +191,7 @@ export function DroneGestaoClientV2({ canManage }: { canManage: boolean }) {
         <header className="rounded-3xl border border-emerald-200 bg-white/95 p-5 shadow-sm sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-800"><Sprout size={15}/> DroneGestor Agro</div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-800"><Sprout size={15}/> Agrovoo</div>
               <h1 className="mt-3 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">{canManage ? "Clientes, áreas e ordens de serviço" : "Ordens de serviço"}</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{canManage ? "ADMIN/RT gerencia cadastros. Piloto trabalha com a OS e com o fluxo de campo." : "Seu perfil pode iniciar ou retomar OS abertas/em execução, sem alterar cadastros administrativos."}</p>
             </div>

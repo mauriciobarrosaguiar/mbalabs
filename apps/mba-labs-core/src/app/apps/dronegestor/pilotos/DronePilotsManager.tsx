@@ -304,7 +304,7 @@ export function DronePilotsManager() {
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(payload?.error || "Não foi possível inativar o piloto.");
-      setMessage("Piloto inativado. O acesso ao DroneGestor foi bloqueado e o histórico foi preservado.");
+      setMessage("Piloto inativado. O acesso ao Agrovoo foi bloqueado e o histórico foi preservado.");
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível inativar o piloto.");

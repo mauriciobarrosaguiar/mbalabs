@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { projectDroneReportEvents, readDroneReportOrders, readDroneReportFinals, reportApplicationMonth } from "../../../../lib/dronegestor-daily-report.ts";
 import { getSessionProfile } from "@/lib/core-data";
 import { canManageDroneGestor } from "@/lib/dronegestor-role";
 import { createSupabaseAdminClient } from "@mba-labs/shared/supabase/server";
@@ -22,7 +23,7 @@ async function context():Promise<{user?:Scope;error?:NextResponse}>{
   const type=value(session.profile.tipo).toLowerCase();
   const master=["super_admin","admin_master"].includes(type);
   const allowed=(session.appsLiberados??[]).some(app=>app.slug==="dronegestor"&&app.canAccess);
-  if(!master&&!allowed)return {error:NextResponse.json({error:"DroneGestor não liberado."},{status:403})};
+  if(!master&&!allowed)return {error:NextResponse.json({error:"Agrovoo não liberado."},{status:403})};
   const canManage=canManageDroneGestor({tipo:session.profile.tipo,isAdminMaster:master,permissoes:session.permissoes});
   if(!canManage)return {error:NextResponse.json({error:"Somente gestor ou responsável técnico pode revisar registros."},{status:403})};
   return {user:{userId:session.profile.id,empresaId:session.profile.empresa_id,canManage,userName:session.profile.nome||"Gestor"}};
@@ -33,18 +34,13 @@ export async function GET(req:NextRequest){
     const c=access.user!,month=value(req.nextUrl.searchParams.get("month"),7);
     if(!MONTH.test(month))return NextResponse.json({error:"Informe uma competência AAAA-MM válida."},{status:400});
     const admin=createSupabaseAdminClient() as any;
-    const operations=admin.from("core_logs").select("id,usuario_id,created_at,detalhes")
-      .eq("app_slug","dronegestor").eq("acao",FINALIZED).order("created_at",{ascending:false}).limit(3000);
     const reviews=admin.from("core_logs").select("id,created_at,detalhes,usuario_id")
       .eq("app_slug","dronegestor").eq("acao",REVIEW_ACTION).order("created_at",{ascending:true}).limit(5000);
-    const [opResult,reviewResult]=await Promise.all([scoped(operations,c),scoped(reviews,c)]);
-    if(opResult.error)throw opResult.error;if(reviewResult.error)throw reviewResult.error;
+    const [finals,orders,reviewResult]=await Promise.all([readDroneReportFinals(admin,q=>scoped(q,c)),readDroneReportOrders(admin,q=>scoped(q,c)),scoped(reviews,c)]);
+    if(reviewResult.error)throw reviewResult.error;
     const byOperation=new Map<string,any>();
     for(const entry of reviewResult.data??[])byOperation.set(value(entry.detalhes?.operationEventId,120),{...entry.detalhes,reviewedAt:entry.created_at});
-    const rows=(opResult.data??[]).filter((e:any)=>{
-      const s=record(e.detalhes?.summary), date=value(s.finalizadaEm)||value(e.detalhes?.finalizedAt)||value(e.created_at);
-      return reportMonth(date)===month;
-    }).map((e:any)=>({id:e.id,createdAt:e.created_at,summary:record(e.detalhes?.summary),review:byOperation.get(String(e.id))??null}));
+    const rows=projectDroneReportEvents(finals,orders).filter(e=>reportApplicationMonth(e)===month).map((e:any)=>({id:e.id,createdAt:e.created_at,summary:record(e.detalhes?.summary),review:byOperation.get(String(e.id))??null}));
     return NextResponse.json({ok:true,month,items:rows,canManage:true});
   }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Falha ao consultar conferência."},{status:500})}
 }
@@ -53,9 +49,18 @@ export async function POST(req:NextRequest){
     const access=await context();if(access.error)return access.error;const c=access.user!,admin=createSupabaseAdminClient() as any;
     const body=record(await req.json()),operationEventId=value(body.operationEventId,120),status=value(body.status,30);
     if(!operationEventId||!STAGES.has(status))return NextResponse.json({error:"Operação e decisão são obrigatórias."},{status:400});
-    const {data:operation,error:opError}=await scoped(admin.from("core_logs").select("id,detalhes,created_at")
-      .eq("id",operationEventId).eq("app_slug","dronegestor").eq("acao",FINALIZED),c).maybeSingle();
-    if(opError)throw opError;if(!operation)return NextResponse.json({error:"Registro não encontrado nessa empresa."},{status:404});
+    let operation:any;
+    if(operationEventId.startsWith("dia-")){
+      const [finals,orders]=await Promise.all([readDroneReportFinals(admin,q=>scoped(q,c)),readDroneReportOrders(admin,q=>scoped(q,c))]);
+      operation=projectDroneReportEvents(finals,orders).find(e=>e.id===operationEventId);
+    }else{
+      const {data,error}=await scoped(admin.from("core_logs").select("id,detalhes,created_at").eq("id",operationEventId).eq("app_slug","dronegestor").eq("acao",FINALIZED),c).maybeSingle();
+      if(error)throw error;operation=data;
+      if(operation&&Array.isArray(operation.detalhes?.state?.tankRecords)&&operation.detalhes.state.tankRecords.some((r:any)=>r?.daily)){
+        operation=projectDroneReportEvents([operation],[]).find(e=>e.id===operationEventId);
+      }
+    }
+    if(!operation)return NextResponse.json({error:"Registro não encontrado nessa empresa."},{status:404});
     const s=record(operation.detalhes?.summary);
     const details={operationEventId,status,category:value(body.category,30),classe:value(body.classe,120),horasAplicacao:value(body.horasAplicacao,8),
       tipoAeronave:value(body.tipoAeronave,120),tipoServico:value(body.tipoServico,120),

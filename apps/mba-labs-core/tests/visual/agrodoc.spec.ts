@@ -91,7 +91,7 @@ test("exportação permanece bloqueada sem modelo ou sem aprovação", async ({
   await page.getByRole("button", { name: "Atualizar", exact: true }).click();
   // This test only asserts the blocked scenario if the homologation account has missing prerequisites.
   const absent = page.getByText(
-    "Cadastre o XLSX oficial para liberar a exportação.",
+    "Cadastre o modelo oficial abaixo.",
     { exact: true },
   );
   if (await absent.isVisible())
@@ -107,6 +107,13 @@ for (const mobileWidth of [360, 390, 412]) {
     test(`mobile layout: ${name} at ${mobileWidth}px`, async ({ page }) => {
       await page.setViewportSize({width: mobileWidth, height: 800});
       await page.goto(`/apps/dronegestor${route}`);
+      if (route === "/relatorio-mensal") {
+        await expect(page.getByRole("heading", { name: "Relatórios MAPA", exact: true })).toBeVisible();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 2)).toBe(true);
+        await expect(page.getByRole("button", { name: "Baixar XLSX oficial", exact: true })).toHaveCount(1);
+        await expect(page.getByRole("button", { name: "Imprimir / PDF", exact: true })).toHaveCount(1);
+        return;
+      }
       await expect(page.locator(".agro-hero h1")).toBeVisible();
       const result = await page.evaluate(() => {
         const hero = document.querySelector(".agro-hero");

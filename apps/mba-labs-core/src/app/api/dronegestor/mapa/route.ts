@@ -60,7 +60,7 @@ async function getContext(): Promise<{ current: Context | null; response: NextRe
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };

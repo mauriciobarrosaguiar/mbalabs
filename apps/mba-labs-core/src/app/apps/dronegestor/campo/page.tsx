@@ -30,7 +30,7 @@ export default async function DroneGestorCampoPage() {
     <DroneMissionContextReset />
     <DroneSarpasAgriculturalGuard />
     <DroneEquipmentPicker canManage={canManage} />
-    <DroneSimpleFlowUX />
+    <DroneSimpleFlowUX canManage={canManage} />
     <DroneOperationNextStep />
     <DroneWeatherSync />
     <DroneMissionGateHint />

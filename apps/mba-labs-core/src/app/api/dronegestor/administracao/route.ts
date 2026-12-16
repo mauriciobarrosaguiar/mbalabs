@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
       const account = await createOrLinkPilotAccount(admin, { empresaId: company.id, allowCompanyAdministrator: true }, appId, { nome, email, telefone, senhaAcesso: password }, "admin_empresa", true);
       const log = await admin.from("core_logs").insert({ empresa_id: company.id, usuario_id: actorId, app_slug: "dronegestor", acao: "administrador_empresa_criado_v1", detalhes: { usuarioId: account.usuarioId, perfil: "admin_empresa", createdAccount: account.createdAccount } });
       if (log.error) { await account.rollback(); throw new PilotAccountError("O cadastro não foi concluído. O vínculo criado foi desfeito.", 500); }
-      return NextResponse.json({ ok: true, empresaId: company.id, message: account.createdAccount ? "Administrador cadastrado. Ele já pode acessar o DroneGestor." : "Administrador vinculado. A senha do acesso existente foi preservada." }, { headers });
+      return NextResponse.json({ ok: true, empresaId: company.id, message: account.createdAccount ? "Administrador cadastrado. Ele já pode acessar o Agrovoo." : "Administrador vinculado. A senha do acesso existente foi preservada." }, { headers });
     }
     throw new PilotAccountError("Ação inválida.", 400);
   } catch (error) { return failure(error); }
