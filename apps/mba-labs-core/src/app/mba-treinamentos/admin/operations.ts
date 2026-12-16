@@ -47,6 +47,8 @@ export function ledger(
   entryDue: string | null,
   seat: string,
   today: string,
+  installments = 1,
+  method = "pix",
 ) {
   const active = rows.filter((r) => !r.reversed_by);
   const paid = active.reduce((s, r) => s + r.amount, 0);
@@ -59,12 +61,34 @@ export function ledger(
     0,
   );
   const balance = seat === "cancelada" ? 0 : price - paid;
-  const late = Boolean(
-    balance &&
-    ((due && due < today) || (entry > deposit && entryDue && entryDue < today)),
-  );
-  const status =
-    seat === "cancelada"
+  const review = seat === "legado" && price > 0 && active.length === 0;
+  // A compra no cartão vence para a empresa na data da operação.
+  const count =
+    method === "cartao_credito" ? 1 : Math.max(1, installments || 1);
+  const installment = Math.floor((price - entry) / count);
+  let matured = 0;
+  if (due && due < today) {
+    const [year, month, day] = due.split("-").map(Number);
+    for (let i = 0; i < count; i++) {
+      const last = new Date(Date.UTC(year, month + i, 0)).getUTCDate();
+      const date = new Date(Date.UTC(year, month - 1 + i, Math.min(day, last)));
+      if (date.toISOString().slice(0, 10) >= today) break;
+      matured +=
+        i === count - 1 ? price - entry - i * installment : installment;
+    }
+  }
+  const overdue =
+    review || !balance
+      ? 0
+      : Math.min(
+          balance,
+          (entryDue && entryDue < today ? Math.max(0, entry - deposit) : 0) +
+            Math.max(0, matured - (paid - deposit)),
+        );
+  const late = overdue > 0;
+  const status = review
+    ? "Conferir recebimentos anteriores"
+    : seat === "cancelada"
       ? "Cancelado"
       : !price
         ? "Cortesia"
@@ -77,5 +101,15 @@ export function ledger(
               : seat !== "pendente"
                 ? "Vaga reservada"
                 : "Aguardando pré-matrícula";
-  return { active, paid, cash, deposit, balance, late, status };
+  return {
+    active,
+    paid,
+    cash,
+    deposit,
+    balance,
+    review,
+    overdue,
+    late,
+    status,
+  };
 }

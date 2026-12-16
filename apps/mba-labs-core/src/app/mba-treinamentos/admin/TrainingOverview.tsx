@@ -24,7 +24,7 @@ export default async function TrainingOverview({
     db
       .from("mba_training_enrollments")
       .select(
-        "id,session_id,student_id,seat,entry_cents,entry_due_on,payment_due_on,agreed_price_cents,payment_plan_version",
+        "id,session_id,student_id,seat,entry_cents,entry_due_on,payment_due_on,payment_installments,payment_method,agreed_price_cents,payment_plan_version",
       ),
     db
       .from("mba_training_receipts")
@@ -82,6 +82,8 @@ export default async function TrainingOverview({
         e.entry_due_on,
         e.seat,
         today,
+        e.payment_installments,
+        e.payment_method,
       ),
     );
   const sum = (key: "paid" | "cash" | "balance") =>
@@ -163,7 +165,16 @@ export default async function TrainingOverview({
           ["Contratado", money(sum("paid") + sum("balance")), "caixa"],
           ["Abatido", money(sum("paid")), "caixa"],
           ["Caixa líquido", money(sum("cash")), "caixa"],
-          ["A receber", money(sum("balance")), "caixa"],
+          [
+            "A receber",
+            money(plans.reduce((n, p) => n + (p.review ? 0 : p.balance), 0)),
+            "caixa",
+          ],
+          [
+            "Saldo vencido",
+            money(plans.reduce((n, p) => n + p.overdue, 0)),
+            "caixa",
+          ],
           ["Matrículas em atraso", plans.filter((p) => p.late).length, "caixa"],
         ].map(([label, value, tab]) => (
           <Link className={s.metricCard} key={label} href={"?tab=" + tab}>
@@ -172,6 +183,13 @@ export default async function TrainingOverview({
           </Link>
         ))}
       </div>
+      {plans.some((p) => p.review) && (
+        <p>
+          Há matrículas antigas sem histórico de pagamentos.{" "}
+          <Link href="?tab=caixa">Conferir no caixa</Link> antes de cobrar.
+          Esses saldos ficam fora dos valores a receber e vencidos.
+        </p>
+      )}
       {active.length > plans.length && (
         <p>
           {active.length - plans.length} matrícula(s) sem condições confirmadas

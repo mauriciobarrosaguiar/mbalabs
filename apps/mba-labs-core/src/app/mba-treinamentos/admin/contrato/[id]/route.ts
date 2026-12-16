@@ -112,9 +112,11 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     boxes([{label:"Plano originalmente acordado",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
     if(e.payment_method!=="cortesia"){
       text("A pré-matrícula integra o investimento total. A vaga depende de confirmação da pré-matrícula, quitação ou autorização administrativa. A reserva não implica retenção automática em caso de desistência.")
+      if(e.seat==="legado" && !confirmed.length){text("Plano anterior ao controle de recebimentos. Valores pagos e saldo dependem de conferência dos comprovantes. Este documento não atesta inadimplência.");}else{
       if(e.entry_cents>0)text(deposit>=e.entry_cents?"Pré-matrícula recebida: "+currency(deposit)+".":received===e.agreed_price_cents?"Investimento integralmente quitado.":"Pré-matrícula pendente. Valor registrado como entrada: "+currency(deposit)+".")
       for(const r of confirmed)text("Pagamento confirmado em "+date(r.paid_on)+" via "+paymentLabel(r.method)+": "+currency(r.amount)+(r.gross>r.amount?" | Acréscimo: "+currency(r.gross-r.amount):"")+".")
       text("Saldo devedor na emissão: "+currency(e.agreed_price_cents-received)+".",true)
+      }
       text("Condições originais, descontados os pagamentos confirmados acima para fins de cobrança:")
       const parts=splitBalance(balance,e.payment_installments);
       if(!parts.length||!e.payment_due_on)throw new Error("Plano incompleto");

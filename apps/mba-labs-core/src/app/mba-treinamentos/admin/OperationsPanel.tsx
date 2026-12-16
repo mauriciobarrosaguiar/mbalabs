@@ -450,7 +450,7 @@ export default async function Operations({
       db
         .from("mba_training_enrollments")
         .select(
-          "id,rm,session_id,student_id,seat,agreed_price_cents,entry_cents,entry_due_on,payment_due_on,payment_plan_version",
+          "id,rm,session_id,student_id,seat,agreed_price_cents,entry_cents,entry_due_on,payment_due_on,payment_method,payment_installments,payment_plan_version",
         )
         .order("rm", { ascending: false }),
       db.from("mba_training_students").select("id,full_name"),
@@ -479,6 +479,8 @@ export default async function Operations({
             e.entry_due_on,
             e.seat,
             today,
+            e.payment_installments,
+            e.payment_method,
           );
           const closed = e.seat === "cancelada";
           return (
@@ -504,14 +506,28 @@ export default async function Operations({
                         : "Vaga reservada"}
                   </strong>
                   <span>
-                    Contratado {money(e.agreed_price_cents)} · Pago{" "}
-                    {money(info.paid)} · Saldo {money(info.balance)} · Caixa
-                    líquido {money(info.cash)}
+                    Contratado {money(e.agreed_price_cents)}{" "}
+                    {info.review ? (
+                      " · Saldo a conferir"
+                    ) : (
+                      <>
+                        {" "}
+                        · Pago {money(info.paid)} · Saldo {money(info.balance)}{" "}
+                        · Caixa líquido {money(info.cash)}
+                      </>
+                    )}
                   </span>
                   {!closed && info.balance > 0 && (
                     <details>
                       <summary>Registrar pagamento</summary>
                       <Action op="pay" id={e.id}>
+                        {info.review && (
+                          <label className={s.check}>
+                            <input required type="checkbox" />
+                            Conferi os pagamentos anteriores e vou registrar
+                            cada recebimento uma única vez.
+                          </label>
+                        )}
                         <Receive
                           today={today}
                           entry={Math.min(

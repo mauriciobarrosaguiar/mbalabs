@@ -55,3 +55,37 @@ test("entrada, parcial, cartão a receber e estorno", () => {
     230000,
   );
 });
+
+test("matrícula anterior sem baixa não gera atraso presumido", () => {
+  const state = ledger(
+    [],
+    269700,
+    39700,
+    "2026-01-01",
+    "2025-12-31",
+    "legado",
+    "2026-03-01",
+  );
+  assert.equal(state.review, true);
+  assert.equal(state.overdue, 0);
+  assert.equal(state.paid, 0);
+});
+test("vencimento mensal respeita fevereiro e sobra de centavos", () => {
+  const payment = { amount: 10000, gross: 10000, kind: "saldo", fee: 0 };
+  const state = (today, method) =>
+    ledger(
+      [payment],
+      30001,
+      0,
+      "2027-01-31",
+      null,
+      "pendente",
+      today,
+      3,
+      method,
+    );
+  assert.equal(state("2027-02-28").overdue, 0);
+  assert.equal(state("2027-03-01").overdue, 10000);
+  assert.equal(state("2027-04-01").overdue, 20001);
+  assert.equal(state("2027-02-01", "cartao_credito").overdue, 20001);
+});
