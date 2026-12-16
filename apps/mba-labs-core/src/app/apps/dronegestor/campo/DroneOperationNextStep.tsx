@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronDown, ChevronUp, Circle, Loader2, LockKeyhole, Pla
 import { createPreflightRequestGuard } from "@/lib/dronegestor-preflight-guard";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type Item={id:string;label:string;ok:boolean;detail:string;nextView?:string};
+type Item={id:string;label:string;ok:boolean;detail:string;nextView?:string;needsAttachment?:boolean;needsRecord?:boolean};
 type Release={ready:boolean;nextId:string;nextView:string;items:Item[];error?:string;osStatus?:string;pilotName?:string};
 type LocalState={osId:string;started:boolean;missionStatus:string};
 
@@ -67,6 +67,8 @@ export function DroneOperationNextStep(){
 
   const done=useMemo(()=>release.items.filter(item=>item.ok).length,[release.items]);
   const next=release.items.find(item=>!item.ok)||null;
+  const sarpas=release.items.find(item=>item.id==="sarpas"&&!item.ok);
+  const sarpasDocs=`/apps/agrovoo/documentos?osId=${encodeURIComponent(local.osId)}&documento=sarpas_autorizacao`;
   if(!hydrated||!local.osId)return null;
 
   if(["finalizada","pendente_sync"].includes(local.missionStatus))return <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto flex w-full max-w-3xl items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-amber-950"><CheckCircle2 size={20} className="shrink-0"/><div className="min-w-0 flex-1"><strong className="block text-sm">Aplicação em campo concluída</strong><p className="mt-0.5 text-xs leading-5">{local.missionStatus==="pendente_sync"?"A conclusão está protegida e aguardando sincronização.":"Agora confira pendências e faça o encerramento administrativo da OS."}</p></div>{local.missionStatus==="finalizada"&&<button type="button" onClick={()=>window.location.href=`/apps/agrovoo/pacote-operacao?osId=${encodeURIComponent(local.osId)}`} className="min-h-10 shrink-0 rounded-xl bg-amber-700 px-3 text-xs font-black text-white">Encerrar OS</button>}</div></section>;
@@ -77,19 +79,20 @@ export function DroneOperationNextStep(){
     if(release.ready)return openField("sarpas");
     if(!next)return void refresh(true);
     if(next.id==="pilot"){window.location.href="/apps/dronegestor/gestao";return}
-    if(next.id==="documents"||next.id==="sarpas"){window.location.href=`/apps/agrovoo/documentos?osId=${encodeURIComponent(local.osId)}`;return}
+    if(next.id==="documents"||next.id==="sarpas"){window.location.href=next.id==="sarpas"?sarpasDocs+(next.needsRecord?"#sarpas-card":"#upload-card"):`/apps/agrovoo/documentos?osId=${encodeURIComponent(local.osId)}`;return}
     openField(next.nextView||release.nextView||"nova");
   }
 
   return <section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className={`mx-auto w-full max-w-3xl rounded-xl border p-3 ${release.ready?"border-emerald-300 bg-emerald-50":"border-amber-200 bg-white"}`}>
-    <div className="flex items-start gap-3"><span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${release.ready?"bg-emerald-600 text-white":"bg-amber-100 text-amber-800"}`}>{loading?<Loader2 size={20} className="animate-spin"/>:release.ready?<PlaneTakeoff size={21}/>:<LockKeyhole size={20}/>}</span><div className="min-w-0 flex-1"><span className={`text-[11px] font-black uppercase tracking-[.12em] ${release.ready?"text-emerald-700":"text-amber-700"}`}>{release.ready?"Pronto para iniciar":"Ainda não liberado"}</span><h2 className="mt-1 text-base font-black text-[#143d31]">{release.ready?"Tudo conferido para iniciar a operação":next?`Próximo passo: ${next.label}`:"Conferindo a operação..."}</h2><p className="mt-1 text-xs leading-4 text-[#60736a]">{release.ready?"O Agrovoo conferiu piloto, drone, missão, segurança, documentos, SARPAS e GPS. A autorização oficial continua sendo a registrada no SARPAS.":next?.detail||release.error||"Aguarde alguns segundos."}</p></div></div>
+    <div className="flex items-start gap-3"><span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${release.ready?"bg-emerald-600 text-white":"bg-amber-100 text-amber-800"}`}>{loading?<Loader2 size={20} className="animate-spin"/>:release.ready?<PlaneTakeoff size={21}/>:<LockKeyhole size={20}/>}</span><div className="min-w-0 flex-1"><span className={`text-[11px] font-black uppercase tracking-[.12em] ${release.ready?"text-emerald-700":"text-amber-700"}`}>{release.ready?"Pronto para iniciar":"Ainda não liberado"}</span><h2 className="mt-1 text-base font-black text-[#143d31]">{release.ready?"Tudo conferido para iniciar a operação":next?`Próximo passo: ${next.label}`:"Conferindo a operação..."}</h2><p className="mt-1 text-xs leading-4 text-[#60736a]">{release.ready?"Conferências da OS concluídas. O voo depende da autorização oficial e das condições reais.":next?.detail||release.error||"Aguarde alguns segundos."}</p></div></div>
 
-    <div className="mt-2 grid grid-cols-7 gap-1.5" aria-label="Status pré-voo">{release.items.map(item=><div key={item.id} className="grid justify-items-center gap-1"><span className={`grid size-7 place-items-center rounded-full ${item.ok?"bg-emerald-600 text-white":"bg-slate-100 text-slate-400"}`}>{item.ok?<CheckCircle2 size={15}/>:<Circle size={13}/>}</span><span className="sr-only">{item.label}</span></div>)}</div>
+    <div className="mt-2 grid grid-cols-6 gap-1.5" aria-label="Status pré-voo">{release.items.map(item=><div key={item.id} className="grid justify-items-center gap-1"><span className={`grid size-7 place-items-center rounded-full ${item.ok?"bg-emerald-600 text-white":"bg-slate-100 text-slate-400"}`}>{item.ok?<CheckCircle2 size={15}/>:<Circle size={13}/>}</span><span className="sr-only">{item.label}</span></div>)}</div>
     {release.items.length>0&&<div className="mt-3 flex items-center justify-between text-xs font-bold text-[#60736a]"><span>{done} de {release.items.length} conferidos</span><button type="button" onClick={()=>setExpanded(value=>!value)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 font-black text-[#176a4c]">{expanded?"Ocultar detalhes":"Ver detalhes"}{expanded?<ChevronUp size={14}/>:<ChevronDown size={14}/>}</button></div>}
 
     {expanded&&<div className="mt-3 grid gap-2">{release.items.map(item=><div key={item.id} className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs ${item.ok?"bg-emerald-50 text-emerald-950":"bg-amber-50 text-amber-950"}`}>{item.ok?<CheckCircle2 size={16} className="mt-0.5 shrink-0"/>:<TriangleAlert size={16} className="mt-0.5 shrink-0"/>}<div><strong className="block">{item.label}</strong><span className="mt-0.5 block leading-5">{item.detail}</span></div></div>)}</div>}
 
     <button type="button" onClick={solve} disabled={loading} className={`mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-black text-white disabled:opacity-50 ${release.ready?"bg-emerald-700":"bg-amber-700"}`}>{loading?<><Loader2 size={18} className="animate-spin"/>Conferindo...</>:release.ready?<><PlaneTakeoff size={18}/>Ir para iniciar operação</>:<><RefreshCw size={18}/>{next?.id==="pilot"?"Definir piloto responsável":next?.id==="documents"?"Resolver documentos":next?.id==="sarpas"?"Resolver SARPAS":next?.id==="gps"?"Registrar GPS":"Resolver agora"}</>}</button>
+    {sarpas&&<div className="mt-2 grid gap-2 sm:grid-cols-2"><a href="https://sarpas.decea.mil.br/" target="_blank" rel="noopener noreferrer" className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Abrir SARPAS oficial</a>{sarpas.needsRecord&&<a href={sarpasDocs+"#sarpas-card"} className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Registrar autorização</a>}{sarpas.needsAttachment&&<a href={sarpasDocs+"#upload-card"} className="min-h-11 rounded-xl border border-emerald-300 bg-white p-3 text-center text-sm font-bold text-emerald-800">Anexar comprovante SARPAS</a>}</div>}
     {notice&&<div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold leading-5 text-amber-950"><TriangleAlert size={16} className="mt-0.5 shrink-0"/>{notice}</div>}
   </div></section>;
 }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { CheckCircle2, CircleHelp, FileText, FolderCheck, PlaneTakeoff, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { DroneGeoMapEvidence } from "./DroneGeoMapEvidence";
 import { DroneMapEvidence } from "./DroneMapEvidence";
 
 type View = "inicio" | "nova" | "calda" | "estrategia" | "seguranca" | "controle" | "calibracao" | "checklist" | "sarpas" | "execucao" | "relatorios" | "config";
@@ -17,7 +16,7 @@ const STATUS_KEY="dronegestor:missionStatus:v4";
 const phases:Phase[]=[
   {number:1,label:"Ordem de serviço",detail:"Confira os dados da OS e do responsável.",views:["nova"]},
   {number:2,label:"Planejamento",detail:"Confira os ajustes e a calda prescrita.",views:["calda"]},
-  {number:3,label:"Preparação e segurança",detail:"Confira documentos, área, clima, equipamento, calibração e checklist.",views:["estrategia","seguranca","controle","calibracao","checklist","sarpas"]},
+  {number:3,label:"Preparação",detail:"Confira equipamento, calibração, checklist e SARPAS.",views:["estrategia","controle","calibracao","checklist","sarpas"]},
   {number:4,label:"Aplicação",detail:"Registre a execução, cargas, área e ocorrências.",views:["execucao"]},
   {number:5,label:"Finalização",detail:"Confira os registros e o pacote da operação.",views:["relatorios"]}
 ];
@@ -38,7 +37,7 @@ const tips:Record<View,Tip>={
 
 const validViews=new Set<View>(["inicio","nova","calda","estrategia","seguranca","controle","calibracao","checklist","sarpas","execucao","relatorios","config"]);
 const replacements=new Map<string,string>([
-  ["Estratégia e insight","Segurança • orientação técnica"],
+  ["Estratégia e insight","Orientação técnica"],
   ["Mapa e segurança","Segurança"],
   ["Parâmetros do controle","Equipamento • conferir ajustes"],
   ["Calibração","Equipamento • calibração"],
@@ -46,8 +45,7 @@ const replacements=new Map<string,string>([
   ["SARPAS","Liberação para voo"],
   ["Operação em andamento","Aplicar"],
   ["Dados e relatórios","Finalização"],
-  ["Ver estratégia","Continuar para segurança"],
-  ["Analisar segurança","Conferir segurança"],
+  ["Ver estratégia","Continuar"],
   ["Dados / rascunho","Finalização"],
   ["Calcular calda","Calda"],
   ["Dispensado após conferência oficial aplicável","Dispensado — somente após conferência oficial"],
@@ -78,7 +76,7 @@ function readReadiness():Readiness {
   if(!products.length||products.some((p:any)=>!String(p?.nome||"").trim()||!numberOk(p?.dose)||!String(p?.unidade||"").trim())) pending.push("Produto, dose e unidade");
   if(settings.bloquearMargemPreventiva!==false&&mission.semAreaSensivel!==true&&mission.distanciaSensivel!=null&&mission.distanciaSensivel!==""&&Number(mission.distanciaSensivel)<Number(settings.margemPreventiva||90)) pending.push(`Distância abaixo do padrão interno de ${Number(settings.margemPreventiva||90)} m`);
   if(settings.insightsObrigatorios!==false&&!insight) pending.push("Orientação/insight obrigatório confirmado");
-  if(settings.exigirConfirmacao!==false&&!risk) pending.push("Confirmação final de risco");
+  if(settings.exigirConfirmacao!==false&&!risk) pending.push("Condições locais no checklist");
   if(!completeBooleans(calibration)) pending.push("Calibração completa");
   if(!completeBooleans(checklist)) pending.push("Checklist pré-voo completo");
   const sarpasOk=mission.sarpasConfirmado===true&&mission.sarpasSituacao==="autorizado"&&Boolean(String(mission.sarpasNumero||"").trim());
@@ -141,7 +139,6 @@ export function DroneSimpleFlowUX(){
       </div>
     </div></section>}
 
-    {view==="seguranca" && <details className="mx-auto w-full max-w-3xl px-3"><summary className="cursor-pointer text-xs font-bold">Mapa e evidências (opcional)</summary><DroneGeoMapEvidence/></details>}
 
     {view==="relatorios"&&closed&&<section className="bg-[#f4f8f1] px-3 pt-2 sm:px-5"><div className="mx-auto w-full max-w-3xl rounded-2xl border border-[#cfe4d7] bg-white p-4 shadow-sm">
       <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e9f5ed] text-[#087a55]"><FolderCheck size={20}/></span><div><strong className="block text-sm font-black text-[#123d30]">Próximo passo: conferir o fechamento</strong><p className="mt-1 text-xs leading-5 text-[#6c7a72]">A aplicação terminou. Agora confira o dossiê e os documentos antes de considerar a OS administrativamente encerrada.</p></div></div>
