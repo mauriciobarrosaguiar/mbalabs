@@ -19,6 +19,8 @@ export function Amount({
       <input
         name={name}
         inputMode="numeric"
+        onFocus={(e) => e.currentTarget.select()}
+        onClick={(e) => e.currentTarget.select()}
         defaultValue={value == null ? "" : mask(String(value))}
         onChange={(e) => (e.target.value = mask(e.target.value))}
         placeholder="0,00"
@@ -123,6 +125,8 @@ export function Receive({
           name="amount"
           required
           inputMode="numeric"
+          onFocus={(e) => e.currentTarget.select()}
+          onClick={(e) => e.currentTarget.select()}
           value={value}
           onChange={(e) => change(mask(e.target.value))}
         />
@@ -148,6 +152,8 @@ export function Receive({
             <input
               required
               inputMode="decimal"
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
               value={bps}
               onChange={(e) => rate(mask(e.target.value))}
             />
@@ -156,6 +162,8 @@ export function Receive({
             Fixa (R$)
             <input
               inputMode="numeric"
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => e.currentTarget.select()}
               value={fixed}
               onChange={(e) => fee(mask(e.target.value))}
             />
