@@ -389,8 +389,7 @@ async function validateServerPreflight(
   const types = new Set(
     (docsResult.data ?? []).map((row: any) => textValue(row?.detalhes?.tipo)),
   );
-  if (!types.has("sisant_certidao"))
-    throw new Error("Falta a Certidão SISANT/ANAC vinculada a esta OS.");
+  // A certidão continua pendente no fechamento administrativo, sem impedir o registro de campo.
   if ((tipoAtividade || "pulverizacao") === "pulverizacao" && !types.has("receituario"))
     throw new Error("Falta o receituário vinculado a esta pulverização.");
   if (!types.has("sarpas_autorizacao"))

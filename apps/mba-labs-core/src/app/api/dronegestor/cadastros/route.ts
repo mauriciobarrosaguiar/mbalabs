@@ -142,7 +142,7 @@ async function requireStartPreflight(admin: any, current: ApiContext, osId: stri
   if (docsResult.error) throw docsResult.error;
   if (sarpasResult.error) throw sarpasResult.error;
   const documentTypes = new Set((docsResult.data ?? []).map((row: any) => cleanText(row?.detalhes?.tipo, 80)));
-  if (!documentTypes.has("sisant_certidao")) throw new Error("Falta anexar a Certidão SISANT/ANAC desta OS.");
+  // O anexo da certidão é pendência administrativa, não uma tarefa do piloto por OS.
   if ((cleanText(mission.tipoAtividade) || "pulverizacao") === "pulverizacao" && !documentTypes.has("receituario")) throw new Error("Falta anexar o receituário desta pulverização.");
   const sarpas = objectValue(sarpasResult.data?.detalhes);
   if (cleanText(sarpas.status) !== "autorizado") throw new Error("SARPAS ainda não autorizado. Abra Documentos e SARPAS.");

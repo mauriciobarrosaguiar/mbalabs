@@ -15,7 +15,7 @@ const SARPAS_ACTION = "sarpas_operacao_v1";
 const CONFIG_ACTION = "configuracao_empresa_v1";
 
 type Context = { userId: string; empresaId: string | null; canManage: boolean };
-type Item = { id: string; label: string; ok: boolean; detail: string; nextView?: string };
+type Item = { id: string; label: string; ok: boolean; detail: string; nextView?: string; needsAttachment?: boolean; needsRecord?: boolean };
 const defaults = {
   insightsObrigatorios: true,
   margemPreventiva: 90,
@@ -62,7 +62,7 @@ async function context(): Promise<{ current: Context | null; response: NextRespo
     return {
       current: null,
       response: NextResponse.json(
-        { ok: false, error: "Acesso ao DroneGestor não liberado." },
+        { ok: false, error: "Acesso ao Agrovoo não liberado." },
         { status: 403 },
       ),
     };
@@ -198,30 +198,26 @@ export async function POST(request: NextRequest) {
     const calibrationOk = allTrue(snapshot.calibration);
     const checklistOk = allTrue(snapshot.checklist);
     const safetyOk = safetyCore && calibrationOk && checklistOk;
-    const safetyDetail = !safetyCore
-      ? "Confirme a segurança da operação."
-      : !calibrationOk
-        ? "Faça a calibração do sistema na sequência indicada."
-        : !checklistOk
-          ? "Complete o checklist pré-voo."
-          : "Risco, calibração e checklist conferidos pelo piloto.";
-    const safetyNext = !safetyCore ? "seguranca" : !calibrationOk ? "calibracao" : "checklist";
+    const safetyDetail = marginBlocked
+      ? "Distância registrada abaixo do padrão interno. Solicite revisão ao gestor/RT."
+      : !insightOk
+        ? "Confira a orientação técnica."
+        : !calibrationOk
+          ? "Faça a calibração."
+          : !checklistOk || !riskOk
+            ? "Complete o checklist pré-voo."
+            : "Calibração e checklist conferidos.";
+    const safetyNext = !insightOk ? "estrategia" : !calibrationOk ? "calibracao" : "checklist";
 
     const types = new Set(docs.map((item: any) => text(item.tipo, 80)));
     const pulverizacao = (text(mission.tipoAtividade) || "pulverizacao") === "pulverizacao";
-    const sisantOk = types.has("sisant_certidao");
-    const receitaOk = !pulverizacao || types.has("receituario");
-    const documentsOk = sisantOk && receitaOk;
-    const documentsDetail = !sisantOk
-      ? "Falta anexar a Certidão SISANT/ANAC do drone."
-      : !receitaOk
-        ? "Falta anexar o receituário desta pulverização."
-        : pulverizacao
-          ? "SISANT/ANAC e receituário conferidos."
-          : "Documentos básicos da operação conferidos.";
+    const documentsOk = !pulverizacao || types.has("receituario");
+    const documentsDetail = !documentsOk
+      ? "Falta o receituário desta pulverização."
+      : pulverizacao ? "Receituário conferido." : "Nenhum receituário exigido para esta atividade.";
 
     const sarpasStatus = text(sarpas.status);
-    const sarpasNumber = text(sarpas.numero) || text(mission.sarpasNumero);
+    const sarpasNumber = text(sarpas.numero);
     const sarpasDoc = types.has("sarpas_autorizacao");
     const sarpasOk = sarpasStatus === "autorizado" && Boolean(sarpasNumber) && sarpasDoc;
     const sarpasDetail =
@@ -263,9 +259,9 @@ export async function POST(request: NextRequest) {
           : "Complete cultura, alvo, área, parâmetros e produtos.",
         nextView: "nova",
       },
-      { id: "safety", label: "Segurança", ok: safetyOk, detail: safetyDetail, nextView: safetyNext },
-      { id: "documents", label: "Documentos", ok: documentsOk, detail: documentsDetail },
-      { id: "sarpas", label: "SARPAS", ok: sarpasOk, detail: sarpasDetail },
+      { id: "safety", label: "Equipamento e checklist", ok: safetyOk, detail: safetyDetail, nextView: safetyNext },
+      { id: "documents", label: "Receituário", ok: documentsOk, detail: documentsDetail },
+      { id: "sarpas", label: "SARPAS", ok: sarpasOk, detail: sarpasDetail, needsAttachment: !sarpasDoc, needsRecord: sarpasStatus !== "autorizado" || !sarpasNumber },
 
     ];
     const ready = items.every((item) => item.ok);
