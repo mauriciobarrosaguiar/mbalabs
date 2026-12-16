@@ -1,10 +1,10 @@
 export const stages = {
   novo: "Novo lead",
-  contato: "Contato realizado",
+  contato: "Em contato",
   negociacao: "Em negociação",
   aguardando: "Aguardando pagamento",
-  convertido: "Convertido",
-  perdido: "Não convertido",
+  convertido: "Matriculado",
+  perdido: "Perdido",
 };
 export function mask(value: string) {
   const digits = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -113,3 +113,13 @@ export function ledger(
     status,
   };
 }
+
+type LeadTiming={stage:string;follow_up:string|null;last_contact?:string|null};
+export const activeLead=(l:LeadTiming)=>!["convertido","perdido"].includes(l.stage);
+export function leadPriority(l:LeadTiming,now:number,today:string){
+ if(!activeLead(l))return 4;
+ if(l.follow_up){const follow=Date.parse(l.follow_up);if(follow<now)return 0;if(new Date(follow).toLocaleDateString("en-CA",{timeZone:"America/Araguaina"})===today)return 1}
+ if(l.stage==="novo"&&!l.last_contact)return 2;
+ return 3;
+}
+export const leadPriorityLabel=(n:number)=>["Retorno atrasado","Retorno hoje","Primeiro contato","Negociação ativa","Encerrado"][n]??"";

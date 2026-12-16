@@ -28,7 +28,7 @@ export function Amount({
     </label>
   );
 }
-type Session = { id: string; title: string; city: string; starts_on: string };
+type Session = { id: string; title: string; city: string; starts_on: string; available?: number };
 export function Terms({
   sessions,
   session,
@@ -56,7 +56,7 @@ export function Terms({
           {sessions.map((s) => (
             <option key={s.id} value={s.id}>
               {s.title} · {s.city} ·{" "}
-              {s.starts_on.split("-").reverse().join("/")}
+              {s.starts_on.split("-").reverse().join("/")} {s.available!==undefined?" · "+s.available+" vagas":""}
             </option>
           ))}
         </select>

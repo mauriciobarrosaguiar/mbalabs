@@ -80,6 +80,7 @@ create table mba_training_students(id uuid primary key default gen_random_uuid()
 create table mba_training_enrollments(id uuid primary key default gen_random_uuid(),student_id uuid references mba_training_students,session_id uuid references mba_training_sessions,created_by uuid,agreed_price_cents integer,payment_method text,payment_due_on date,payment_terms text,payment_installments integer,commercial_updated_by uuid,commercial_updated_at timestamptz,unique(student_id,session_id));`);
   await db.exec(source("payment-plan"));
   await db.exec(source("20261216-operacao"));
+  await db.exec(source("site-capture"));
   const run = async (actor, op, id, data, key = uuid()) =>
     (
       await db.query("select mba_training_command($1,$2,$3,$4,$5,$6) as id", [
@@ -143,6 +144,9 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
           ])
         ).rows[0].id;
         console.log("RPC", d.op);
+      } else if(path==="mba_training_capture_interest") {
+        let raw="";for await(const part of req) raw+=part;const d=JSON.parse(raw);
+        await b.query("select mba_training_capture_interest($1,$2,$3,$4,$5,$6,$7,$8,$9)",[d.p_owner,d.p_name,d.p_phone,d.p_city,d.p_uf,d.p_course,d.p_profile,d.p_experience,d.p_fingerprint]);value=null;
       } else if (
         [
           "mba_training_sessions",
@@ -241,11 +245,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
       await page.goto(panel);
     }
     await page.goto(panel);
-    await page
-      .locator("summary")
-      .filter({ hasText: "Novo lead" })
-      .first()
-      .click();
+    await page.getByRole("button",{name:"Novo lead"}).click();
     await field("name").fill("Contato Isolado");
     await field("phone").fill("63999999999");
     await field("city").fill("Palmas");
@@ -253,20 +253,22 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     await field("offer").pressSequentially("269700");
     assert.equal(await field("offer").inputValue(), "2697,00");
     await submit("Salvar lead");
-    await page.locator("article select[name=stage]").selectOption("negociacao");
+    await page.getByRole("button",{name:"Ver detalhes"}).first().click();
+    await page.locator("dialog[open] select[name=stage]").selectOption("negociacao");
     await field("notes").fill("Contato isolado");
     await field("follow").fill("2098-12-01T11:30");
-    await submit("Atualizar");
+    await submit("Salvar alterações");
     assert.equal(
       (await one("select stage from mba_training_leads")).stage,
       "negociacao",
     );
+    await page.getByRole("button",{name:"Ver detalhes"}).first().click();
     await click("Converter em aluno");
     await field("payment_mode").selectOption("entrada");
     await field("entry").pressSequentially("39700");
     assert.equal(await field("entry").inputValue(), "397,00");
     assert.equal(await field("payment_due_on").inputValue(), "2099-01-01");
-    await submit("Matricular sem reservar vaga");
+    await submit("Confirmar matrícula");
     assert.equal(
       (await one("select seat from mba_training_enrollments")).seat,
       "pendente",
@@ -288,6 +290,19 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
       269700,
     );
     assert.match(await page.locator("body").innerText(), /Quitado/);
+    await page.goto(base+"/mba-treinamentos");
+    const publicForm=page.locator("form").filter({hasText:"Tenho interesse"});
+    await publicForm.locator("[name=name]").fill("Lead Site Isolado");
+    await publicForm.locator("[name=phone]").fill("63988888888");
+    await publicForm.locator("[name=city]").fill("Palmas");
+    await publicForm.locator("[name=profile]").selectOption("Produtor rural");
+    await publicForm.locator("[name=experience]").selectOption("Nunca pilotei");
+    await publicForm.locator("[name=consent]").check();
+    const waRequest=page.waitForRequest(r=>r.url().startsWith("https://wa.me/"));
+    await publicForm.getByRole("button",{name:"Registrar e abrir WhatsApp"}).click();
+    await waRequest;
+    assert.equal((await one("select stage from mba_training_leads where phone='5563988888888'")).stage,"novo");
+    console.log("OK captação pública antes de abrir WhatsApp");
     console.log(
       "OK navegador + Next + PostgreSQL, login e transporte Supabase simulados",
     );

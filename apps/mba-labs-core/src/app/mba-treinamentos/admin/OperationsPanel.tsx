@@ -1,4 +1,7 @@
 import Link from "next/link";
+import {MessageCircle,Plus,ChevronRight,Phone,Clock} from "lucide-react";
+import AdminModal,{Submit} from "./AdminModal";
+import {leadPriority,leadPriorityLabel,activeLead} from "./operations";
 import { requireOperator } from "./access";
 import { executeOperation } from "./operation-actions";
 import { phoneBR, ledger, stages, type Receipt } from "./operations";
@@ -21,9 +24,11 @@ function Action({
   op,
   id,
   children,
+  returnQuery,
 }: {
   op: string;
   id?: string;
+  returnQuery?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -31,6 +36,7 @@ function Action({
       <input type="hidden" name="request" value={crypto.randomUUID()} />
       <input type="hidden" name="target" value={id ?? crypto.randomUUID()} />
       <input type="hidden" name="op" value={op} />
+      {returnQuery&&<input type="hidden" name="returnQuery" value={returnQuery}/>}
       {children}
     </form>
   );
@@ -62,12 +68,14 @@ export default async function Operations({
   today,
   stage,
   q,
+  filters={},
 }: {
   tab: string;
   status?: string;
   today: string;
   stage?: string;
   q?: string;
+  filters?: {course?:string;sessionFilter?:string;agent?:string;source?:string;priority?:string};
 }) {
   const { db, userId, admin, crm, finance, all } = await requireOperator();
   const feedback =
@@ -154,296 +162,121 @@ export default async function Operations({
   if (sessions.error || sessions.data.length >= 1000) return error;
   const classes = sessions.data;
   if (tab === "crm" && crm) {
-    let query = db
-      .from("mba_training_leads")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (!all) query = query.eq("agent", userId);
-    if (stage) query = query.eq("stage", stage);
-    const leads = await query;
-    if (leads.error || leads.data.length >= 1000) return error;
-    const students = admin
-      ? await db.from("mba_training_students").select("id,full_name,phone,ra")
-      : { data: [], error: null };
-    if (students.error) return error;
-    const rows = leads.data.filter(
-      (l) =>
-        !q ||
-        [l.name, l.phone, l.city]
-          .join(" ")
-          .toLowerCase()
-          .includes(q.toLowerCase()),
-    );
-    const history = rows.length
-      ? await db
-          .from("mba_training_events")
-          .select("actor,target,at_time,detail,action")
-          .in(
-            "target",
-            rows.map((l) => l.id),
-          )
-          .in("action", ["lead", "contact", "convert"])
-          .order("at_time", { ascending: false })
-      : { data: [], error: null };
-    if (history.error) return error;
-    return (
-      <section className={s.card}>
-        {feedback}
-        <details className={s.creationPanel}>
-          <summary>Novo lead</summary>
-          <Action op="lead">
-            <label>
-              Nome
-              <input name="name" required />
-            </label>
-            <label>
-              WhatsApp com DDD
-              <input name="phone" type="tel" required />
-            </label>
-            <label>
-              Cidade
-              <input name="city" required />
-            </label>
-            <label>
-              UF
-              <select name="uf" defaultValue="TO">
-                {UFS.map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              E-mail
-              <input type="email" name="email" />
-            </label>
-            <label>
-              Curso
-              <input
-                name="course"
-                required
-                defaultValue="Piloto de drone agrícola"
-              />
-            </label>
-            <label>
-              Turma
-              <select name="session">
-                <option value="">A definir</option>
-                {classes.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.city} · {t.starts_on}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Origem
-              <select name="source">
-                {[
-                  "WhatsApp",
-                  "Instagram",
-                  "Facebook",
-                  "Site",
-                  "Indicação",
-                  "Parceiro",
-                  "Prospecção ativa",
-                  "Outros",
-                ].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-            </label>
-            {admin && (
-              <label>
-                Responsável
-                <select name="agent">
-                  <option value="">Eu</option>
-                  {staff.data
-                    .filter(
-                      (m) =>
-                        m.enabled &&
-                        m.rights.includes("crm") &&
-                        m.id !== userId,
-                    )
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
-            <Amount name="offer" label="Oferta" />
-            <label>
-              Condições
-              <input name="terms" />
-            </label>
-            <label>
-              Retorno
-              <input type="datetime-local" name="follow" />
-            </label>
-            <label>
-              Observações
-              <textarea name="notes" />
-            </label>
-            <button>Salvar lead</button>
-          </Action>
-        </details>
-        <form className={s.form}>
-          <input type="hidden" name="tab" value="crm" />
-          <input
-            name="q"
-            aria-label="Pesquisar"
-            placeholder="Nome, cidade ou telefone"
-            defaultValue={q}
-          />
-          <select aria-label="Etapa" name="stage" defaultValue={stage}>
-            <option value="">Todas as etapas</option>
-            <Options items={stages} />
-          </select>
-          <button>Filtrar</button>
-        </form>
-        <h3>{rows.length} contatos</h3>
-        {rows.map((l) => {
-          const t = classes.find((c) => c.id === l.session_id);
-          const hours =
-            (new Date().getTime() -
-              Date.parse(l.last_contact || l.created_at)) /
-            3600000;
-          const late =
-            l.follow_up && Date.parse(l.follow_up) < new Date().getTime();
-          return (
-            <article className={s.record} key={l.id}>
-              <strong>
-                {l.name} · {stages[l.stage as keyof typeof stages]}
-              </strong>
-              <span>
-                {l.city} / {l.uf} · {l.phone} · {l.source}
-              </span>
-              <span>
-                {l.course} · {l.offer != null ? money(l.offer) : "Sem oferta"} ·{" "}
-                {l.terms}
-              </span>
-              <Whats
-                phone={l.phone}
-                fields={{
-                  nome: l.name,
-                  curso: l.course,
-                  cidade: l.city,
-                  data: t?.starts_on.split("-").reverse().join("/"),
-                  valor: l.offer != null ? money(l.offer) : "",
-                }}
-              />
-              {!l.enrollment_id && (
-                <>
-                  {l.stage !== "perdido" && (
-                    <strong className={late ? s.error : undefined}>
-                      {late
-                        ? "Retorno vencido"
-                        : l.stage === "novo"
-                          ? "Fazer primeiro contato"
-                          : hours >= 72
-                            ? "Retomar negociação"
-                            : hours >= 24
-                              ? "Acompanhar contato"
-                              : "Próximo retorno"}{" "}
-                      {l.follow_up && date(l.follow_up)}
-                    </strong>
-                  )}
-                  <Action op="contact" id={l.id}>
-                    <label>
-                      Etapa
-                      <select name="stage" defaultValue={l.stage}>
-                        <Options
-                          items={Object.fromEntries(
-                            Object.entries(stages).filter(
-                              ([k]) => k !== "convertido",
-                            ),
-                          )}
-                        />
-                      </select>
-                    </label>
-                    <label>
-                      Retorno
-                      <input
-                        type="datetime-local"
-                        name="follow"
-                        defaultValue={l.follow_up ? local(l.follow_up) : ""}
-                      />
-                    </label>
-                    <label>
-                      Registrar contato
-                      <input name="notes" />
-                    </label>
-                    <details>
-                      <summary>Negociação e perda</summary>
-                      <Amount name="offer" label="Oferta" value={l.offer} />
-                      <label>
-                        Condições
-                        <input name="terms" defaultValue={l.terms} />
-                      </label>
-                      <label>
-                        Motivo da perda
-                        <input name="loss" defaultValue={l.loss} />
-                      </label>
-                    </details>
-                    <button>Atualizar</button>
-                  </Action>
-                  <details>
-                    <summary>Converter em aluno</summary>
-                    <Action op="convert" id={l.id}>
-                      {admin &&
-                        students.data.some(
-                          (v) => phoneBR(v.phone ?? "") === l.phone,
-                        ) && (
-                          <label>
-                            Confirme o cadastro pelo RA
-                            <select required name="student" defaultValue="">
-                              <option value="">
-                                Selecione o aluno existente
-                              </option>
-                              {students.data
-                                .filter(
-                                  (v) => phoneBR(v.phone ?? "") === l.phone,
-                                )
-                                .map((v) => (
-                                  <option key={v.id} value={v.id}>
-                                    {v.full_name} · RA {v.ra}
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
-                        )}
-                      <Terms
-                        sessions={classes}
-                        session={l.session_id}
-                        today={today}
-                        offer={l.offer}
-                      />
-                      <button>Matricular sem reservar vaga</button>
-                    </Action>
-                  </details>
-                </>
-              )}
-              <details>
-                <summary>Histórico</summary>
-                {history.data
-                  .filter((e) => e.target === l.id)
-                  .map((e, i) => (
-                    <p key={i}>
-                      {date(e.at_time)} ·{" "}
-                      {e.actor === userId
-                        ? "Eu"
-                        : (staff.data.find((m) => m.id === e.actor)?.name ??
-                          "Equipe")}{" "}
-                      · {e.detail.stage ?? e.action} {e.detail.notes}
-                    </p>
-                  ))}
-              </details>
-            </article>
-          );
-        })}
-      </section>
-    );
+    let query = db.from("mba_training_leads").select("*").order("created_at",{ascending:false});
+    if (!all) query=query.eq("agent",userId);
+    const leads=await query;
+    if (leads.error||leads.data.length>=1000) return error;
+    const [students,seats]=await Promise.all([
+      admin?db.from("mba_training_students").select("id,full_name,phone,ra"):{data:[],error:null},
+      db.from("mba_training_enrollments").select("session_id,seat").in("seat",["paga","autorizada","legado"])
+    ]);
+    if(students.error||seats.error||seats.data.length>=1000)return error;
+    const openClasses=classes.filter(t=>t.ends_on>=today).map(t=>({...t,available:Math.max(0,t.capacity-seats.data.filter(e=>e.session_id===t.id).length)})).sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
+    const now=new Date().getTime();
+    const allRows=leads.data;
+    const active=allRows.filter(activeLead);
+    const baseFilters={q,stage,...filters};
+    const params=new URLSearchParams();
+    for(const [k,v] of Object.entries(baseFilters))if(v)params.set(k,v);
+    const returnQuery=params.toString();
+    const filterHref=(key:string,value:string)=>{const p=new URLSearchParams();p.set("tab","crm");if(value)p.set(key,value);return "?"+p.toString()};
+    const rows=allRows.filter(l=>{
+      const search=q?.trim().toLowerCase()??"";
+      const digits=search.replace(/\D/g,"");
+      return (!search||[l.name,l.phone,l.city,l.uf].join(" ").toLowerCase().includes(search)||(digits.length>=3&&l.phone.includes(digits)))
+        &&(!stage||l.stage===stage)&&(!filters.course||l.course===filters.course)&&(!filters.sessionFilter||l.session_id===filters.sessionFilter)
+        &&(!filters.agent||l.agent===filters.agent)&&(!filters.source||l.source===filters.source)
+        &&(!filters.priority||String(leadPriority(l,now,today))===filters.priority);
+    }).sort((a,b)=>leadPriority(a,now,today)-leadPriority(b,now,today)||(Date.parse(a.follow_up??a.created_at)-Date.parse(b.follow_up??b.created_at)));
+    const history=rows.length?await db.from("mba_training_events").select("actor,target,at_time,detail,action").in("target",rows.map(l=>l.id)).in("action",["lead","contact","convert","site_interest"]).order("at_time",{ascending:false}):{data:[],error:null};
+    if(history.error)return error;
+    const sources=["WhatsApp","Instagram","Facebook","Site","Site MBA Agro Drones","Indicação","Parceiro","Prospecção ativa","Outros"];
+    const responsible=(id:string)=>id===userId?"Eu":staff.data.find(m=>m.id===id)?.name??"Equipe";
+    const metricRows=[
+      ["Total de leads",String(allRows.length),"",""],
+      ["Novos leads",String(active.filter(l=>l.stage==="novo").length),"stage","novo"],
+      ["Retornos atrasados",String(active.filter(l=>leadPriority(l,now,today)===0).length),"priority","0"],
+      ["Retornos de hoje",String(active.filter(l=>leadPriority(l,now,today)===1).length),"priority","1"],
+      ["Valor em negociação",money(active.reduce((n,l)=>n+(l.offer??0),0)),"priority",""],
+      ["Matrículas convertidas",String(allRows.filter(l=>l.stage==="convertido").length),"stage","convertido"]
+    ];
+    const sessionOptions=classes.map(t=><option key={t.id} value={t.id}>{t.title} · {t.city} · {t.starts_on.split("-").reverse().join("/")}</option>);
+    return <section className={s.crmArea}>
+      {feedback}
+      <div className={s.crmHeading}><AdminModal title="Adicionar novo lead" trigger={<><Plus size={17}/> Novo lead</>} primary>
+        <Action op="lead" returnQuery={returnQuery}>
+          <h3>Dados do contato</h3>
+          <label>Nome completo<input name="name" minLength={2} maxLength={150} autoComplete="name" required/></label>
+          <label>WhatsApp com DDD<input name="phone" type="tel" autoComplete="tel" placeholder="(63) 99999-9999" required maxLength={22}/></label>
+          <label>E-mail (opcional)<input type="email" name="email" maxLength={200}/></label>
+          <label>Cidade<input name="city" minLength={2} maxLength={100} required/></label>
+          <label>UF<select name="uf" defaultValue="TO">{UFS.map(v=><option key={v}>{v}</option>)}</select></label>
+          <h3>Oportunidade</h3>
+          <label>Curso<input name="course" required maxLength={180} defaultValue="Piloto de drone agrícola"/></label>
+          <label>Turma<select name="session"><option value="">A definir</option>{sessionOptions}</select></label>
+          <label>Origem<select name="source">{sources.map(v=><option key={v}>{v}</option>)}</select></label>
+          {admin&&<label>Responsável<select name="agent"><option value="">Eu</option>{staff.data.filter(m=>m.enabled&&m.rights.includes("crm")&&m.id!==userId).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
+          <Amount name="offer" label="Oferta"/>
+          <label>Condições<input name="terms" maxLength={500}/></label>
+          <label>Próximo retorno<input type="datetime-local" name="follow"/></label>
+          <label className={s.full}>Observações<textarea name="notes" maxLength={2000}/></label>
+          <Submit>Salvar lead</Submit>
+        </Action>
+      </AdminModal></div>
+      <div className={s.crmMetrics}>{metricRows.map(([label,value,k,v])=>(label==="Valor em negociação"?<div key={label} className={s.metricCard}><span>{label}</span><strong>{value}</strong></div>:<Link key={label} href={filterHref(k,v)} className={s.metricCard}><span>{label}</span><strong>{value}</strong></Link>))}</div>
+      <div className={s.card}><form className={s.crmFilters}><input type="hidden" name="tab" value="crm"/>
+        <label>Buscar<input name="q" placeholder="Nome, cidade ou telefone" defaultValue={q}/></label>
+        <label>Curso<select name="course" defaultValue={filters.course??""}><option value="">Todos os cursos</option>{[...new Set(allRows.map(l=>String(l.course)))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
+        <label>Turma<select name="sessionFilter" defaultValue={filters.sessionFilter??""}><option value="">Todas as turmas</option>{sessionOptions}</select></label>
+        <label>Etapa<select name="stage" defaultValue={stage??""}><option value="">Todas as etapas</option><Options items={stages}/></select></label>
+        <label>Prioridade<select name="priority" defaultValue={filters.priority??""}><option value="">Todas</option>{[0,1,2,3,4].map(n=><option key={n} value={n}>{leadPriorityLabel(n)}</option>)}</select></label>
+        {admin&&<label>Responsável<select name="agent" defaultValue={filters.agent??""}><option value="">Todos</option>{[...new Set(allRows.map(l=>String(l.agent)))].map(v=><option key={v} value={v}>{responsible(v)}</option>)}</select></label>}
+        <label>Origem<select name="source" defaultValue={filters.source??""}><option value="">Todas</option>{[...new Set(allRows.map(l=>String(l.source)))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
+        <button className={s.crmPrimary}>Filtrar</button><Link href="?tab=crm" className={s.crmSecondary}>Limpar filtros</Link>
+      </form></div>
+      <h3>{rows.length} contatos</h3>
+      {!rows.length&&<div className={s.card}>Nenhum contato encontrado.</div>}
+      <div className={s.crmGrid}>{rows.map(l=>{
+        const t=classes.find(c=>c.id===l.session_id);
+        const priority=leadPriority(l,now,today);
+        const badge=<span className={s.stageBadge} data-stage={l.stage}>{stages[l.stage as keyof typeof stages]}</span>;
+        const wa="https://wa.me/"+l.phone;
+        return <article className={s.crmLead} key={l.id}>
+          <div className={s.leadTop}><div className={s.leadAvatar}>{String(l.name).trim().split(/\s+/).slice(0,2).map((v:string)=>v[0]).join("").toUpperCase()}</div><div className={s.leadIdentity}><strong>{l.name}</strong><small>{l.city} / {l.uf} · {l.phone}</small></div>{badge}</div>
+          <div className={s.leadOpportunity}><strong>{l.course}</strong><div><b>{l.offer!=null?money(l.offer):"Sem oferta"}</b><small data-late={priority===0}>{priority<4?leadPriorityLabel(priority):"Encerrado"}{l.follow_up&&activeLead(l)?" · "+date(l.follow_up):""}</small></div></div>
+          <div className={s.leadActions}><a className={s.crmSecondary} href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16}/> WhatsApp</a>
+          <AdminModal title={l.name} trigger={<>Ver detalhes <ChevronRight size={16}/></>} drawer>
+            <div className={s.leadInfo}><strong>{l.course}</strong>{badge}<p>{l.phone} · {l.city} / {l.uf}</p><p>{l.email??"Sem e-mail"}</p><p>Origem: {l.source} · Responsável: {responsible(l.agent)}</p>{t&&<p>Turma: {t.title} · {t.city}</p>}<p>Oferta: {l.offer==null?"Não definida":money(l.offer)}</p>{l.notes&&<p>Observações: {l.notes}</p>}</div>
+            <div className={s.leadActions}><a className={s.crmPrimary} href={wa} target="_blank" rel="noreferrer"><MessageCircle size={16}/> WhatsApp</a><a className={s.crmSecondary} href={"tel:+"+l.phone}><Phone size={16}/> Ligar</a></div>
+            <Whats phone={l.phone} fields={{nome:l.name,curso:l.course,cidade:l.city,data:t?.starts_on.split("-").reverse().join("/"),valor:l.offer!=null?money(l.offer):""}}/>
+            {!l.enrollment_id&&<>
+              <Action op="contact" id={l.id} returnQuery={returnQuery}>
+                <h3>Acompanhamento</h3>
+                <label>Etapa do funil<select name="stage" defaultValue={l.stage}><Options items={Object.fromEntries(Object.entries(stages).filter(([k])=>k!=="convertido"))}/></select></label>
+                <label>Próximo retorno<input type="datetime-local" name="follow" defaultValue={l.follow_up?local(l.follow_up):""}/></label>
+                <label className={s.full}>Registrar contato e observações<textarea name="notes" maxLength={2000} placeholder="Informe o que foi tratado neste atendimento"/></label>
+                <Amount name="offer" label="Oferta" value={l.offer}/>
+                <label>Condições<input name="terms" defaultValue={l.terms??""}/></label>
+                <label>Motivo da perda<input name="loss" defaultValue={l.loss??""}/></label>
+                <Submit>Salvar alterações</Submit>
+              </Action>
+              <AdminModal title="Converter em aluno" primary trigger={<>Converter em aluno <ChevronRight size={16}/></>}>
+                <div className={s.leadInfo}><strong>{l.name}</strong><p>{l.phone} · {l.city}/{l.uf}</p><p>{l.email??"Sem e-mail"}</p></div>
+                <Action op="convert" id={l.id} returnQuery={returnQuery}>
+                  <h3>Dados da matrícula</h3>
+                  {admin&&students.data.some(v=>phoneBR(v.phone??"")===l.phone)&&<label>Confirme o cadastro pelo RA<select required name="student" defaultValue=""><option value="">Selecione o aluno existente</option>{students.data.filter(v=>phoneBR(v.phone??"")===l.phone).map(v=><option key={v.id} value={v.id}>{v.full_name} · RA {v.ra}</option>)}</select></label>}
+                  <Terms sessions={openClasses.filter(c=>c.available>0)} session={openClasses.some(c=>c.id===l.session_id&&c.available>0)?l.session_id:undefined} today={today} offer={l.offer}/>
+                  <p className={s.full}>A matrícula não confirma pagamento nem reserva automática de vaga. Os recebimentos são registrados no financeiro.</p>
+                  {openClasses.some(c=>c.available>0)?<Submit>Confirmar matrícula</Submit>:<p role="alert">Nenhuma turma disponível.</p>}
+                </Action>
+              </AdminModal>
+            </>}
+            {l.enrollment_id&&admin&&<Link href={"?tab=contratos&editar="+l.enrollment_id} className={s.crmPrimary}>Acessar contrato</Link>}
+            <div className={s.leadHistory}><h3>Histórico</h3>{history.data.filter(e=>e.target===l.id).map((e,i)=><p key={i}><Clock size={13}/> {date(e.at_time)} · {e.action==="site_interest"?"Site":responsible(e.actor)} · {e.detail.stage?(stages[e.detail.stage as keyof typeof stages]??e.detail.stage):e.action} {e.detail.notes??""} {e.action==="site_interest"?e.detail.course:""}</p>)}</div>
+          </AdminModal></div>
+        </article>;
+      })}</div>
+    </section>;
   }
   if (tab === "caixa" && finance) {
     const [en, st, rc] = await Promise.all([

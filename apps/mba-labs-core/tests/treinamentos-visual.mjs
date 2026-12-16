@@ -246,13 +246,13 @@ try {
             !body.includes(sales ? "Aluno isolado" : "Contato de teste"),
           );
         if (expected === "crm") {
-          await page
-            .locator("summary")
-            .filter({ hasText: "Novo lead" })
-            .first()
-            .click();
-          const phone = page.locator("input[name=phone]");
+          await page.getByRole("button",{name:"Novo lead"}).click();
+          const phone = page.locator("dialog[open] input[name=phone]");
           await phone.waitFor({ state: "visible" });
+          await page.getByRole("button",{name:"Fechar",exact:true}).click();
+          await page.getByRole("button",{name:"Ver detalhes"}).first().click();
+          await page.getByRole("button",{name:"Converter em aluno"}).waitFor();
+          await page.getByRole("button",{name:"Fechar",exact:true}).click();
         }
         if (expected === "caixa") {
           assert.match(body, /2\.300,00/);

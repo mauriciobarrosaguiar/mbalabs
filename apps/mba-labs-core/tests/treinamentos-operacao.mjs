@@ -185,7 +185,23 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     (await one("select capacity from mba_training_sessions")).capacity,
     2,
   );
+  await db.exec(source("site-capture"));
+  const capture=(phone,course,fingerprint="a".repeat(64))=>db.query("select mba_training_capture_interest($1,$2,$3,$4,$5,$6,$7,$8,$9)",[owner,"Teste site",phone,"Palmas","TO",course,"Produtor rural","Nunca pilotei",fingerprint]);
+  await db.exec("set role service_role");
+  await capture(lead.phone,"Piloto de drone agrícola");
+  await capture(lead.phone,"Piloto de drone agrícola");
+  await capture(lead.phone,"Piloto de drone agrícola + CAAR");
+  await capture("5563988888877","Piloto de drone agrícola");
+  assert.equal((await one("select count(*)::int n from mba_training_events where action='site_interest'")).n,3);
+  assert.equal((await one("select stage from mba_training_leads where phone='5563999999900'")).stage,"convertido");
+  assert.equal((await one("select stage from mba_training_leads where phone='5563988888877'")).stage,"novo");
+  await assert.rejects(capture("invalid","Piloto de drone agrícola"),/invalid/);
+  await db.exec("reset role");
+  await db.exec("set role anon");
+  await assert.rejects(capture("5563988888877","Piloto de drone agrícola"),/permission denied/);
+  await db.exec("reset role");
   await db.exec("set role authenticated");
+  await assert.rejects(capture("5563988888877","Piloto de drone agrícola"),/permission denied/);
   await assert.rejects(
     db.query("select * from mba_training_leads"),
     /permission denied/,

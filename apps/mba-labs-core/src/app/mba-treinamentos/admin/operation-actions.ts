@@ -16,7 +16,9 @@ export async function executeOperation(form: FormData) {
         : ["staff", "invite"].includes(op)
           ? "equipe"
           : "caixa";
-  const back = "/mba-treinamentos/admin?tab=" + tab + "&status=";
+  const filters=new URLSearchParams();
+  if(tab==="crm"){const requested=new URLSearchParams(get("returnQuery"));for(const k of ["q","stage","course","sessionFilter","agent","source","priority"]){const v=requested.get(k);if(v&&v.length<=200)filters.set(k,v)}}
+  const back = "/mba-treinamentos/admin?tab=" + tab + "&"+(filters.size?filters.toString()+"&":"")+"status=";
   let status = "operacao-ok";
   try {
     if (

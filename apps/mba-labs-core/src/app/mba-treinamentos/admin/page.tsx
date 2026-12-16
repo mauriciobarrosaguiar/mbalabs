@@ -1,8 +1,9 @@
 import Agenda from "./Agenda";
+import AdminNavigation from "./AdminNavigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import CompletionChecklist from "./CompletionChecklist";
-import {LayoutDashboard,Users,CalendarDays,GraduationCap,FileText,Award,Globe,ExternalLink,Menu,ChevronDown,Plus} from "lucide-react";
+import {LayoutDashboard,Users,CalendarDays,GraduationCap,FileText,Award,Globe,ExternalLink,Plus} from "lucide-react";
 import TrainingOverview from "./TrainingOverview";
 import Operations from "./OperationsPanel";
 import {Terms} from "./OperationFields";
@@ -34,12 +35,12 @@ const sections=[["Visão geral","inicio"],["Comercial","crm","corporativo"],["Ge
 const available=[["crm","Leads e negociações"],["caixa","Recebimentos"],["equipe","Usuários e permissões"],["inicio","Visão geral"],["alunos","Alunos"],["agenda","Agenda"],["matriculas","Matrículas e avaliações"],["contratos","Contratos"],["certificados","Certificados"],["corporativo","Orçamentos corporativos"],["site","Conteúdo do site"]];
 const tabIcons={crm:Users,caixa:FileText,equipe:Users,inicio:LayoutDashboard,alunos:Users,agenda:CalendarDays,matriculas:GraduationCap,contratos:FileText,certificados:Award,corporativo:FileText,site:Globe};
 const fmt=(s:string)=>s.slice(0,10).split("-").reverse().join("/");
-export default async function Admin({searchParams}:{searchParams:Promise<{tab?:string;city?:string;group?:string;from?:string;to?:string;stage?:string;q?:string;view?:string;novo?:string;status?:string;student?:string;gerar?:string;editar?:string;preparado?:string;emitido?:string}>}) {
+export default async function Admin({searchParams}:{searchParams:Promise<{tab?:string;city?:string;group?:string;from?:string;to?:string;stage?:string;q?:string;view?:string;novo?:string;status?:string;student?:string;gerar?:string;editar?:string;preparado?:string;emitido?:string;course?:string;sessionFilter?:string;agent?:string;source?:string;priority?:string}>}) {
   const {db,admin,crm,finance}=await requireOperator()
   const tabs=available.filter(([key])=>admin||(crm&&key==="crm")||(finance&&key==="caixa"))
   if(!tabs.length)return <main>Acesso sem permissões.</main>
   const params=await searchParams;const today=new Date().toLocaleDateString("en-CA",{timeZone:"America/Araguaina"});const tab=tabs.some(([key])=>key===params.tab)?params.tab:admin?"inicio":tabs[0][0];
-  const navigation=sections.map(([title,...ids])=>ids.some(i=>tabs.some(([id])=>id===i))?<details key={title} open={ids.includes(tab??"")}><summary>{title}</summary>{tabs.filter(([key])=>ids.includes(key)).map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>})}</details>:null)
+  const navigation=sections.map(([title,...ids])=>{const items=tabs.filter(([id])=>ids.includes(id));if(!items.length)return null;const links=items.map(([id,label])=>{const Icon=tabIcons[id as keyof typeof tabIcons];return <Link key={id} href={"?tab="+id} title={label} aria-current={tab===id?"page":undefined}><Icon size={18}/><span>{label}</span></Link>});return items.length===1?links:<details key={title} open={ids.includes(tab??"")}><summary>{title}</summary>{links}</details>})
   const [st,se,en,ce]=!admin||["crm","caixa","equipe"].includes(tab??"")?[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}]:await Promise.all([
     (tab==="alunos" ? db.from("mba_training_students").select("id,full_name,email,phone,ra,rg,cpf,birth_date,nationality,civil_status,profession,postal_code,street,address_number,complement,district,municipality,state") : db.from("mba_training_students").select("id,full_name,email,phone")).order("full_name").limit(1000),
     db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,capacity,aircraft_model,total_hours,curriculum_version,venue,cancelled_at").order("starts_on").limit(1000),
@@ -64,10 +65,9 @@ export default async function Admin({searchParams}:{searchParams:Promise<{tab?:s
   const activeCertificates=new Set(certificates.filter(c=>c.status==="issued").map(c=>c.enrollment_id));
   const newestCertificate=new Map<string,string>();for(const c of certificates){if(!newestCertificate.has(c.enrollment_id))newestCertificate.set(c.enrollment_id,c.id);}
   return <main className={styles.panel}>
-    <aside className={styles.sidebar}><div className={styles.sidebarTitle}><small>ESPAÇO DE TRABALHO</small><strong>MBA AGRO DRONES</strong></div><nav className={styles.nav} aria-label="Menu administrativo">{navigation}</nav><Link href="/mba-treinamentos" target="_blank" className={styles.publicLink}><ExternalLink size={16}/> Visitar site público</Link></aside>
-    <details key={tab} className={styles.mobileNavigation}><summary><Menu size={20}/><span>Menu de gestão</span><small>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</small><ChevronDown size={18}/></summary><nav className={styles.nav} aria-label="Menu administrativo">{navigation}</nav></details>
+    <AdminNavigation current={tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}><nav className={styles.nav} aria-label="Menu administrativo">{navigation}</nav><Link href="/mba-treinamentos" target="_blank" className={styles.publicLink}><ExternalLink size={16}/> <span>Visitar site público</span></Link></AdminNavigation>
     <div className={styles.workspace}><div className={styles.workspaceHeading}><p className={styles.kicker}>PAINEL ADMINISTRATIVO</p><h1>{tabs.find(([id])=>id===tab)?.[1]??"Visão geral"}</h1></div>
-    {tab&&["crm","caixa","equipe"].includes(tab)&&<Operations tab={tab} today={today} status={params.status} q={params.q} stage={params.stage}/>}
+    {tab&&["crm","caixa","equipe"].includes(tab)&&<Operations tab={tab} today={today} status={params.status} q={params.q} stage={params.stage} filters={params}/>}
     {params.status==="reemissao-ok"&&<p className={styles.success} role="status">Certificado reemitido com novo QR Code. O anterior permanece revogado.</p>}
     {params.status==="reemissao-erro"&&<p className={styles.error} role="alert">Não foi possível reemitir. Verifique se a matrícula está aprovada e se não existe outro certificado válido.</p>}
     {params.status==="checklist-ok"&&<p className={styles.success} role="status">Certificado finalizado com sucesso. QR Code ativo e PDF disponível.</p>}
