@@ -129,8 +129,8 @@ async function requireStartPreflight(admin: any, current: ApiContext, osId: stri
   if (mission.semAreaSensivel !== true && cleanNumber(mission.distanciaSensivel) <= 0) throw new Error("Informe a distância da área sensível ou confirme que não há área sensível identificada.");
   if (settings.bloquearMargemPreventiva !== false && mission.semAreaSensivel !== true && cleanNumber(mission.distanciaSensivel) < margin)
     throw new Error(`A distância informada está dentro da margem preventiva interna de ${margin} m.`);
-  if (!mission.climaCampoConfirmado || !cleanText(mission.climaCampoMedidoEm) || !cleanText(mission.direcaoVentoCampo) || !Number.isFinite(Number(mission.ventoCampoKmh)) || !Number.isFinite(Number(mission.temperaturaCampo)) || cleanNumber(mission.umidadeCampo) <= 0 || cleanNumber(mission.umidadeCampo) > 100)
-    throw new Error("Registre vento, direção, temperatura e umidade medidos no local.");
+  // The pilot measures the actual conditions on site; the numbers may be recorded separately.
+  if (objectValue(snapshot.checklist).clima !== true) throw new Error("Confirme a conferência das condições locais no checklist pré-voo.");
   if (settings.exigirConfirmacao !== false && snapshot.riskAccepted !== true) throw new Error("Confirme a análise de risco antes de iniciar.");
   if (settings.insightsObrigatorios !== false && snapshot.insightAccepted !== true) throw new Error("Leia e confirme o insight obrigatório de segurança.");
   if (!allTrue(snapshot.calibration)) throw new Error("Conclua a calibração antes de iniciar.");

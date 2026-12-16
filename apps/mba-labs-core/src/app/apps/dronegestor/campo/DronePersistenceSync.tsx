@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
-import { droneSyncAcknowledgement } from "@/lib/dronegestor-sync-guard";
+import { droneSyncAcknowledgement, droneSyncDecision } from "@/lib/dronegestor-sync-guard";
 
 const REVISION_KEY = "dronegestor:syncRevision:v4";
 const LEGACY_REVISION_KEY = "dronegestor:serverRevision:v4";
 const DIRTY_KEY = "dronegestor:syncDirty:v4";
 const CONFLICT_KEY = "dronegestor:syncConflict:v4";
+const ACK_KEY = "dronegestor:syncAcknowledged:v1";
+const OWNER_KEY = "dronegestor:deviceOwner:v1";
 
 const STORAGE = {
   mission: "dronegestor:mission:v2",
@@ -72,6 +74,22 @@ function setLocalRevision(revision: number) {
   localStorage.setItem(REVISION_KEY, String(Math.max(0, Math.trunc(revision))));
   localStorage.removeItem(LEGACY_REVISION_KEY);
 }
+function rememberAcknowledged(revision: number, state: unknown) {
+  try {
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (!owner) return;
+    localStorage.setItem(ACK_KEY, JSON.stringify({ owner, revision, fingerprint: fingerprint(state) }));
+  } catch {
+    // If storage is full, fall back to explicit conflict resolution rather than guessing.
+    localStorage.removeItem(ACK_KEY);
+  }
+}
+function acknowledgedFingerprint(revision: number): string | null {
+  try {
+    const ack = JSON.parse(localStorage.getItem(ACK_KEY) || "null");
+    return ack?.owner === localStorage.getItem(OWNER_KEY) && ack?.revision === revision && typeof ack.fingerprint === "string" ? ack.fingerprint : null;
+  } catch { return null; }
+}
 function markDirty(value: boolean) { localStorage.setItem(DIRTY_KEY, value ? "1" : "0"); }
 function isDirty() { return localStorage.getItem(DIRTY_KEY) === "1"; }
 
@@ -84,6 +102,7 @@ function applyRemoteState(state: Record<string, unknown>, revision: number) {
     else localStorage.setItem(key, JSON.stringify(value));
   }
   setLocalRevision(revision);
+  rememberAcknowledged(revision, state);
   markDirty(false);
   localStorage.removeItem(CONFLICT_KEY);
 }
@@ -104,7 +123,7 @@ function saveConflict(remoteRevision: number, remoteState: Record<string, unknow
   window.dispatchEvent(new CustomEvent("dronegestor:sync-conflict", { detail: conflict }));
 }
 
-async function pushState(baseRevision: number) {
+async function pushState(baseRevision: number, allowRetry = true): Promise<{conflict:boolean;revision:number}> {
   const sentOwner = localStorage.getItem("dronegestor:deviceOwner:v1");
   const sentState = snapshotDroneLocalState();
   const sentFingerprint = fingerprint(sentState);
@@ -119,16 +138,49 @@ async function pushState(baseRevision: number) {
   if (!acknowledgement.sameOwner) throw new Error("A sessão mudou durante a sincronização.");
   if (response.status === 409) {
     const remote=payload?.state;
-    if(remote && typeof remote==="object" && fingerprint(remote)===fingerprint(snapshotDroneLocalState()) && Number.isFinite(Number(payload?.revision))){setLocalRevision(Number(payload.revision));markDirty(false);localStorage.removeItem(CONFLICT_KEY);window.dispatchEvent(new CustomEvent("dronegestor:sync-conflict",{detail:null}));return {conflict:false,revision:Number(payload.revision)};}
+    const revision=Number(payload?.revision);
+    if(remote && typeof remote==="object" && Number.isFinite(revision)) {
+      const localFp=fingerprint(snapshotDroneLocalState());
+      const decision=droneSyncDecision(localFp,fingerprint(remote),acknowledgedFingerprint(baseRevision));
+      if(decision==="equal"){
+        setLocalRevision(revision);rememberAcknowledged(revision,remote);markDirty(false);localStorage.removeItem(CONFLICT_KEY);
+        window.dispatchEvent(new CustomEvent("dronegestor:sync-conflict",{detail:null}));
+        return { conflict:false,revision };
+      }
+      if(decision==="cloud"){
+        applyRemoteState(remote,revision);window.location.reload();return {conflict:false,revision};
+      }
+      if(decision==="local" && allowRetry){
+        setLocalRevision(revision);rememberAcknowledged(revision,remote);
+        return pushState(revision,false);
+      }
+    }
     saveConflict(Number(payload?.revision || 0), payload?.state && typeof payload.state === "object" ? payload.state : null);
     return { conflict: true, revision: Number(payload?.revision || 0) };
   }
-  if (!response.ok) throw new Error(payload?.error || "Falha ao sincronizar DroneGestor.");
+  if (!response.ok) throw new Error(payload?.error || "Falha ao sincronizar Agrovoo.");
   const revision = Number(payload?.revision || baseRevision + 1);
   setLocalRevision(revision);
+  rememberAcknowledged(revision,sentState);
   markDirty(!acknowledgement.unchanged);
   localStorage.removeItem(CONFLICT_KEY);
   return { conflict: false, revision };
+}
+
+/** Preserve the divergent version before an explicit choice; never bypass server CAS. */
+export function resolveDroneSyncConflict(mode: "cloud" | "local") {
+  const conflict=getDroneSyncConflict();
+  if(!conflict?.remoteState) throw new Error("A cópia da nuvem está indisponível. Atualize a consulta.");
+  const owner=localStorage.getItem(OWNER_KEY);
+  if (!owner) throw new Error("Sessão indisponível. Entre novamente antes de resolver.");
+  localStorage.setItem("dronegestor:syncConflictBackup:v1",JSON.stringify({owner,detectedAt:conflict.detectedAt,revision:conflict.remoteRevision,local:snapshotDroneLocalState(),cloud:conflict.remoteState}));
+  if(mode==="cloud") applyRemoteState(conflict.remoteState,conflict.remoteRevision);
+  else {
+    setLocalRevision(conflict.remoteRevision);
+    rememberAcknowledged(conflict.remoteRevision,conflict.remoteState);
+    markDirty(true);
+    localStorage.removeItem(CONFLICT_KEY);
+  }
 }
 
 export async function finalizeDroneOperation(overrides: Partial<LocalState> = {}) {
@@ -177,7 +229,7 @@ export function DronePersistenceSync() {
           if (meaningfulLocalState()) {
             markDirty(true);
             const result = await pushState(0);
-            if (result.conflict) return;
+            if (result.conflict) { initialized = true; return; }
           } else {
             setLocalRevision(remoteRevision);
             markDirty(false);
@@ -187,19 +239,27 @@ export function DronePersistenceSync() {
           window.location.reload();
           return;
         } else if (localFp === remoteFp) {
-          setLocalRevision(remoteRevision);markDirty(false);localStorage.removeItem(CONFLICT_KEY);
+          setLocalRevision(remoteRevision);rememberAcknowledged(remoteRevision,remoteState);markDirty(false);localStorage.removeItem(CONFLICT_KEY);
           window.dispatchEvent(new CustomEvent("dronegestor:sync-conflict",{detail:null}));
         } else if (remoteRevision !== currentRevision) {
-          if (localFp === remoteFp || !meaningfulLocalState()) {
+          const decision=droneSyncDecision(localFp,remoteFp,acknowledgedFingerprint(currentRevision));
+          if (decision === "cloud") {
             applyRemoteState(remoteState, remoteRevision);
             window.location.reload();
             return;
           }
-          saveConflict(remoteRevision, remoteState);
+          if (decision === "local") {
+            setLocalRevision(remoteRevision);
+            rememberAcknowledged(remoteRevision,remoteState);
+            markDirty(true);
+            await pushState(remoteRevision);
+          } else {
+            saveConflict(remoteRevision, remoteState);
+          }
         } else if (localFp !== remoteFp) {
           markDirty(true);
           const result = await pushState(currentRevision);
-          if (result.conflict) return;
+          if (result.conflict) { initialized = true; return; }
         }
 
         initialized = true;
