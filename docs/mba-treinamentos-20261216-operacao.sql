@@ -67,6 +67,7 @@ begin
  select * into past from mba_training_events where id=request_id;
  if found then
  if past.actor=actor_id and past.action=op and past.target=target_id and past.detail @> d then
+ if op='enroll' then return (select id from mba_training_enrollments where student_id=target_id and session_id=(d->>'session')::uuid); end if;
  if op='convert' then return (select enrollment_id from mba_training_leads where id=target_id); end if;
  return target_id; end if;
  raise exception 'conflict';
@@ -80,6 +81,10 @@ begin
  if not is_admin and (d->>'agent')::uuid is distinct from actor_id then raise exception 'denied'; end if;
  insert into mba_training_leads(id,name,phone,city,uf,email,source,course,agent,session_id,notes,offer,terms,follow_up)
  values(target_id,d->>'name',d->>'phone',d->>'city',d->>'uf',d->>'email',d->>'source',d->>'course',(d->>'agent')::uuid,(d->>'session')::uuid,d->>'notes',(d->>'offer')::int,d->>'terms',(d->>'follow')::timestamptz);
+ elsif op='enroll' then
+ sid:=(d->>'session')::uuid;
+ insert into mba_training_enrollments(student_id,session_id,created_by) values(target_id,sid,actor_id) returning id into eid;
+ return mba_training_save_payment(eid,(d->>'p_price')::int,(d->>'p_entry')::int,d->>'p_entry_method',(d->>'p_entry_due')::date,d->>'p_method',(d->>'p_installments')::int,(d->>'p_due')::date,d->>'p_terms',actor_id);
  elsif op in ('contact','convert') then
  select * into strict l from mba_training_leads where id=target_id for update;
  if not is_admin and not staff.all_leads and l.agent<>actor_id then raise exception 'denied'; end if;

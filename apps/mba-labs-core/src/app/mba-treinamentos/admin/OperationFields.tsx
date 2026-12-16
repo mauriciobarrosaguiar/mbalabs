@@ -31,3 +31,10 @@ export function Whats({phone,fields}:{phone:string;fields:Record<string,string>}
  const [msg,set]=useState(fill(messages[0]))
  return <details><summary>WhatsApp</summary><select aria-label="Modelo" onChange={e=>set(fill(e.target.value))}>{messages.map(m=><option key={m}>{m}</option>)}</select><textarea aria-label="Mensagem" value={msg} onChange={e=>set(e.target.value)}/>{msg.includes("[preencher]")?<p>Complete os campos da mensagem.</p>:<a target="_blank" rel="noreferrer" href={"https://wa.me/"+phone+"?text="+encodeURIComponent(msg)}>Abrir conversa</a>}</details>
 }
+type Member={profile:string;rights:string[];enabled:boolean;all_leads:boolean}
+export function Permissions({member}:{member:Member|null}){
+ const [profile,set]=useState(member?.profile??"comercial")
+ return <><label>Perfil<select name="profile" value={profile} onChange={e=>set(e.target.value)}><option value="comercial">Comercial</option><option value="financeiro">Financeiro</option><option value="admin">Administrador · acesso completo</option></select></label>
+ <label><input type="checkbox" name="enabled" defaultChecked={member?.enabled??true}/> Ativo</label>
+ {profile!=="admin"&&<fieldset key={profile}><legend>Permissões</legend>{Object.entries({crm:"Gerenciar leads e converter",all:"Ver todos os leads",finance:"Consultar e lançar recebimentos"}).map(([k,v])=><label key={k}><input type="checkbox" name={k} defaultChecked={profile===member?.profile?(k==="all"?member.all_leads:member.rights.includes(k)):k===(profile==="financeiro"?"finance":"crm")}/>{v}</label>)}</fieldset>}</>
+}

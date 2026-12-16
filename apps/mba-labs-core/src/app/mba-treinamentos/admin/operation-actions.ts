@@ -8,7 +8,7 @@ export async function executeOperation(form:FormData){
  const {db,userId,owner,admin,crm,finance}=await requireOperator()
  const get=(k:string)=>String(form.get(k)??"").trim()
  const op=get("op")
- const tab=["lead","contact","convert"].includes(op)?"crm":op==="staff"?"equipe":"caixa"
+ const tab=["lead","contact","convert"].includes(op)?"crm":["staff","invite"].includes(op)?"equipe":"caixa"
  const back="/mba-treinamentos/admin?tab="+tab+"&status="
  let status="operacao-ok"
  try{
@@ -18,7 +18,13 @@ export async function executeOperation(form:FormData){
  const follow=get("follow")?new Date(get("follow")+"-03:00").toISOString():null
  const notes=get("notes")
  let d:Record<string,unknown>={notes}
- if(op==="staff"){
+ if(op==="invite"){
+ const email=get("email").toLowerCase()
+ if(!admin||!/^\S+@\S+\.\S+$/.test(email)||email.length>200)throw Error()
+ const {error}=await db.auth.admin.inviteUserByEmail(email)
+ if(error)throw Error()
+ status="convite"
+ }else if(op==="staff"){
  const email=get("email").toLowerCase()
  let account
  for(let page=1;page<=100;page++){
@@ -42,8 +48,9 @@ export async function executeOperation(form:FormData){
  }else if(op==="clear")d={receipt:get("receipt"),fee:cents("fee"),date:get("date")}
  else if(op==="reverse")d={notes,receipt:get("receipt")}
  else if(op==="cancel")d={notes,retain:cents("retain"),requested:get("requested"),penalty:cents("penalty")}
+ if(op!=="invite"){
  const {error}=await db.rpc("mba_training_command",{actor_id:userId,owner_id:owner,request_id:get("request"),op,target_id:target,d})
  if(error)status=error.code==="23505"?"duplicado":error.message==="full"?"lotada":error.message==="existing_student"?"existente":"operacao-erro"
- }catch(err){status=err instanceof Error&&err.message==="account"?"conta":"operacao-erro"}
+ }}catch(err){status=err instanceof Error&&err.message==="account"?"conta":"operacao-erro"}
  redirect(back+status)
 }

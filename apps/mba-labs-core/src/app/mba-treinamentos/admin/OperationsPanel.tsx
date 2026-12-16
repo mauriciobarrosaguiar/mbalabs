@@ -3,10 +3,10 @@ import {requireOperator} from "./access"
 import {executeOperation} from "./operation-actions"
 import {phoneBR,ledger,stages,type Receipt} from "./operations"
 import {money,paymentLabel} from "./payment-plan"
-import {Amount,Receive,Terms,Whats} from "./OperationFields"
+import {Permissions,Amount,Receive,Terms,Whats} from "./OperationFields"
 import {UFS} from "./student-fields"
 import s from "./admin.module.css"
-const messages:Record<string,string>={"operacao-ok":"Salvo com sucesso.",duplicado:"Telefone ou transação já registrados.",existente:"Telefone já cadastrado. Confira o aluno antes de vincular a matrícula.",lotada:"Turma lotada. O pagamento não foi registrado.",conta:"É preciso uma conta com e-mail confirmado no Supabase.","operacao-erro":"Operação recusada. Confira valores, permissões e dados informados."}
+const messages:Record<string,string>={convite:"Convite enviado. Aguarde a confirmação para vincular a conta.","operacao-ok":"Salvo com sucesso.",duplicado:"Telefone ou transação já registrados.",existente:"Telefone já cadastrado. Confira o aluno antes de vincular a matrícula.",lotada:"Turma lotada. O pagamento não foi registrado.",conta:"É preciso uma conta com e-mail confirmado no Supabase.","operacao-erro":"Operação recusada. Confira valores, permissões e dados informados."}
 function Action({op,id,children}:{op:string;id?:string;children:React.ReactNode}){
  return <form className={s.form} action={executeOperation}><input type="hidden" name="request" value={crypto.randomUUID()}/><input type="hidden" name="target" value={id??crypto.randomUUID()}/><input type="hidden" name="op" value={op}/>{children}</form>
 }
@@ -21,9 +21,8 @@ export default async function Operations({tab,status,today,stage,q}:{tab:string;
  if(staff.error)return error
  if(tab==="equipe"&&admin){
  const history=await db.from("mba_training_events").select("actor,action,at_time").order("at_time",{ascending:false}).limit(50)
- return <section className={s.card}>{feedback}<h2>Usuários e permissões</h2><Link href="/recuperar-senha">Recuperar minha senha</Link>
- {[null,...staff.data].map(m=><details key={m?.id??"new"} className={s.record}><summary>{m?m.name+" · "+m.profile+(m.enabled?"":" · Inativo"):"Vincular conta confirmada"}</summary><Action op="staff"><label>Nome<input name="name" defaultValue={m?.name} required/></label><label>E-mail<input type="email" name="email" defaultValue={m?.email} readOnly={!!m} required/></label><label>Perfil<select name="profile" defaultValue={m?.profile}><option value="comercial">Comercial</option><option value="financeiro">Financeiro</option><option value="admin">Administrador · acesso completo</option></select></label>
- {Object.entries({enabled:"Ativo",crm:"Gerenciar leads e converter",all:"Ver todos os leads",finance:"Consultar e lançar recebimentos"}).map(([k,v])=><label key={k} className={s.check}><input type="checkbox" name={k} defaultChecked={k==="enabled"?m?.enabled??true:k==="all"?m?.all_leads:m?.rights.includes(k)??(k==="crm")}/>{v}</label>)}<button disabled={m?.id===userId}>Salvar permissões</button></Action></details>)}
+ return <section className={s.card}>{feedback}<h2>Usuários e permissões</h2><details><summary>Convidar colaborador</summary><Action op="invite"><label>E-mail<input name="email" type="email" required/></label><p>Após a confirmação do e-mail, vincule a conta e escolha as permissões.</p><button>Enviar convite</button></Action></details><Link href="/recuperar-senha">Recuperar minha senha</Link>
+ {[null,...staff.data].map(m=><details key={m?.id??"new"} className={s.record}><summary>{m?m.name+" · "+m.profile+(m.enabled?"":" · Inativo"):"Vincular conta confirmada"}</summary><Action op="staff"><label>Nome<input name="name" defaultValue={m?.name} required/></label><label>E-mail<input type="email" name="email" defaultValue={m?.email} readOnly={!!m} required/></label><Permissions member={m??null}/><button disabled={m?.id===userId}>Salvar permissões</button></Action></details>)}
  <h3>Últimas operações</h3>{history.data?.map((e,i)=><p key={i}>{date(e.at_time)} · {staff.data.find(m=>m.id===e.actor)?.name??"Administrador"} · {e.action}</p>)}</section>
  }
  const sessions=await db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,capacity").order("starts_on",{ascending:false})
@@ -76,7 +75,7 @@ export default async function Operations({tab,status,today,stage,q}:{tab:string;
  <span>Contratado {money(e.agreed_price_cents)} · Pago {money(info.paid)} · Saldo {money(info.balance)} · Caixa líquido {money(info.cash)}</span>
  {!closed&&info.balance>0&&<details><summary>Registrar pagamento</summary><Action op="pay" id={e.id}><Receive today={today} entry={Math.min(info.balance,Math.max(0,e.entry_cents-info.deposit))} balance={info.balance}/></Action></details>}
  {rows.map(r=><details key={r.id}><summary>{r.paid_on.split("-").reverse().join("/")} · {paymentLabel(r.method)} · {money(r.amount)} {r.reversed_by?"Estornado":r.cleared_on?"Liquidado":"A conciliar"}</summary>
- <p>Bruto {money(r.gross)} · Taxas {money(r.actual_fee??r.fee)} · Diferença {money((r.actual_fee??r.fee)-r.fee)}</p>
+ {!r.reversed_by&&<a href={"/mba-treinamentos/admin/recibo/"+r.id}>Baixar recibo PDF</a>}<p>Bruto {money(r.gross)} · Taxas {money(r.actual_fee??r.fee)} · Diferença {money((r.actual_fee??r.fee)-r.fee)}</p>
  {!closed&&!r.reversed_by&&<>{!r.cleared_on&&<Action op="clear" id={e.id}><input type="hidden" name="receipt" value={r.id}/><label>Disponível em<input type="date" name="date" defaultValue={today} max={today} required/></label><Amount name="fee" label="Taxa efetiva" value={r.fee}/><button>Conciliar</button></Action>}
  <Action op="reverse" id={e.id}><input type="hidden" name="receipt" value={r.id}/><label>Justificativa<input name="notes" required minLength={3}/></label><button className={s.danger}>Estornar pagamento</button></Action></>}</details>)}
  {admin&&!closed&&<details><summary>Reserva e desistência</summary>{e.seat==="pendente"&&<Action op="reserve" id={e.id}><label>Justificativa<input name="notes" required minLength={3}/></label><button>Autorizar reserva</button></Action>}
