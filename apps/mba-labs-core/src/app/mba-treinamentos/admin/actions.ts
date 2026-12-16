@@ -68,12 +68,12 @@ export async function updateStudent(form:FormData) {
   },"alunos");
 }
 async function finishPayment(form:FormData,isNew:boolean){
- const {db,userId}=await requireTrainingAdmin();
+ const {db,userId,owner}=await requireTrainingAdmin();
  let id:string|null=null;
  try{
    const payment=parsePayment(form);
    const result=isNew
-     ? await db.rpc("mba_training_enroll_with_payment",{p_student:uuid(form,"student"),p_session:uuid(form,"session"),...payment,p_actor:userId})
+     ? await db.rpc("mba_training_command",{op:"enroll",target_id:uuid(form,"student"),request_id:uuid(form,"request"),actor_id:userId,owner_id:owner,d:{session:uuid(form,"session"),...payment}})
      : await db.rpc("mba_training_save_payment",{p_enrollment:uuid(form,"enrollment"),...payment,p_actor:userId});
    if(result.error||typeof result.data!=="string")throw new Error("invalid");
    id=result.data;

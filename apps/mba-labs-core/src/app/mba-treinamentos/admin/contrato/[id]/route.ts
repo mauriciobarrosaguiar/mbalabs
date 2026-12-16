@@ -3,7 +3,7 @@ import { requireTrainingAdmin } from "../../access";
 import { CIVIL, PAYMENTS, contractIdentityComplete, normalizeCpf } from "../../student-fields";
 import { monthlyDate, planDescription, splitBalance, paymentLabel } from "../../payment-plan";
 import { getProvider } from "../../contract-storage";
-const LOGO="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";
+import {trainingLogo as LOGO} from "../../training-logo"
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -15,7 +15,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const {db}=await requireTrainingAdmin();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida.",400);
-  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,payment_plan_version").eq("id",id).maybeSingle();
+  const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,seat,payment_plan_version").eq("id",id).maybeSingle();
   if(ee)return fail("Consulta indisponível.",503);
   if(!e)return fail("Matrícula não localizada.",404);
   const [st,se]=await Promise.all([
@@ -102,11 +102,22 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("Curso livre de Pilotagem e Operação de Drones Agrícolas • "+t.total_hours+" horas.");
     boxes([{label:"Turma / período / município / aeronave",value:safe(t.title)+" | "+date(t.starts_on)+" a "+date(t.ends_on)+" | "+safe(t.city)+" | "+safe(t.aircraft_model||"a definir")}]);
     boxes([{label:"RA",value:String(s.ra).padStart(6,"0")},{label:"RM",value:String(e.rm).padStart(6,"0")}]);
-    boxes([{label:"Valor total (R$)",value:currency(e.agreed_price_cents)},{label:"Entrada incluída no total (R$)",value:e.entry_cents>0?currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+" em "+date(e.entry_due_on!):"Sem entrada"}]);
+    boxes([{label:"Valor total (R$)",value:currency(e.agreed_price_cents)},{label:"Entrada prevista no total (R$)",value:e.entry_cents>0?currency(e.entry_cents)+" via "+paymentLabel(e.entry_method)+" em "+date(e.entry_due_on!):"Sem entrada"}]);
+    if(e.seat==="cancelada")return fail("Matrícula cancelada.",422)
+    const {data:confirmed,error:readError}=await db.from("mba_training_receipts").select("amount,kind,method,paid_on,gross").eq("enrollment_id",id).is("reversed_by",null).order("paid_on").limit(1000)
+    if(readError||!confirmed||confirmed.length>=1000)return fail("Não foi possível conferir os recebimentos.",503)
+    const received=confirmed.reduce((sum,r)=>sum+r.amount,0)
+    const deposit=confirmed.filter(r=>r.kind==="entrada").reduce((sum,r)=>sum+r.amount,0)
     const balance=e.agreed_price_cents-e.entry_cents;
-    boxes([{label:"Saldo / forma de pagamento / parcelas",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
+    boxes([{label:"Plano originalmente acordado",value:planDescription(e)+" | Saldo: "+currency(balance)}]);
     if(e.payment_method!=="cortesia"){
-      text("Saldo após entrada: "+currency(balance)+".");
+      text("A pré-matrícula integra o investimento total. A vaga depende de confirmação da pré-matrícula, quitação ou autorização administrativa. A reserva não implica retenção automática em caso de desistência.")
+      if(e.seat==="legado" && !confirmed.length){text("Plano anterior ao controle de recebimentos. Valores pagos e saldo dependem de conferência dos comprovantes. Este documento não atesta inadimplência.");}else{
+      if(e.entry_cents>0)text(deposit>=e.entry_cents?"Pré-matrícula recebida: "+currency(deposit)+".":received===e.agreed_price_cents?"Investimento integralmente quitado.":"Pré-matrícula pendente. Valor registrado como entrada: "+currency(deposit)+".")
+      for(const r of confirmed)text("Pagamento confirmado em "+date(r.paid_on)+" via "+paymentLabel(r.method)+": "+currency(r.amount)+(r.gross>r.amount?" | Acréscimo: "+currency(r.gross-r.amount):"")+".")
+      text("Saldo devedor na emissão: "+currency(e.agreed_price_cents-received)+".",true)
+      }
+      text("Condições originais, descontados os pagamentos confirmados acima para fins de cobrança:")
       const parts=splitBalance(balance,e.payment_installments);
       if(!parts.length||!e.payment_due_on)throw new Error("Plano incompleto");
       if(e.payment_method==="cartao_credito"){
@@ -125,7 +136,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     text("4. Materiais, deslocamento e alimentação",true);
     text("Serão disponibilizados os recursos didáticos e a estrutura previstos na oferta. Transporte, hospedagem e alimentação somente integram o preço quando expressamente informados nas condições comerciais. Nenhuma cobrança adicional poderá ser imposta sem informação e concordância prévias.");
     text("5. Pagamento",true);
-    text("O contratante pagará o valor total, entrada, saldo e parcelas nas condições estabelecidas na cláusula 2. Em caso de atraso, incidirá multa moratória de 2% sobre a prestação vencida, quando legalmente aplicável. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
+    text("O contratante pagará o saldo devido, com a entrada incluída no total, nas condições estabelecidas na cláusula 2. Em caso de atraso, incidirá multa moratória de 2% sobre a prestação vencida, quando legalmente aplicável. A cobrança observará a legislação consumerista, sem constrangimento. A multa rescisória é tratada na cláusula de desistência, separadamente da multa moratória.");
     text("6. Frequência, avaliação e segurança",true);
     text("O aluno deverá participar dos blocos obrigatórios, respeitar as orientações do instrutor, utilizar os EPIs indicados e não operar sem autorização e supervisão. Atividades inseguras serão interrompidas. Ausências e reposições serão registradas. Nenhuma disposição exclui a responsabilidade legal das partes.");
     text("7. Certificação",true);

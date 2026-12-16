@@ -4,7 +4,6 @@ export const dynamic="force-dynamic";
 export const runtime="nodejs";
 const fail=(message:string,status:number)=>new Response(message,{status,headers:{"Cache-Control":"private, no-store","Content-Type":"text/plain; charset=utf-8"}});
 const fmt=(d:string)=>d.split("-").reverse().join("/");
-const day=(d:string,offset:number)=>{const v=new Date(d+"T12:00:00Z");v.setUTCDate(v.getUTCDate()+offset);return v.toISOString().slice(0,10);};
 const clean=(s:string)=>s.replace(/[\u0000-\u001f\u007f]/g," ").trim();
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
  const {db}=await requireTrainingAdmin();
@@ -12,12 +11,12 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Turma inválida.",400);
  const kind=new URL(request.url).searchParams.get("tipo");
  if(kind!=="presenca"&&kind!=="materiais")return fail("Tipo de lista inválido.",400);
- const [sr,er]=await Promise.all([db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,total_hours,curriculum_version").eq("id",id).maybeSingle(),db.from("mba_training_enrollments").select("student_id").eq("session_id",id).limit(1000)]);
+ const [sr,er]=await Promise.all([db.from("mba_training_sessions").select("id,title,city,starts_on,ends_on,total_hours,curriculum_version").eq("id",id).maybeSingle(),db.from("mba_training_enrollments").select("student_id").eq("session_id",id).neq("seat","cancelada").limit(1000)]);
  if(sr.error||er.error)return fail("Consulta indisponível.",503);
  const s=sr.data;
  if(!s)return fail("Turma não localizada.",404);
  const ids=[...new Set((er.data??[]).map(e=>e.student_id))];
- let names:string[]=[];
+ const names:string[]=[];
  if(ids.length){for(let i=0;i<ids.length;i+=100){const a=await db.from("mba_training_students").select("id,full_name").in("id",ids.slice(i,i+100));if(a.error||!a.data)return fail("Consulta de alunos indisponível.",503);names.push(...a.data.map(x=>clean(x.full_name)));}if(names.length!==ids.length)return fail("Há matrículas sem cadastro correspondente.",409);}
  names.sort((a,b)=>a.localeCompare(b,"pt-BR"));
  try{
