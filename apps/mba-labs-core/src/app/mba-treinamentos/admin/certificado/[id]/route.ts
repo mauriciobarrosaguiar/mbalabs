@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { requireTrainingAdmin } from "../../access";
 import { getCanvaTemplate, renderCanvaCertificate } from "../../canva-template";
 import { certificateUrl } from "../../certificate-renderer";
+import { getTrainingLogo } from "../../training-logo";
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -26,6 +27,7 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     }
     const qr=await QRCode.toDataURL(verification.toString(),{width:360,margin:4,errorCorrectionLevel:"M"});
     const pdf=await PDFDocument.create();
+    const logo=await pdf.embedPng(getTrainingLogo());
     const regular=await pdf.embedFont(StandardFonts.Helvetica), bold=await pdf.embedFont(StandardFonts.HelveticaBold), serif=await pdf.embedFont(StandardFonts.TimesRomanBold);
     const green=rgb(.09,.24,.19),gold=rgb(.69,.54,.24),cream=rgb(.97,.94,.87);
     const w=841.89,h=595.28;
@@ -40,8 +42,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
       p.drawRectangle({x:0,y:0,width:w,height:h,color:cream});
       p.drawRectangle({x:16,y:16,width:w-32,height:h-32,borderColor:green,borderWidth:2});
       p.drawRectangle({x:23,y:23,width:w-46,height:h-46,borderColor:gold,borderWidth:1});
-      center(p,"MBA",530,34,bold);
-      center(p,"TREINAMENTOS EM DRONES AGRÍCOLAS",510,11,bold,gold);
+      const brandHeight=65,brandWidth=brandHeight*logo.width/logo.height;
+      p.drawImage(logo,{x:(w-brandWidth)/2,y:505,width:brandWidth,height:brandHeight});
       return p;
     };
     const fmt=(value:string)=>value.split("-").reverse().join("/");

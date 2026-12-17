@@ -3,7 +3,7 @@ import { requireTrainingAdmin } from "../../access";
 import { CIVIL, PAYMENTS, contractIdentityComplete, normalizeCpf } from "../../student-fields";
 import { monthlyDate, planDescription, splitBalance, paymentLabel } from "../../payment-plan";
 import { getProvider } from "../../contract-storage";
-import {trainingLogo as LOGO} from "../../training-logo"
+import {getTrainingLogo} from "../../training-logo"
 
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
@@ -39,13 +39,13 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     const pdf=await PDFDocument.create();
     pdf.setTitle("Contrato de Prestação de Serviços - MBA AGRO DRONES");
     pdf.setAuthor("MBA AGRO DRONES");
-    const logo=await pdf.embedJpg(LOGO);
+    const logo=await pdf.embedPng(getTrainingLogo());
     const font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
     const green=rgb(.09,.24,.19),gold=rgb(.69,.54,.24),ink=rgb(.15,.18,.16),muted=rgb(.38,.40,.38);
     const w=595.28,h=841.89,margin=48,contentWidth=w-2*margin;
     let page=pdf.addPage([w,h]),y=0;
     function header(){
-      page.drawImage(logo,{x:margin,y:h-79,width:104,height:53.25});
+      page.drawImage(logo,{x:margin,y:h-79,width:104,height:104*logo.height/logo.width});
       const right=(v:string,size:number,strong=false,offset=40)=>{const f=strong?bold:font;page.drawText(v,{x:w-margin-f.widthOfTextAtSize(v,size),y:h-offset,size,font:f,color:green});};
       right("MBA AGRO DRONES",11,true,40);
       right("Maurício Barros de Aguiar",10,false,56);

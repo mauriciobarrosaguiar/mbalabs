@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: { default: "MBA AGRO DRONES", template: "%s | MBA AGRO DRONES" },
   description: "Formação teórica e prática em pilotagem e operação de drones agrícolas.",
   applicationName: "MBA AGRO DRONES",
-  icons: {icon:[{url:"/mba-treinamentos/brand-v2/favicon.png",type:"image/png",sizes:"48x48"},{url:"/mba-treinamentos/brand-v2/icon-192.png",type:"image/png",sizes:"192x192"}],shortcut:"/mba-treinamentos/brand-v2/favicon.ico",apple:[{url:"/mba-treinamentos/brand-v2/apple-touch.png",sizes:"180x180",type:"image/png"}]},
+  icons: {icon:[{url:"/mba-treinamentos/brand-v3/favicon.png",type:"image/png",sizes:"48x48"},{url:"/mba-treinamentos/brand-v3/icon-192.png",type:"image/png",sizes:"192x192"}],shortcut:"/mba-treinamentos/brand-v3/favicon.ico",apple:[{url:"/mba-treinamentos/brand-v3/apple-touch.png",sizes:"180x180",type:"image/png"}]},
   appleWebApp:{title:"MBA AGRO DRONES",capable:true,statusBarStyle:"default"}
 };
 

@@ -1,7 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { requireOperator } from "../../access";
 import { paymentLabel, money } from "../../payment-plan";
-import { trainingLogo } from "../../training-logo";
+import { getTrainingLogo } from "../../training-logo";
 export const dynamic = "force-dynamic";
 export async function GET(
   _: Request,
@@ -40,11 +40,12 @@ export async function GET(
     bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const green = rgb(0.06, 0.25, 0.18),
     gold = rgb(0.79, 0.61, 0.23);
-  page.drawImage(await pdf.embedJpg(trainingLogo), {
+  const logo=await pdf.embedPng(getTrainingLogo());
+  page.drawImage(logo, {
     x: 36,
-    y: 337,
+    y: 328,
     width: 104,
-    height: 54,
+    height: 104*logo.height/logo.width,
   });
   page.drawText("MBA AGRO DRONES", {
     font: bold,

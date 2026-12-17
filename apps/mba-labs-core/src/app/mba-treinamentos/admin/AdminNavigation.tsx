@@ -6,7 +6,8 @@ import {useFormStatus} from "react-dom";
 import {Menu,PanelLeftClose,PanelLeftOpen,X,ExternalLink,LogOut,UserRound} from "lucide-react";
 import {signOutTraining} from "./session-actions";
 import s from "./admin.module.css";
-function Logo(){return <span className={s.sidebarLogo}><Image src="/mba-treinamentos/brand-v2/icon-192.png" width={40} height={40} alt="MBA Agro Drones"/></span>}
+import {trainingBrandLogoPath} from "../brand";
+function Logo(){return <span className={s.sidebarLogo}><Image src={trainingBrandLogoPath} width={40} height={24} alt="MBA Agro Drones"/></span>}
 function SignOut(){const {pending}=useFormStatus();return <button type="submit" className={s.signOut} title="Encerrar sessão" aria-label="Sair do painel" disabled={pending}><LogOut size={16}/><span>{pending?"Saindo…":"Sair"}</span></button>}
 export default function AdminNavigation({profile,children}:{profile:string;children:React.ReactNode}){
  const [collapsed,setCollapsed]=useState(false),[open,setOpen]=useState(false);
@@ -16,7 +17,7 @@ export default function AdminNavigation({profile,children}:{profile:string;child
    <div className={s.sidebarTop}><Logo/><button type="button" className={s.navToggle} aria-label={collapsed?"Expandir menu":"Recolher menu"} title={collapsed?"Expandir menu":"Recolher menu"} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}</button></div>
    {children}{footer}
   </aside>
-  <div className={s.mobileNavigation}><div className={s.mobileTop}><div className={s.mobileBrand}><Logo/><div>MBA<small>AGRO DRONES</small></div></div><button type="button" className={s.mobileMenuButton} onClick={()=>setOpen(true)} aria-expanded={open}><Menu size={20}/><span>Menu</span></button></div></div>
+  <div className={s.mobileNavigation}><div className={s.mobileTop}><div className={s.mobileBrand}><Logo/></div><button type="button" className={s.mobileMenuButton} onClick={()=>setOpen(true)} aria-expanded={open}><Menu size={20}/><span>Menu</span></button></div></div>
   {open&&<div className={s.navOverlay} onClick={()=>setOpen(false)}><aside className={s.mobileDrawer} onClick={e=>{e.stopPropagation();if((e.target as HTMLElement).closest("a"))setOpen(false)}} aria-label="Menu administrativo"><div className={s.sidebarTop}><Logo/><button type="button" className={s.navToggle} onClick={()=>setOpen(false)} aria-label="Fechar menu"><X size={22}/></button></div>{children}{footer}</aside></div>}
  </>;
 }

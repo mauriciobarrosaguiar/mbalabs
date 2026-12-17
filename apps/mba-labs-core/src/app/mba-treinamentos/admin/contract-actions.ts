@@ -1,6 +1,6 @@
 "use server";
 import {requireTrainingAdmin} from "./access";
-import {PDFDocument} from "pdf-lib";
+import {getTrainingLogo} from "./training-logo";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 import {getSignedContracts} from "./contract-storage";
@@ -21,17 +21,7 @@ export async function saveTemplate(form:FormData){
  const title=get(form,"title",180),body=get(form,"body"),name=get(form,"provider_name",180),document=get(form,"provider_document",25),providerAddress=get(form,"provider_address",350),contact=get(form,"provider_contact",200);
  const doc=normalizeCpf(document)||normalizeCnpj(document);
  if(!title||!body||!name||!doc||!providerAddress||!contact||!validTemplate(body))throw Error("Confira o modelo e os dados institucionais.");
- let logo_base64="",logo_type="";const file=form.get("logo");
- if(file instanceof File&&file.size){
-  if(file.size>1_300_000||!["image/png","image/jpeg"].includes(file.type))throw Error("Use PNG/JPG original com até 1,3 MB.");
-  const bytes=Buffer.from(await file.arrayBuffer()),pdf=await PDFDocument.create();
-  if(file.type==="image/png")await pdf.embedPng(bytes);else await pdf.embedJpg(bytes);
-  logo_base64=bytes.toString("base64");logo_type=file.type;
- }else{
-  const {data,error}=await db.from("mba_training_contract_templates").select("logo_base64,logo_type").order("version",{ascending:false}).limit(1).maybeSingle();check(error);
-  if(!data)throw Error("Anexe o arquivo original da marca.");
-  ({logo_base64,logo_type}=data);
- }
+ const logo_base64=getTrainingLogo().toString("base64"),logo_type="image/png";
  const {error}=await db.from("mba_training_contract_templates").insert({title,body,provider:{name,document:doc,address:providerAddress,contact},logo_base64,logo_type,approved:form.get("approve")==="on",created_by:userId});check(error);
  }catch{status="modelo-erro"}back("&status="+status+"&model=1");
 }

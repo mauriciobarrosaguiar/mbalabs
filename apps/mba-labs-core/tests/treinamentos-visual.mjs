@@ -184,7 +184,20 @@ try {
   await page
     .context()
     .addCookies([{ name: "sb-127-auth-token", value, url: base }]);
-  if(process.env.MBA_TEST_ADMIN_THEME_ONLY==="1"){
+  if(process.env.MBA_TEST_BRAND_ONLY==="1"){
+    for(const width of [360,768,1366]){
+      await page.setViewportSize({width,height:850});
+      await page.goto(base+"/mba-treinamentos");
+      const logo=page.locator('header img[src="/mba-treinamentos/brand-v3/logo.png"]');
+      await logo.waitFor({state:"visible"});
+      const result=await logo.evaluate(async el=>{await el.decode();return {w:el.naturalWidth,h:el.naturalHeight,renderW:el.clientWidth,renderH:el.clientHeight,overflow:document.documentElement.scrollWidth-innerWidth}});
+      assert.deepEqual([result.w,result.h],[1620,971]);
+      assert.ok(Math.abs(result.renderW/result.renderH-1620/971)<0.04,JSON.stringify(result));
+      assert.ok(result.overflow<=1,JSON.stringify(result));
+      assert.equal(await page.locator('header [class*="brandSubtitle"]').count(),0);
+      console.log("OK logomarca pública proporcional",width,result);
+    }
+  }else if(process.env.MBA_TEST_ADMIN_THEME_ONLY==="1"){
     const tabs={crm:"Leads e negociações",inicio:"Visão geral",corporativo:"Orçamentos corporativos",alunos:"Alunos",agenda:"Agenda",matriculas:"Matrículas e avaliações",contratos:"Contratos",certificados:"Certificados",caixa:"Recebimentos",equipe:"Usuários e permissões",site:"Conteúdo do site"};
     async function themeCheck(tab,width){
       console.log("THEME CHECK",width,tab);

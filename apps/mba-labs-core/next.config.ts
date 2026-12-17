@@ -36,6 +36,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: {"/mba-treinamentos/admin/**/*": ["./public/mba-treinamentos/brand-v3/logo.png"]},
   transpilePackages: ["@mba-labs/shared"],
   experimental: {
     serverActions: {

@@ -5,6 +5,7 @@ import {inflateSync,deflateSync} from "node:zlib";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import QRCode from "qrcode";
 import type {CertificateData} from "./certificate-renderer";
+import {getTrainingLogo} from "./training-logo";
 import {curriculumTopics} from "../curriculum";
 export const templateBucket="mba-training-templates";
 const legacyTemplatePath="canva/mba-original-40h-v2.pdf";
@@ -45,11 +46,16 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
   if(used<6)throw Error("Texto demasiado longo");
   p.drawText(v,{x:x*sx+(center?(w*sx-f.widthOfTextAtSize(v,used))/2:0),y:p.getHeight()-y*sy,size:used,font:f,color:green});
  }
- // Replace only the former descriptor, preserving the original emblem and artwork.
- for(const [i,cx,top,width] of [[0,276,89,192],[1,450,81,177]]){
+ // The original Canva matrix contains the old logo in a flattened image.
+ // Cover only that small area using the sampled cream background, then place
+ // the unmodified official PNG proportionally. The rest of the matrix is preserved.
+ const logo=await doc.embedPng(getTrainingLogo());
+ for(const [i,cx,top,width,height] of [[0,276,20,190,92],[1,450,18,180,85]]){
   const p=pages[i],sx=p.getWidth()/900,sy=p.getHeight()/637;
-  p.drawRectangle({x:(cx-width/2)*sx,y:p.getHeight()-(top+10)*sy,width:width*sx,height:10*sy,color:rgb(253/255,237/255,213/255)});
-  put(i,"AGRO DRONES",cx-width/2,top+8,width,9,true,true);
+  const x=(cx-width/2)*sx,y=p.getHeight()-(top+height)*sy,w=width*sx,h=height*sy;
+  p.drawRectangle({x,y,width:w,height:h,color:rgb(252/255,236/255,211/255)});
+  const scale=Math.min((w-12)/logo.width,(h-8)/logo.height);
+  p.drawImage(logo,{x:x+(w-logo.width*scale)/2,y:y+(h-logo.height*scale)/2,width:logo.width*scale,height:logo.height*scale});
  }
  put(0,pending?"Registro preparado para:":"Certifico que",45,229,465,14,false,true);
  put(0,c.student_name.toLocaleUpperCase("pt-BR"),60,262,435,24,true,true);

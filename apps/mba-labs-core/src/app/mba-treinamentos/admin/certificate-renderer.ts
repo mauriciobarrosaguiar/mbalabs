@@ -1,7 +1,8 @@
 import "server-only";
 import {PDFDocument,StandardFonts,rgb,type PDFPage,type PDFFont} from "pdf-lib";
 import QRCode from "qrcode";
-import {mbaLogo,mbaPhoto} from "./certificate-art";
+import {mbaPhoto} from "./certificate-art";
+import {getTrainingLogo} from "./training-logo";
 
 export type CertificateData={
  student_name:string;student_cpf:string|null;student_birth_date:string|null;student_ra:number|null;enrollment_rm:number|null;
@@ -25,7 +26,7 @@ export async function renderFixedCertificate(c:CertificateData,pending=false){
  doc.setTitle("MBA AGRO DRONES — Certificado de conclusão");
  doc.setAuthor("MBA AGRO DRONES");
  const f=await doc.embedFont(StandardFonts.Helvetica),b=await doc.embedFont(StandardFonts.HelveticaBold),serif=await doc.embedFont(StandardFonts.TimesRomanBold);
- const logo=await doc.embedJpg(mbaLogo),photo=await doc.embedJpg(mbaPhoto),qr=await doc.embedPng(await QRCode.toDataURL(certificateUrl(c.verification_code),{width:600,margin:4,errorCorrectionLevel:"M"}));
+ const logo=await doc.embedPng(getTrainingLogo()),photo=await doc.embedJpg(mbaPhoto),qr=await doc.embedPng(await QRCode.toDataURL(certificateUrl(c.verification_code),{width:600,margin:4,errorCorrectionLevel:"M"}));
  const W=841.89,H=595.28,sx=W/1123,sy=H/794;
  const green=rgb(45/255,71/255,57/255),dark=rgb(22/255,52/255,40/255),cream=rgb(247/255,238/255,216/255),gold=rgb(176/255,138/255,60/255),light=rgb(1,.98,.92),white=rgb(1,1,1);
  const total=Number(c.theory_hours)+Number(c.practice_hours);
@@ -42,7 +43,7 @@ export async function renderFixedCertificate(c:CertificateData,pending=false){
  rect(front,740,0,383,794,dark);img(front,photo,845,0,278,794);rect(front,740,0,7,794,gold);
  // Layout derived from the actual Canva element coordinates; photo is recovered reference art.
  rect(front,22,22,696,750,cream,gold,1);
- img(front,logo,250,29,204,104.45);
+ img(front,logo,250,19,204,204*logo.height/logo.width);
  text(front,"CERTIFICADO",46,139,650,70,serif,green,"center");
  text(front,"DE CONCLUSÃO DE CURSO LIVRE",55,218,634,21,b,gold,"center");
  line(front,120,253,500);
@@ -64,7 +65,7 @@ export async function renderFixedCertificate(c:CertificateData,pending=false){
  rect(front,560,577,139,139,white);img(front,qr,560,577,139,139);
  text(front,"Validar registro",548,722,163,13,b,green,"center");
  text(front,"Curso livre. Não substitui CAAR ou requisitos da ANAC.",46,752,650,11,f,green,"center");
- const back=doc.addPage([W,H]);rect(back,0,0,1123,794,cream);rect(back,38,34,1047,726,cream,gold,1.5);img(back,logo,455,41,213,109);line(back,70,157,983);
+ const back=doc.addPage([W,H]);rect(back,0,0,1123,794,cream);rect(back,38,34,1047,726,cream,gold,1.5);img(back,logo,467,32,189,189*logo.height/logo.width);line(back,70,157,983);
  text(back,"CONTEÚDO PROGRAMÁTICO",70,169,983,37,serif,green,"center");
  text(back,c.course_title,70,213,983,22,f,green,"center");
  const modules=[
