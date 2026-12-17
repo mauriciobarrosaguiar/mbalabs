@@ -1,4 +1,4 @@
-import {requireTrainingAdmin} from "../../../access";
+import {requireAcademic} from "../../../access";
 import {renderFixedCertificate,certificateUrl} from "../../../certificate-renderer";
 import {getCanvaTemplate,renderCanvaCertificate} from "../../../canva-template";
 export const dynamic="force-dynamic";
@@ -6,7 +6,7 @@ export const runtime="nodejs";
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
 const fail=(s:string,status:number)=>new Response(s,{status,headers});
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
- const {db}=await requireTrainingAdmin();const {id}=await params;
+ const {db}=await requireAcademic();const {id}=await params;
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida",400);
  const {data:e,error}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,certificate_preview_code").eq("id",id).maybeSingle();
  if(error||!e||!e.certificate_preview_code)return fail("Certificado não preparado.",404);

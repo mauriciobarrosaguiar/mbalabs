@@ -25,7 +25,9 @@ const payment = crypto.randomUUID();
 let paid = true;
 let role = "admin",
   sales = true;
-const server = createServer((req, res) => {
+const authChecks={generated:null,changed:null,recovery:0,audits:[]};
+const testPassword="Original-Teste!1234";
+const server = createServer(async (req, res) => {
   const path = new URL(req.url, base).pathname.split("/").at(-1);
   const id = role === "admin" ? owner : actor;
   const data = {
@@ -44,7 +46,7 @@ const server = createServer((req, res) => {
         name: "Teste",
         email: "test@example.test",
         profile: role,
-        rights: [sales ? "crm" : "finance"],
+        rights: [role==="academico"?"academic":sales ? "crm" : "finance"],
         enabled: true,
         all_leads: false,
       },
@@ -126,6 +128,24 @@ const server = createServer((req, res) => {
         ],
   };
   res.setHeader("content-type", "application/json");
+  if(process.env.MBA_TEST_PASSWORD_ONLY==="1"){
+    const url=new URL(req.url,base),authUser={...data.user,id:actor,email:"test@example.test"};
+    let body={};if(req.method!=="GET"){let raw="";for await(const part of req)raw+=part;if(raw)body=JSON.parse(raw);}
+    if(url.pathname.includes("/auth/v1/admin/users/")&&path===actor){
+      if(req.method==="PUT")authChecks.generated=body.password;
+      return res.end(JSON.stringify(authUser));
+    }
+    if(path==="core_usuarios"&&url.searchParams.get("auth_user_id")==="eq."+actor)return res.end(JSON.stringify([{tipo:"admin_empresa",status:"bloqueado"}]));
+    if(path==="recover"){authChecks.recovery++;return res.end("{}");}
+    if(path==="token"){
+      if(body.password!==testPassword){res.statusCode=400;return res.end(JSON.stringify({message:"Invalid login credentials",code:"invalid_credentials"}));}
+      const token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."+Buffer.from(JSON.stringify({sub:id,exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".signature";
+      return res.end(JSON.stringify({access_token:token,refresh_token:"fixture-only",expires_in:3600,token_type:"bearer",user:data.user}));
+    }
+    if(path==="user"&&req.method==="PUT"){authChecks.changed=body.password;return res.end(JSON.stringify(data.user));}
+    if(path==="logout"){return res.end("{}");}
+    if(path==="mba_training_events"&&req.method==="POST"){authChecks.audits.push(body);return res.end("[]");}
+  }
   res.end(JSON.stringify(data[path] ?? []));
 });
 await new Promise((resolve, reject) =>
@@ -184,8 +204,48 @@ try {
   await page
     .context()
     .addCookies([{ name: "sb-127-auth-token", value, url: base }]);
-  if(process.env.MBA_TEST_BRAND_ONLY==="1"){
-    for(const width of [360,768,1366]){
+  if(process.env.MBA_TEST_PASSWORD_ONLY==="1"){
+    await page.setViewportSize({width:360,height:850});
+    await page.goto(panel+"?tab=equipe");
+    await page.getByText("Teste · Administrador",{exact:true}).click();
+    await page.getByRole("button",{name:"Gerar senha inicial"}).click();
+    await page.getByText("Somente o responsável geral",{exact:false}).waitFor();
+    assert.equal(authChecks.generated,null);
+    await page.locator("input[name=confirmReset]").check();
+    await page.getByRole("button",{name:"Gerar senha inicial"}).click();
+    const field=page.getByRole("textbox",{name:"Senha inicial gerada"});
+    await field.waitFor();
+    assert.equal(await field.inputValue(),authChecks.generated);
+    assert.ok(authChecks.generated.length>=24);
+    await page.getByRole("button",{name:"Ocultar",exact:true}).click();
+    assert.equal(await field.count(),0);
+    await page.getByRole("button",{name:"Enviar link de senha"}).click();
+    await page.getByText("Link de recuperação solicitado.",{exact:false}).waitFor();
+    assert.equal(authChecks.recovery,1);
+    await page.goto(panel+"?tab=senha");
+    await page.locator('input[name=current]').fill("incorreta");
+    await page.locator('input[name=password]').fill("Nova-Senha-Teste!1234");
+    await page.locator('input[name=confirmPassword]').fill("Nova-Senha-Teste!1234");
+    await page.getByRole("button",{name:"Alterar minha senha"}).click();
+    await page.getByText("Senha atual incorreta",{exact:false}).waitFor();
+    assert.equal(authChecks.changed,null);
+    await page.locator('input[name=current]').fill(testPassword);
+    await page.locator('input[name=password]').fill("Nova-Senha-Teste!1234");
+    await page.locator('input[name=confirmPassword]').fill("Nova-Senha-Teste!1234");
+    await page.getByRole("button",{name:"Alterar minha senha"}).click();
+    await page.getByText("Senha alterada.",{exact:false}).waitFor();
+    assert.equal(authChecks.changed,"Nova-Senha-Teste!1234");
+    assert.ok(authChecks.audits.some(e=>e.action==="password_initial_generated"));
+    assert.ok(authChecks.audits.some(e=>e.action==="password_changed"));
+    assert.ok(!JSON.stringify(authChecks.audits).includes(authChecks.generated));
+    assert.ok(!JSON.stringify(authChecks.audits).includes(authChecks.changed));
+    role="comercial";sales=true;
+    await page.goto(panel+"?tab=equipe");
+    assert.equal(await page.getByRole("button",{name:"Gerar senha inicial"}).count(),0);
+    await page.goto(panel+"?tab=senha");assert.equal(await page.locator("h1").innerText(),"Minha senha");
+    console.log("OK senha inicial autorizada, recuperação, troca própria, senha incorreta, auditoria sem segredo e acesso comercial");
+  }else if(process.env.MBA_TEST_BRAND_ONLY==="1"){
+    for(const width of [320,360,768,1366]){
       await page.setViewportSize({width,height:850});
       await page.goto(base+"/mba-treinamentos");
       const logo=page.locator('header img[src="/mba-treinamentos/brand-v3/logo.png"]');
@@ -215,6 +275,29 @@ try {
       assert.deepEqual(result.dark,[],JSON.stringify({tab,width,...result}));
       assert.equal(result.header,false,tab+" public header");
       assert.equal(result.background,"rgb(247, 248, 240)");
+      if(width<=760){
+        const gap=await page.evaluate(()=>{const h=document.querySelector("[data-admin-workspace] h1").getBoundingClientRect();const nav=document.querySelector('[class*="mobileNavigation"]').getBoundingClientRect();return h.top-nav.bottom});
+        assert.ok(gap>=0&&gap<50,JSON.stringify({tab,width,gap}));
+      }
+      if(tab==="corporativo"){
+        for(const name of ["Buscar","Novo orçamento"]){
+          const button=page.getByRole("button",{name,exact:true});
+          assert.equal(await button.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1),true,name+" clipped "+width);
+        }
+      }
+      if(tab==="caixa"){
+        const card=page.locator("[data-receipt-card]").first();
+        assert.ok(await card.isVisible());
+        assert.equal(await card.evaluate(e=>e.open),false);
+        assert.equal(await page.getByText("Registrar pagamento",{exact:true}).first().isVisible(),false);
+        await card.locator(":scope>summary").click();
+        assert.ok(await page.getByText("Registrar pagamento",{exact:true}).first().isVisible());
+      }
+      if(tab==="equipe"){
+        await page.getByText("Vincular colaborador",{exact:true}).click();
+        assert.equal(await page.locator('input[name="enabled"]').first().evaluate(e=>getComputedStyle(e.parentElement).display),"flex");
+      }
+      if(tab==="certificados")assert.equal(await page.getByText("Gerar certificados por aluno",{exact:true}).count(),0);
       if(tab==="crm"){
         const head=page.getByText("Contato",{exact:true});
         assert.equal(await head.isVisible(),width>980);
@@ -234,7 +317,7 @@ try {
       if(Boolean(process.env.TEMP)&&["crm","inicio","corporativo"].includes(tab)&&[360,1366].includes(width))await page.screenshot({path:process.env.TEMP+"\\mba-theme-"+tab+"-"+width+".png",fullPage:false});
       console.log("THEME OK",width,tab);
     }
-    for(const width of [360,768,1366]){
+    for(const width of [320,360,768,1366]){
       await page.setViewportSize({width,height:850});
       for(const tab of Object.keys(tabs))await themeCheck(tab,width);
     }
@@ -247,10 +330,22 @@ try {
     await page.getByRole("button",{name:"Menu",exact:true}).click();
     await page.getByRole("button",{name:"Fechar menu"}).waitFor();
     await page.getByRole("button",{name:"Fechar menu"}).click();
-    for(const [profile,target] of [["comercial","crm"],["financeiro","caixa"]]){
+    for(const [profile,target] of [["comercial","crm"],["financeiro","caixa"],["academico","agenda"]]){
       role=profile;sales=profile==="comercial";
       await page.goto(panel+"?tab=inicio");
       assert.equal(await page.locator("[data-admin-workspace] h1").innerText(),tabs[target]);
+      if(profile==="academico"){
+        await page.goto(panel+"?tab=matriculas");
+        assert.equal(await page.locator("h1").innerText(),tabs.matriculas);
+        assert.equal(await page.getByText("Dados comerciais e contrato",{exact:true}).count(),0);
+        assert.equal(await page.getByText("Nova matrícula",{exact:true}).count(),0);
+        await page.goto(panel+"?tab=contratos");
+        assert.equal(await page.locator("h1").innerText(),tabs.agenda);
+        await page.goto(panel+"?tab=caixa");
+        assert.equal(await page.locator("h1").innerText(),tabs.agenda);
+        await page.goto(panel+"?tab=certificados");
+        assert.equal(await page.locator("h1").innerText(),tabs.certificados);
+      }
     }
     role="admin";sales=true;
     await page.setViewportSize({width:360,height:850});
@@ -328,7 +423,7 @@ try {
         const needle = {
           crm: "Contato de teste",
           caixa: "Aluno isolado",
-          equipe: "Vincular conta",
+          equipe: "Vincular colaborador",
           inicio: "Comercial e matrículas",
           agenda: "Agendar turma",
         }[expected];
@@ -351,6 +446,7 @@ try {
         }
         if (expected === "caixa") {
           assert.match(body, /2\.300,00/);
+          await page.locator("[data-receipt-card]>summary").first().click();
           await page
             .getByText("Registrar pagamento", { exact: true })
             .first()

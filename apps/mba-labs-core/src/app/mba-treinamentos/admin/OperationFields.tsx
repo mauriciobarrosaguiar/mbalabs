@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import styles from "./admin.module.css";
 import { mask, cardGross, formatPhoneBR } from "./operations";
 import { money, splitBalance } from "./payment-plan";
 import { parsePrice, PAYMENTS } from "./student-fields";
@@ -291,10 +292,11 @@ export function Permissions({ member }: { member: Member | null }) {
         >
           <option value="comercial">Comercial</option>
           <option value="financeiro">Financeiro</option>
+          <option value="academico">Gestão acadêmica</option>
           <option value="admin">Administrador · acesso completo</option>
         </select>
       </label>
-      <label>
+      <label className={styles.check}>
         <input
           type="checkbox"
           name="enabled"
@@ -303,14 +305,15 @@ export function Permissions({ member }: { member: Member | null }) {
         Ativo
       </label>
       {profile !== "admin" && (
-        <fieldset key={profile}>
+        <fieldset key={profile} className={styles.permissionFields}>
           <legend>Permissões</legend>
           {Object.entries({
             crm: "Gerenciar leads e converter",
             all: "Ver todos os leads",
             finance: "Consultar e lançar recebimentos",
+            academic: "Gerenciar turmas, avaliações e certificados",
           }).map(([k, v]) => (
-            <label key={k}>
+            <label key={k} className={styles.check}>
               <input
                 type="checkbox"
                 name={k}
@@ -319,7 +322,7 @@ export function Permissions({ member }: { member: Member | null }) {
                     ? k === "all"
                       ? member.all_leads
                       : member.rights.includes(k)
-                    : k === (profile === "financeiro" ? "finance" : "crm")
+                    : k === (profile === "financeiro" ? "finance" : profile === "academico" ? "academic" : "crm")
                 }
               />
               {v}

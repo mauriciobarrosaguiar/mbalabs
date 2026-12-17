@@ -1,6 +1,7 @@
 import {archiveReceiptProof} from "./receipt-document-actions";
 import Link from "next/link";
 import {MessageCircle,Plus,ChevronRight,Phone,Clock,Users,UserRoundPlus,CalendarClock,CalendarCheck,DollarSign,GraduationCap,Search,SlidersHorizontal} from "lucide-react";
+import {StaffPassword} from "./PasswordControls";
 import AdminModal,{Submit} from "./AdminModal";
 import {leadPriority,leadPriorityLabel,activeLead} from "./operations";
 import { requireOperator } from "./access";
@@ -11,7 +12,8 @@ import { Permissions, Amount, Receive, Terms, Whats, PhoneInput } from "./Operat
 import { UFS } from "./student-fields";
 import s from "./admin.module.css";
 const messages: Record<string, string> = {
-  convite: "Convite enviado. Aguarde a confirmação para vincular a conta.",
+  convite: "Convite enviado. Após a confirmação, vincule a conta.",
+  "conta-existente": "Este e-mail já tem conta. Use Vincular colaborador para definir o acesso.",
   "operacao-ok": "Salvo com sucesso.",
   duplicado: "Telefone ou transação já registrados.",
   existente:
@@ -82,7 +84,7 @@ export default async function Operations({
   const feedback =
     status && messages[status] ? (
       <p
-        className={status === "operacao-ok" ? s.success : s.error}
+        className={["operacao-ok","convite","conta-existente"].includes(status) ? s.success : s.error}
         role="status"
       >
         {messages[status]}
@@ -101,7 +103,7 @@ export default async function Operations({
     return (
       <section className={s.card}>
         {feedback}
-        <h2>Usuários e permissões</h2>
+        <h2>Equipe ({staff.data.length})</h2>
         <details>
           <summary>Convidar colaborador</summary>
           <Action op="invite">
@@ -116,13 +118,13 @@ export default async function Operations({
             <button>Enviar convite</button>
           </Action>
         </details>
-        <Link href="/recuperar-senha">Recuperar minha senha</Link>
+        <Link href="?tab=senha">Alterar minha senha</Link>
         {[null, ...staff.data].map((m) => (
           <details key={m?.id ?? "new"} className={s.record}>
             <summary>
               {m
-                ? m.name + " · " + m.profile + (m.enabled ? "" : " · Inativo")
-                : "Vincular conta confirmada"}
+                ? m.name + " · " + ({admin:"Administrador",comercial:"Comercial",financeiro:"Financeiro",academico:"Acadêmico"}[String(m.profile)]??m.profile) + (m.enabled ? "" : " · Inativo")
+                 : "Vincular colaborador"}
             </summary>
             <Action op="staff">
               <label>
@@ -142,16 +144,17 @@ export default async function Operations({
               <Permissions member={m ?? null} />
               <button disabled={m?.id === userId}>Salvar permissões</button>
             </Action>
+            {m&&m.enabled&&m.id!==userId&&m.id!==owner&&<StaffPassword id={m.id} canGenerate={userId===owner}/>}
           </details>
         ))}
-        <h3>Últimas operações</h3>
+        <details className={s.compactInfo}><summary>Últimas operações</summary>
         {history.data?.map((e, i) => (
           <p key={i}>
             {date(e.at_time)} ·{" "}
             {staff.data.find((m) => m.id === e.actor)?.name ?? "Administrador"}{" "}
             · {e.action}
           </p>
-        ))}
+        ))}</details>
       </section>
     );
   }
@@ -204,7 +207,7 @@ export default async function Operations({
     const sessionOptions=classes.map(t=><option key={t.id} value={t.id}>{t.title} · {t.city} · {t.starts_on.split("-").reverse().join("/")}</option>);
     return <section className={s.crmArea}>
       {feedback}
-      <div className={s.crmHeading}><div className={s.crmTitle}><p className={s.kicker}>PAINEL ADMINISTRATIVO</p><h1>Leads e negociações</h1><p>Acompanhe cada oportunidade, do primeiro contato à matrícula.</p></div><AdminModal title="Adicionar novo lead" trigger={<><Plus size={17}/> Novo lead</>} primary>
+      <div className={s.crmHeading}><div className={s.crmTitle}><h1>Leads e negociações</h1></div><AdminModal title="Adicionar novo lead" trigger={<><Plus size={17}/> Novo lead</>} primary>
         <Action op="lead" returnQuery={returnQuery}>
           <h3>Dados do contato</h3>
           <label>Nome completo<input name="name" minLength={2} maxLength={150} autoComplete="name" required/></label>
@@ -314,7 +317,7 @@ export default async function Operations({
     return (
       <section className={s.card}>
         {feedback}
-        <h2>Recebimentos por matrícula</h2>{status==="comprovante-ok"&&<p role="status">Comprovante arquivado.</p>}{status==="comprovante-erro"&&<p role="alert">Não foi possível arquivar o comprovante. Confira o arquivo (PDF ou fotos, até 4 MB).</p>}
+        <h2>Alunos <span className={s.countLabel}>({en.data.filter(e=>!filters.student||e.student_id===filters.student).length})</span></h2>{status==="comprovante-ok"&&<p role="status">Comprovante arquivado.</p>}{status==="comprovante-erro"&&<p role="alert">Não foi possível arquivar o comprovante. Confira o arquivo (PDF ou fotos, até 4 MB).</p>}
         {en.data.filter(e=>!filters.student||e.student_id===filters.student).map((e) => {
           const rows = rc.data.filter(
             (r) => r.enrollment_id === e.id,
@@ -332,7 +335,13 @@ export default async function Operations({
           );
           const closed = e.seat === "cancelada";
           return (
-            <article key={e.id} className={s.record}>
+            <details key={e.id} className={s.receiptCard} data-receipt-card>
+              <summary className={s.receiptSummary}>
+                <span className={s.receiptIdentity}><strong>{st.data.find((v) => v.id === e.student_id)?.full_name ?? "Aluno"}</strong><small>{e.payment_plan_version!==1?"Condições a confirmar":info.review?"Saldo a conferir":info.status}</small></span>
+                <span className={s.receiptAmount}><small>{info.review||e.payment_plan_version!==1?"Contratado":"Saldo"}</small><strong>{money(info.review||e.payment_plan_version!==1?e.agreed_price_cents:info.balance)}</strong></span>
+                <ChevronRight size={18} className={s.receiptChevron}/>
+              </summary>
+              <div className={s.receiptDetails}>
               <strong>
                 {st.data.find((v) => v.id === e.student_id)?.full_name} · RM{" "}
                 {e.rm}
@@ -481,9 +490,9 @@ export default async function Operations({
                           label="Total a reter, incluindo eventual multa"
                           value={0}
                         />
-                        <label>
-                          Conferi a devolução e autorizo liberar a vaga
+                        <label className={s.check}>
                           <input required type="checkbox" />
+                          Conferi a devolução e autorizo liberar a vaga
                         </label>
                         <button className={s.danger}>Cancelar matrícula</button>
                       </Action>
@@ -491,9 +500,11 @@ export default async function Operations({
                   )}
                 </>
               )}
-            </article>
+              </div>
+            </details>
           );
         })}
+        {!en.data.some(e=>!filters.student||e.student_id===filters.student)&&<p>Nenhuma matrícula encontrada.</p>}
       </section>
     );
   }

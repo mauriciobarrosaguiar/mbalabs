@@ -283,6 +283,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     );
     operator = finance;
     await page.goto(panel);
+    await page.locator("[data-receipt-card]>summary").first().click();
     await click("Registrar pagamento");
     assert.equal(await field("amount").inputValue(), "397,00");
     await submit("Confirmar recebimento");
@@ -291,6 +292,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
       "paga",
     );
     assert.match(await page.locator("body").innerText(), /2\.300,00/);
+    await page.locator("[data-receipt-card]>summary").first().click();
     await click("Registrar pagamento");
     await submit("Confirmar recebimento");
     assert.equal(

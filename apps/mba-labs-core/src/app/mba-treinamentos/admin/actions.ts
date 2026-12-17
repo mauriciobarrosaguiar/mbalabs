@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireTrainingAdmin } from "./access";
+import { requireTrainingAdmin,requireAcademic } from "./access";
 
 import { CIVIL, UFS, normalizeCpf, normalizeCnpj } from "./student-fields";
 import { parsePayment, parseOriginal } from "./payment-plan";
@@ -32,7 +32,7 @@ function percent(form: FormData,key: string) {
   return value;
 }
 async function perform(action:(context:Awaited<ReturnType<typeof requireTrainingAdmin>>)=>Promise<void>,tab:string) {
-  const context = await requireTrainingAdmin();
+  const context = await (["agenda","matriculas","certificados"].includes(tab)?requireAcademic():requireTrainingAdmin());
   let status="ok";
   try { await action(context); } catch { status="erro"; }
   revalidatePath(panel);
@@ -139,13 +139,13 @@ export async function configureCanvaTemplate(form:FormData){
  redirect(panel+"?tab=certificados&status="+status);
 }
 export async function prepareCertificate(form:FormData){
- const {db}=await requireTrainingAdmin();
+ const {db}=await requireAcademic();
  let id="";
  try{id=uuid(form,"enrollment");const {error}=await db.rpc("mba_training_prepare_certificate",{p_enrollment:id});if(error)throw error;}catch{redirect(panel+"?tab=certificados&status=erro");}
  revalidatePath(panel);redirect(panel+"?tab=certificados&status=ok&preparado="+encodeURIComponent(id));
 }
 export async function issueCertificate(form:FormData) {
- const {db,userId}=await requireTrainingAdmin();
+ const {db,userId}=await requireAcademic();
  let id="";
  try{
  if(form.get("confirm")!=="on")throw new Error("invalid");
@@ -157,7 +157,7 @@ export async function issueCertificate(form:FormData) {
  revalidatePath(panel);redirect(panel+"?tab=certificados&status=ok&emitido="+encodeURIComponent(id));
 }
 export async function reissueCertificate(form:FormData){
- const {db,userId}=await requireTrainingAdmin();
+ const {db,userId}=await requireAcademic();
  let id="";
  try{
   if(form.get("confirm")!=="on")throw Error("Confirmação obrigatória");
@@ -209,7 +209,7 @@ export async function archiveSignedContract(form:FormData){
 export async function recordOperational(form:FormData){await perform(async ({db,userId})=>{const hours=Number(field(form,"operational_hours",6)),evidence=field(form,"operational_evidence",1000,true);if(!Number.isFinite(hours)||hours<0||hours>28||(hours>0&&!evidence))throw Error("Carga operacional inválida");const {error}=await db.rpc("mba_training_record_operational",{p_enrollment:uuid(form,"enrollment"),p_hours:hours,p_evidence:evidence,p_actor:userId});if(error)throw error;},"matriculas");}
 
 export async function finalizeChecklist(form:FormData){
- const {db,userId}=await requireTrainingAdmin();
+ const {db,userId}=await requireAcademic();
  let id="";
  try{
   const keys=["attendance","theory","technical","operational","safety","consent"];

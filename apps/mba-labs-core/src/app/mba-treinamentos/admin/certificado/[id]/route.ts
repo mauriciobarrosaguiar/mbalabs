@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import QRCode from "qrcode";
-import { requireTrainingAdmin } from "../../access";
+import { requireAcademic } from "../../access";
 import { getCanvaTemplate, renderCanvaCertificate } from "../../canva-template";
 import { certificateUrl } from "../../certificate-renderer";
 import { getTrainingLogo } from "../../training-logo";
@@ -8,7 +8,7 @@ import { getTrainingLogo } from "../../training-logo";
 export const dynamic="force-dynamic";
 export const runtime="nodejs";
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}) {
-  const {db}=await requireTrainingAdmin();
+  const {db}=await requireAcademic();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return new Response("Registro inválido",{status:400});
   const {data:c,error}=await db.from("mba_training_certificates").select("student_name,public_name,course_title,theory_hours,practice_hours,started_on,completed_on,city,aircraft_model,instructor,status,verification_code,student_ra,enrollment_rm,student_cpf,student_birth_date,attendance_snapshot,theory_snapshot,practice_snapshot,safety_snapshot,issued_at").eq("id",id).maybeSingle();

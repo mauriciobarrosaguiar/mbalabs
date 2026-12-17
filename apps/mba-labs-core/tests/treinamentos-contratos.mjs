@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-const db=new PGlite(),uuid=()=>crypto.randomUUID(),owner=uuid(),sales=uuid(),session=uuid(),student=uuid(),enrollment=uuid();
+const db=new PGlite(),uuid=()=>crypto.randomUUID(),owner=uuid(),sales=uuid(),academic=uuid(),session=uuid(),student=uuid(),enrollment=uuid();
 const source=n=>readFileSync("docs/mba-treinamentos-"+n+".sql","utf8");
 const one=async(s,p=[]) => (await db.query(s,p)).rows[0];
 const run=async(s,p=[])=>db.query(s,p);
 try{
  await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
  create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
- insert into auth.users values ('${owner}','owner@example.test',now()),('${sales}','sales@example.test',now());
+ insert into auth.users values ('${owner}','owner@example.test',now()),('${sales}','sales@example.test',now()),('${academic}','academic@example.test',now());
  create table mba_training_sessions(id uuid primary key,capacity integer,title text,city text,starts_on date,ends_on date default '2099-01-01',aircraft_model text);
  create table mba_training_certificates(enrollment_id uuid);
  insert into mba_training_sessions(id,capacity) values ('${session}',4);
@@ -19,7 +19,16 @@ try{
  insert into mba_training_enrollments(id,student_id,session_id,created_by) values ('${enrollment}','${student}','${session}','${owner}');`);
  await db.exec(source("payment-plan"));await db.exec(source("20261216-operacao"));await db.exec(source("site-capture"));await db.exec(source("edit-contact"));
  await db.exec(readFileSync("supabase/migrations/20261217111646_mba_training_versioned_contracts.sql","utf8"));
+ await db.exec(readFileSync("supabase/migrations/20261217115821_mba_training_safe_renegotiation.sql","utf8"));
  await db.exec("set role service_role");
+ await run("select mba_training_command($1,$1,$2,'staff',$3,$4)",[owner,uuid(),academic,JSON.stringify({name:"Acadêmico Teste",email:"academic@example.test",profile:"academico",enabled:true,rights:["academic"],all:false})]);
+ assert.equal((await one("select profile from mba_training_staff where id=$1",[academic])).profile,"academico");
+ const academicEdit={title:"Turma de teste acadêmico",city:"Palmas/TO",venue:"Teste",start:"2098-12-01",end:"2099-01-01",capacity:5,aircraft:"Unidade teste",cancel:false,notes:"Homologação isolada"};
+ await assert.rejects(run("select mba_training_command($1,$2,$3,'pay',$4,$5)",[academic,owner,uuid(),enrollment,JSON.stringify({})]),/denied/);
+ await assert.rejects(run("select mba_training_command($1,$2,$3,'staff',$4,$5)",[academic,owner,uuid(),sales,JSON.stringify({})]),/denied/);
+ await run("select mba_training_command($1,$2,$3,'session',$4,$5)",[academic,owner,uuid(),session,JSON.stringify(academicEdit)]);
+ assert.equal((await one("select capacity from mba_training_sessions where id=$1",[session])).capacity,5);
+
  const payment=[enrollment,329700,39700,"pix","2027-01-01","pix",1,"2027-01-29","",owner,349700];
  await run("select mba_training_save_payment_details($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",payment);
  const snapshot=()=>one("select mba_training_contract_finance($1) as value",[enrollment]).then(r=>r.value);
@@ -43,6 +52,17 @@ try{
  await assert.rejects(run("update mba_training_contracts set body='edicao',revision=4,status='rascunho' where id=$1",[c.id]),/immutable_signed/);
  const files=await run("select kind,pdf_base64 from mba_training_contract_files where contract_id=$1 order by kind",[c.id]);assert.equal(files.rows.length,2);assert.notEqual(files.rows[0].pdf_base64,files.rows[1].pdf_base64);
  const add=await create(active.version,c.id);assert.ok(add.id);
+ // Partial receipt retained through a renegotiated signed-contract addendum.
+ await run("select mba_training_command($1,$1,$2,'pay',$3,$4)",[owner,uuid(),enrollment,JSON.stringify({kind:"entrada",method:"pix",amount:39700,gross:39700,fee:0,date:"2026-01-01"})]);
+ await run("select mba_training_command($1,$1,$2,'pay',$3,$4)",[owner,uuid(),enrollment,JSON.stringify({kind:"saldo",method:"pix",amount:50000,gross:50000,fee:0,date:"2026-01-01"})]);
+ await assert.rejects(run("select mba_training_contract_update_terms($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[add.id,1,80000,39700,"pix","2027-01-01","pix",1,"2027-01-29","",owner,349700]),/terms_below_received/);
+ await assert.rejects(run("select mba_training_contract_update_terms($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[add.id,1,310000,30000,"pix","2027-01-01","pix",1,"2027-01-29","",owner,349700]),/terms_below_received|entry_already_recorded/);
+ await run("select mba_training_contract_update_terms($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",[add.id,1,310000,39700,"pix","2027-01-01","pix",2,"2027-02-01","Novo acordo",owner,349700]);
+ assert.equal((await snapshot()).received,89700);
+ assert.equal((await snapshot()).agreed_price_cents,310000);
+ assert.equal((await one("select finance from mba_training_contracts where id=$1",[c.id])).finance.agreed_price_cents,329700);
+ assert.equal((await one("select count(*)::int n from mba_training_receipts where enrollment_id=$1",[enrollment])).n,2);
+
  const newer=await template(true);
  assert.notEqual(newer.version,active.version);
  const history=await one("select count(*)::int n from mba_training_contract_history where contract_id=$1",[c.id]);assert.ok(history.n>=5);

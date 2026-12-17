@@ -139,16 +139,16 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
  function changePlan(value:Plan){setPlan(value);setTeam(value);setCaar(value);setStatus("");}
  return <>
   <section className={styles.card}>
-   <h2>Orçamentos salvos</h2><p>Consulte as propostas já emitidas, abra para editar e baixe o PDF original. Cada alteração salva cria uma nova versão, sem apagar as anteriores.</p>
-   <div className={styles.form+" "+styles.actionBar}><label>Buscar empresa<input value={search} maxLength={180} onChange={e=>setSearch(e.target.value)} placeholder="Nome da empresa ou fazenda"/></label><button type="button" disabled={historyBusy||generating} onClick={()=>void refreshHistory(0,search)}>Buscar / atualizar</button><button type="button" disabled={historyBusy||generating} onClick={newQuote}>Novo orçamento</button></div>
+   <h2>Orçamentos salvos</h2>
+   <div className={styles.form+" "+styles.actionBar}><label>Buscar empresa<input value={search} maxLength={180} onChange={e=>setSearch(e.target.value)} placeholder="Nome da empresa ou fazenda"/></label><button type="button" disabled={historyBusy||generating} onClick={()=>void refreshHistory(0,search)}>Buscar</button><button type="button" disabled={historyBusy||generating} onClick={newQuote}>Novo orçamento</button></div>
    {historyError&&<p role="alert">{historyError}</p>}
    {historyBusy&&<p role="status">Carregando histórico...</p>}
    {!historyBusy&&!history.length&&!historyError&&<p>Nenhum orçamento encontrado.</p>}
    {history.map(item=><article key={item.quote_id+":"+item.revision} className={quoteStyles.historyItem}><div><strong>{item.company}</strong><small>{item.reference} • versão {item.revision} • {new Date(item.issued_at).toLocaleDateString("pt-BR",{timeZone:"America/Araguaina"})}</small><span>{item.participants} participante(s) • {money(item.net_cents)} à vista</span></div><div className={quoteStyles.historyActions}><button type="button" disabled={historyBusy||generating} onClick={()=>void openQuote(item)}>Abrir / editar</button><button type="button" disabled={historyBusy||generating} onClick={()=>void downloadStored(item)}>Baixar PDF</button></div></article>)}
-   <div className={quoteStyles.historyActions}><button type="button" disabled={historyPage===0||historyBusy||generating} onClick={()=>void refreshHistory(historyPage-1,activeSearch)}>Anterior</button><span>Página {historyPage+1}</span><button type="button" disabled={!hasMore||historyBusy||generating} onClick={()=>void refreshHistory(historyPage+1,activeSearch)}>Próxima</button></div>
+   {(historyPage>0||hasMore)&&<div className={quoteStyles.historyActions}><button type="button" disabled={historyPage===0||historyBusy||generating} onClick={()=>void refreshHistory(historyPage-1,activeSearch)}>Anterior</button><span>Página {historyPage+1}</span><button type="button" disabled={!hasMore||historyBusy||generating} onClick={()=>void refreshHistory(historyPage+1,activeSearch)}>Próxima</button></div>}
   </section>
   <section className={styles.card} id="corporate-quote-editor">
-   <h2>{selected?"Editar orçamento — versão "+selected.revision:"Calculadora de treinamento corporativo"}</h2>{selected&&<p>Referência: {selected.reference}. Preços e taxas preservados da versão salva. Para usar a tabela atual, inicie um novo orçamento.</p>}<p>Escolha o pacote e informe somente as despesas. O preço do treinamento permanece fixo; o CAAR é calculado por participante.</p>
+   <h2>{selected?"Editar orçamento — versão "+selected.revision:"Calculadora de treinamento corporativo"}</h2>{selected&&<p>Referência: {selected.reference}. Preços e taxas preservados da versão salva. Para usar a tabela atual, inicie um novo orçamento.</p>}
    <div className={quoteStyles.plans} role="group" aria-label="Pacote de treinamento">
     {plans.map(p=><button key={p} type="button" aria-pressed={p===plan} onClick={()=>changePlan(p)}><span>Até {p} alunos</span><strong>{money(prices.packages[p])}</strong></button>)}
    </div>
@@ -173,7 +173,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
     <label>Forma de pagamento do saldo<select value={method} onChange={e=>{setMethod(e.target.value);setStatus("");}}><option value="pix">Pix — sem acréscimo</option>{options.map(o=><option key={o.n} value={o.n}>Cartão {o.n}x — {(o.bps/100).toFixed(2).replace(".",",")}%</option>)}<option value="custom">Cartão — taxa personalizada</option></select></label>
     {custom&&<><label>Quantidade de parcelas<input type="number" min="1" max="12" step="1" value={customN} onChange={e=>setCustomN(e.target.value)}/></label><label>Taxa descontada pela maquininha (%)<input inputMode="decimal" value={customRate} onChange={e=>setCustomRate(e.target.value)} placeholder="Ex.: 18,29"/></label></>}
     <label className={styles.full}>Observações da proposta (opcional)<textarea rows={4} maxLength={2000} value={observations} onChange={e=>setObservations(e.target.value)} placeholder="Datas, condições negociadas, responsabilidades da empresa ou informações complementares."/></label>
-    <p className={styles.full}>Referência InfinitePay informada pela MBA. Para outra maquininha ou número de parcelas, confirme a taxa e use a opção personalizada. A taxa é repassada somente sobre o saldo pago no cartão.</p>
+    <details className={styles.full}><summary>Sobre as taxas</summary><p>Referência InfinitePay. Use taxa personalizada para outra maquininha. O acréscimo é aplicado somente ao saldo no cartão.</p></details>
    </div>
   </section>
   <section className={styles.card}>
@@ -184,7 +184,7 @@ export default function CorporateQuote({prices:currentPrices}:{prices:CorporateP
    <div className={quoteStyles.comparison}><h3>Comparação rápida do saldo</h3>{[{n:0,bps:0},...options].map(o=>{const g=Math.ceil(balance*10000/(10000-o.bps));return <div key={o.n}><span>{o.n===0?"Pix":o.n+"x no cartão"}</span><strong>{o.n===0?money(g):installments(g,o.n)}</strong><small>Total com entrada: {money(upfront+g)}</small></div>})}</div>
    <div className={styles.form+" "+styles.actionBar}><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false)}>{generating?"Salvando...":selected?"Salvar alterações":"Salvar orçamento"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(true)}>{generating?"Processando...":"Salvar e baixar PDF"}</button><button type="button" disabled={!validRate||!company.trim()||generating||historyBusy} onClick={()=>void saveQuote(false,true)}>Salvar e copiar para WhatsApp</button></div>
    {!company.trim()&&<p>Informe a razão social ou nome da fazenda para habilitar a emissão do PDF.</p>}
-   <p>O PDF e o texto para WhatsApp mostram o preço à vista e as alternativas de cartão em 12x, 6x e 1x, sem totais parcelados. A taxa personalizada altera a opção correspondente quando for 12x, 6x ou 1x. Custos internos e lucro não são incluídos.</p>
+
    {status&&<p role="status">{status}</p>}
    {validRate&&<details><summary>Visualizar texto da proposta</summary><textarea aria-label="Texto da proposta" readOnly rows={12} className={quoteStyles.preview} value={lines}/></details>}
   </section>

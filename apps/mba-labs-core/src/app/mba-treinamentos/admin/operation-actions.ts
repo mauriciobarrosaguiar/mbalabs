@@ -5,7 +5,7 @@ import { parsePayment,parseOriginal } from "./payment-plan";
 import { parsePrice, UFS } from "./student-fields";
 import { phoneBR } from "./operations";
 export async function executeOperation(form: FormData) {
-  const { db, userId, owner, admin, crm, finance } = await requireOperator();
+  const { db, userId, owner, admin, crm, finance, academic } = await requireOperator();
   const get = (k: string) => String(form.get(k) ?? "").trim();
   const op = get("op");
   const tab =
@@ -24,6 +24,7 @@ export async function executeOperation(form: FormData) {
     if (
       !admin &&
       !(crm && tab === "crm") &&
+      !(academic && op === "session") &&
       !(finance && ["pay", "clear", "reverse"].includes(op))
     )
       throw Error();
@@ -54,9 +55,9 @@ export async function executeOperation(form: FormData) {
       const email = get("email").toLowerCase();
       if (!admin || !/^\S+@\S+\.\S+$/.test(email) || email.length > 200)
         throw Error();
-      const { error } = await db.auth.admin.inviteUserByEmail(email);
-      if (error) throw Error();
-      status = "convite";
+      const { error } = await db.auth.admin.inviteUserByEmail(email,{redirectTo:"https://mbaagrodrones.com.br/alterar-senha"});
+      if(error){if(error.code==="email_exists"||error.code==="user_already_exists")status="conta-existente";else throw Error();}
+      else status = "convite";
     } else if (op === "staff") {
       const email = get("email").toLowerCase();
       let account;
@@ -77,7 +78,7 @@ export async function executeOperation(form: FormData) {
         profile,
         enabled: form.has("enabled"),
         all: form.has("all"),
-        rights: ["crm", "finance"].filter((k) => form.has(k)),
+        rights: ["crm", "finance", "academic"].filter((k) => form.has(k)),
       };
     } else if (tab === "crm") {
       d = {

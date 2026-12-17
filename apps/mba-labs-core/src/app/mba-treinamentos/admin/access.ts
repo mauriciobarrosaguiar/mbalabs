@@ -18,15 +18,20 @@ export async function requireOperator() {
     const {data:member,error}=await db.from("mba_training_staff").select("profile,rights,all_leads,email").eq("id",user.id).eq("enabled",true).maybeSingle()
     if(error||!member||!user.email_confirmed_at||user.email?.toLowerCase()!==member.email)redirect("/mba-treinamentos/admin/acesso?motivo=conta")
     const admin=member.profile==="admin"
-    return {db,userId:user.id,owner,admin,crm:admin||member.rights.includes("crm"),finance:admin||member.rights.includes("finance"),all:admin||member.all_leads}
+    return {db,userId:user.id,owner,admin,crm:admin||member.rights.includes("crm"),finance:admin||member.rights.includes("finance"),academic:admin||member.rights.includes("academic"),all:admin||member.all_leads}
   }
   const {data:profile,error}=await db.from("core_usuarios").select("tipo,status").eq("auth_user_id",user.id).maybeSingle();
   if(error||!profile||profile.status!=="ativo"||!isSuperAdminType(profile.tipo))redirect("/mba-treinamentos/admin/acesso?motivo=perfil");
-  return {userId:user.id,db,owner,admin:true,crm:true,finance:true,all:true};
+  return {userId:user.id,db,owner,admin:true,crm:true,finance:true,academic:true,all:true};
 }
 
 export async function requireTrainingAdmin(){
  const ctx=await requireOperator()
  if(!ctx.admin)redirect("/mba-treinamentos/admin/acesso?motivo=conta")
  return ctx
+}
+export async function requireAcademic(){
+ const ctx=await requireOperator();
+ if(!ctx.academic)redirect("/mba-treinamentos/admin/acesso?motivo=conta");
+ return ctx;
 }
