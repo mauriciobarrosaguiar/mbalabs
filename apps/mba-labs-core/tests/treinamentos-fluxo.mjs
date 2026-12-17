@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
 for (const name of [
   ".env",
   ".env.local",
@@ -17,10 +18,11 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { Client } = createRequire(import.meta.url)("pg");
+const { Client } = process.env.MBA_USE_PGLITE==="1"?{}:createRequire(import.meta.url)("pg");
 // O adaptador HTTP simula o Supabase. As ações usam PostgreSQL temporário real.
 const dir = mkdtempSync(join(tmpdir(), "mba-isolado-"));
-const bin = join(process.env.ProgramFiles, "PostgreSQL", "18", "bin");
+const isolated=process.env.MBA_USE_PGLITE==="1";
+const bin = join(process.env.ProgramFiles??"", "PostgreSQL", "18", "bin");
 const config = {
   user: "postgres",
   host: "127.0.0.1",
@@ -35,10 +37,10 @@ const ctl = (...args) =>
     stdio: "ignore",
   });
 let started = false;
-const a = new Client(config),
-  b = new Client(config);
+const pgLite=isolated?new PGlite():null;
+const a=pgLite??new Client(config),b=pgLite??new Client(config);
 try {
-  writeFileSync(pw, config.password);
+  if(!isolated){writeFileSync(pw, config.password);
   execFileSync(
     join(bin, "initdb.exe"),
     [
@@ -56,9 +58,9 @@ try {
   );
   ctl("-l", join(dir, "log"), "-o", "-h 127.0.0.1 -p 41539", "-w", "start");
   started = true;
-  await Promise.all([a.connect(), b.connect()]);
+  await Promise.all([a.connect(), b.connect()]);}
   const db = {
-    exec: (sql) => a.query(sql),
+    exec: (sql) => pgLite?pgLite.exec(sql):a.query(sql),
     query: (...args) => a.query(...args),
   };
   const uuid = () => crypto.randomUUID();
@@ -82,6 +84,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
   await db.exec(source("20261216-operacao"));
   await db.exec(source("site-capture"));
   await db.exec(source("edit-contact"));
+  await db.exec(readFileSync("supabase/migrations/20261217111646_mba_training_versioned_contracts.sql","utf8"));
   const run = async (actor, op, id, data, key = uuid()) =>
     (
       await db.query("select mba_training_command($1,$2,$3,$4,$5,$6) as id", [
@@ -109,6 +112,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
   await db.exec(
     "alter table mba_training_enrollments add column rm integer generated always as identity; update mba_training_sessions set title='Turma isolada',city='Palmas/TO',starts_on='2099-01-01'; grant execute on function mba_training_command(uuid,uuid,uuid,text,uuid,jsonb) to service_role",
   );
+  await db.exec("grant select,insert,update on mba_training_students,mba_training_sessions,mba_training_enrollments to service_role");
   await b.query("set role service_role");
   const host = "127.0.0.1",
     base = "http://127.0.0.1:41426",
@@ -162,8 +166,8 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
         value = (await a.query("select * from " + path)).rows;
         if (path === "mba_training_sessions")
           for (const r of value) {
-            r.starts_on = r.starts_on.toISOString().slice(0, 10);
-            r.ends_on = r.ends_on.toISOString().slice(0, 10);
+            r.starts_on = new Date(r.starts_on).toISOString().slice(0, 10);
+            r.ends_on = new Date(r.ends_on).toISOString().slice(0, 10);
           }
         if (path === "mba_training_staff")
           value = value.filter((r) => r.id === operator);
@@ -206,7 +210,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
   );
   let browser;
   try {
-    browser = await chromium.launch({ channel: "chrome" });
+    browser = await chromium.launch(process.env.MBA_CHROMIUM_PATH?{executablePath:process.env.MBA_CHROMIUM_PATH,args:["--no-sandbox"]}:{channel:"chrome"});
     for (let i = 0; i < 40; i++) {
       try {
         await fetch(base + "/mba-treinamentos/brand-v2/favicon.png");
@@ -299,8 +303,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     await publicForm.locator("[name=name]").fill("Lead Site Isolado");
     await publicForm.locator("[name=phone]").fill("63988888888");
     await publicForm.locator("[name=city]").fill("Palmas");
-    await publicForm.locator("[name=profile]").selectOption("Produtor rural");
-    await publicForm.locator("[name=experience]").selectOption("Nunca pilotei");
+    await publicForm.locator("[name=course]").selectOption("Piloto de drone agrícola");
     await publicForm.locator("[name=consent]").check();
     const waRequest=page.waitForRequest(r=>r.url().startsWith("https://wa.me/"));
     await publicForm.getByRole("button",{name:"Registrar e abrir WhatsApp"}).click();
@@ -316,7 +319,7 @@ create table mba_training_enrollments(id uuid primary key default gen_random_uui
     server.close();
   }
 } finally {
-  await Promise.allSettled([a.end(), b.end()]);
+  if(pgLite)await pgLite.close();else await Promise.allSettled([a.end(), b.end()]);
   if (started) ctl("-m", "fast", "-w", "stop");
   rmSync(dir, { recursive: true, force: true });
 }

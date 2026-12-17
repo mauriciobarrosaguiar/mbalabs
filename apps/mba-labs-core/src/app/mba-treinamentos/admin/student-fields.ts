@@ -15,5 +15,23 @@ export function parsePrice(input:string):number|null {
  const cents=Number(whole)*100+Number(decimal.padEnd(2,"0"));
  return Number.isSafeInteger(cents)&&cents<=100000000?cents:null;
 }
-export type StudentDetails={id:string;ra?:number;rg?:string|null;full_name:string;email:string|null;phone:string|null;cpf?:string|null;birth_date?:string|null;nationality?:string|null;civil_status?:string|null;profession?:string|null;postal_code?:string|null;street?:string|null;address_number?:string|null;complement?:string|null;district?:string|null;municipality?:string|null;state?:string|null};
+export type StudentDetails={id:string;payer_name?:string|null;payer_document?:string|null;payer_contact?:string|null;ra?:number;rg?:string|null;full_name:string;email:string|null;phone:string|null;cpf?:string|null;birth_date?:string|null;nationality?:string|null;civil_status?:string|null;profession?:string|null;postal_code?:string|null;street?:string|null;address_number?:string|null;complement?:string|null;district?:string|null;municipality?:string|null;state?:string|null};
 export function contractIdentityComplete(s:StudentDetails){return Boolean(s.full_name&&s.cpf&&s.birth_date&&s.street&&s.address_number&&s.district&&s.municipality&&s.state&&s.postal_code);}
+
+export function normalizeCnpj(input:string):string|null{
+ if(!/^[0-9.\-/\s]+$/.test(input))return null;
+ const digits=input.replace(/\D/g,"");
+ if(!/^\d{14}$/.test(digits)||/^(\d)\1{13}$/.test(digits))return null;
+ const calc=(weights:number[])=>{const rem=weights.reduce((sum,w,i)=>sum+w*Number(digits[i]),0)%11;return rem<2?0:11-rem};
+ return calc([5,4,3,2,9,8,7,6,5,4,3,2])===Number(digits[12])&&calc([6,5,4,3,2,9,8,7,6,5,4,3,2])===Number(digits[13])?digits:null;
+}
+export function maskCpf(value:string){
+ const d=value.replace(/\D/g,"").slice(0,11);
+ return d.replace(/^(\d{3})(\d)/,"$1.$2").replace(/^(\d{3}\.\d{3})(\d)/,"$1.$2").replace(/(\.\d{3})(\d)/,"$1-$2");
+}
+export function maskCpfCnpj(value:string){
+ const d=value.replace(/\D/g,"").slice(0,14);
+ if(d.length<=11)return maskCpf(d);
+ return d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{3})(\d)/,"$1.$2").replace(/(\.\d{3})(\d)/,"$1/$2").replace(/(\/\d{4})(\d)/,"$1-$2");
+}
+export function maskCep(value:string){return value.replace(/\D/g,"").slice(0,8).replace(/^(\d{5})(\d)/,"$1-$2")}

@@ -1,5 +1,5 @@
 import { PAYMENTS, parsePrice } from "./student-fields";
-export type PaymentData={agreed_price_cents:number|null;entry_cents:number;entry_method:string|null;entry_due_on:string|null;payment_method:string|null;payment_installments:number|null;payment_due_on:string|null;payment_terms:string|null;payment_plan_version:number};
+export type PaymentData={original_price_cents?:number|null;agreed_price_cents:number|null;entry_cents:number;entry_method:string|null;entry_due_on:string|null;payment_method:string|null;payment_installments:number|null;payment_due_on:string|null;payment_terms:string|null;payment_plan_version:number};
 export const money=(cents:number)=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
 export const priceInput=(cents:number|null|undefined)=>cents==null?"":(cents/100).toFixed(2).replace(".",",");
 export const paymentLabel=(method:string|null)=>PAYMENTS.find(([v])=>v===method)?.[1]??"Não informado";
@@ -37,3 +37,5 @@ export function parsePayment(form:FormData){
  if(entryDue&&due&&due<entryDue)throw new Error("Data inválida");
  return {p_price:price,p_entry:entry,p_entry_method:entryMethod,p_entry_due:entryDue,p_method:method,p_installments:installments,p_due:due,p_terms:terms};
 }
+
+export function parseOriginal(form:FormData,price:number){const raw=String(form.get("original_price")??"").trim();if(!raw)return null;const original=parsePrice(raw);if(original===null||original<price)throw Error("Valor original não pode ser inferior ao negociado.");return original;}

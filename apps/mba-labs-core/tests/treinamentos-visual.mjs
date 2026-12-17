@@ -155,7 +155,7 @@ const child = spawn(
 );
 let browser;
 try {
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch(process.env.MBA_CHROMIUM_PATH?{executablePath:process.env.MBA_CHROMIUM_PATH,args:["--no-sandbox"]}:{channel:"chrome"});
   for (let i = 0; i < 40; i++) {
     try {
       await fetch(base + "/mba-treinamentos/brand-v2/favicon.png");
@@ -239,7 +239,20 @@ try {
       await page.goto(panel+"?tab=inicio");
       assert.equal(await page.locator("[data-admin-workspace] h1").innerText(),tabs[target]);
     }
-    console.log("THEME OK menus e perfis");
+    role="admin";sales=true;
+    await page.setViewportSize({width:360,height:850});
+    await page.goto(panel+"?tab=contratos&model=1");
+    await page.getByLabel("Inserir campo automático").selectOption("aluno");
+    const body=page.getByLabel("Texto do modelo");
+    const before=await body.inputValue();
+    await body.focus();
+    await body.press("End");
+    await page.getByRole("button",{name:"Inserir campo",exact:true}).click();
+    const after=await body.inputValue();
+    assert.equal(after.length,before.length+"{{aluno}}".length);
+    await page.getByText("Prévia do texto (campos automáticos)",{exact:true}).click();
+    assert.ok(await page.getByText("[Aluno]",{exact:false}).first().isVisible());
+    console.log("THEME OK menus, perfis e editor do modelo de contrato");
   }else if(process.env.MBA_TEST_QUOTE_ONLY==="1"){
     await page.goto(panel+"?tab=corporativo");
     const input=page.getByLabel("Deslocamento (R$)",{exact:true});

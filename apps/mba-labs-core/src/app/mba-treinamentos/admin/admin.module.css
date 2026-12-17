@@ -318,3 +318,6 @@
 .panel .workspace[data-tab="site"] .mediaStats>div{background:var(--bg);border-color:var(--line);border-radius:15px}
 .panel .workspace[data-tab="site"] .mediaThumb{border-radius:12px}
 .panel .workspace .record>a:not(.download){font-weight:650}
+
+.contractText{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;font-size:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.panel .workspace textarea[rows]{height:auto;min-height:160px;resize:vertical}

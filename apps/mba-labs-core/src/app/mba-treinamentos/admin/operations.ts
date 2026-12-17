@@ -3,8 +3,8 @@ export const stages = {
   contato: "Em contato",
   negociacao: "Em negociação",
   aguardando: "Aguardando pagamento",
-  convertido: "Matriculado",
-  perdido: "Perdido",
+  convertido: "Convertido em aluno",
+  perdido: "Não convertido",
 };
 export function mask(value: string) {
   const digits = value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -96,8 +96,8 @@ export function ledger(
           ? "Quitado"
           : late
             ? "Inadimplente"
-            : paid > deposit
-              ? "Pagamento parcial"
+            : paid > 0
+              ? "Parcialmente pago"
               : seat !== "pendente"
                 ? "Vaga reservada"
                 : "Aguardando pré-matrícula";

@@ -1,3 +1,4 @@
+import {archiveReceiptProof} from "./receipt-document-actions";
 import Link from "next/link";
 import {MessageCircle,Plus,ChevronRight,Phone,Clock,Users,UserRoundPlus,CalendarClock,CalendarCheck,DollarSign,GraduationCap,Search,SlidersHorizontal} from "lucide-react";
 import AdminModal,{Submit} from "./AdminModal";
@@ -75,7 +76,7 @@ export default async function Operations({
   today: string;
   stage?: string;
   q?: string;
-  filters?: {course?:string;sessionFilter?:string;agent?:string;source?:string;priority?:string};
+  filters?: {student?:string;course?:string;sessionFilter?:string;agent?:string;source?:string;priority?:string};
 }) {
   const { db, userId, owner, admin, crm, finance, all } = await requireOperator();
   const feedback =
@@ -277,14 +278,14 @@ export default async function Operations({
                 <div className={s.leadInfo}><strong>{l.name}</strong><p>{l.phone} · {l.city}/{l.uf}</p><p>{l.email??"Sem e-mail"}</p></div>
                 <Action op="convert" id={l.id} returnQuery={returnQuery}>
                   <h3>Dados da matrícula</h3>
-                  {admin&&students.data.some(v=>phoneBR(v.phone??"")===l.phone)&&<label>Confirme o cadastro pelo RA<select required name="student" defaultValue=""><option value="">Selecione o aluno existente</option>{students.data.filter(v=>phoneBR(v.phone??"")===l.phone).map(v=><option key={v.id} value={v.id}>{v.full_name} · RA {v.ra}</option>)}</select></label>}
+                  {admin&&students.data.some(v=>phoneBR(v.phone??"")===l.phone)&&<label>Confirme o cadastro pelo RA<select required name="student" defaultValue=""><option value="">Selecione o cadastro</option><option value="new">Outra pessoa (telefone compartilhado)</option>{students.data.filter(v=>phoneBR(v.phone??"")===l.phone).map(v=><option key={v.id} value={v.id}>{v.full_name} · RA {v.ra}</option>)}</select></label>}
                   <Terms sessions={openClasses.filter(c=>c.available>0)} session={openClasses.some(c=>c.id===l.session_id&&c.available>0)?l.session_id:undefined} today={today} offer={l.offer}/>
                   <p className={s.full}>A matrícula não confirma pagamento nem reserva automática de vaga. Os recebimentos são registrados no financeiro.</p>
                   {openClasses.some(c=>c.available>0)?<Submit>Confirmar matrícula</Submit>:<p role="alert">Nenhuma turma disponível.</p>}
                 </Action>
               </AdminModal>
             </>}
-            {l.enrollment_id&&admin&&<Link href={"?tab=contratos&editar="+l.enrollment_id} className={s.crmPrimary}>Acessar contrato</Link>}
+            {l.enrollment_id&&admin&&<Link href={"?tab=contratos&gerar="+l.enrollment_id} className={s.crmPrimary}>Acessar contrato</Link>}
             <div className={s.leadHistory}><h3>Histórico</h3>{history.data.filter(e=>e.target===l.id).map((e,i)=><p key={i}><Clock size={13}/> {date(e.at_time)} · {e.action==="site_interest"?"Site":responsible(e.actor)} · {e.detail.stage?(stages[e.detail.stage as keyof typeof stages]??e.detail.stage):e.action} {e.detail.notes??""} {e.action==="site_interest"?e.detail.course:""}</p>)}</div>
           </AdminModal></div>
         </article>;
@@ -292,15 +293,16 @@ export default async function Operations({
     </section>;
   }
   if (tab === "caixa" && finance) {
-    const [en, st, rc] = await Promise.all([
+    const [en, st, rc,proofs] = await Promise.all([
       db
         .from("mba_training_enrollments")
         .select(
-          "id,rm,session_id,student_id,seat,agreed_price_cents,entry_cents,entry_due_on,payment_due_on,payment_method,payment_installments,payment_plan_version",
+          "id,rm,session_id,student_id,seat,original_price_cents,agreed_price_cents,entry_cents,entry_due_on,payment_due_on,payment_method,payment_installments,payment_plan_version",
         )
         .order("rm", { ascending: false }),
       db.from("mba_training_students").select("id,full_name"),
       db.from("mba_training_receipts").select("*").order("paid_on"),
+      db.from("mba_training_receipt_documents").select("receipt_id").limit(1000),
     ]);
     if (
       en.error ||
@@ -312,8 +314,8 @@ export default async function Operations({
     return (
       <section className={s.card}>
         {feedback}
-        <h2>Recebimentos por matrícula</h2>
-        {en.data.map((e) => {
+        <h2>Recebimentos por matrícula</h2>{status==="comprovante-ok"&&<p role="status">Comprovante arquivado.</p>}{status==="comprovante-erro"&&<p role="alert">Não foi possível arquivar o comprovante. Confira o arquivo (PDF ou fotos, até 4 MB).</p>}
+        {en.data.filter(e=>!filters.student||e.student_id===filters.student).map((e) => {
           const rows = rc.data.filter(
             (r) => r.enrollment_id === e.id,
           ) as Receipt[];
@@ -352,7 +354,7 @@ export default async function Operations({
                         : "Vaga reservada"}
                   </strong>
                   <span>
-                    Contratado {money(e.agreed_price_cents)}{" "}
+                    Contratado {money(e.agreed_price_cents)}{" "}{e.original_price_cents!=null&&<>· Original {money(e.original_price_cents)} · Desconto {money(e.original_price_cents-e.agreed_price_cents)}{" "}</>}
                     {info.review ? (
                       " · Saldo a conferir"
                     ) : (
@@ -401,6 +403,7 @@ export default async function Operations({
                           Baixar recibo PDF
                         </a>
                       )}
+                      {proofs.data?.some(p=>p.receipt_id===r.id)?<a href={"/mba-treinamentos/admin/recibo/"+r.id+"/comprovante"} target="_blank" rel="noreferrer">Visualizar comprovante de pagamento</a>:!proofs.error&&<form action={archiveReceiptProof} className={s.form}><input type="hidden" name="receipt" value={r.id}/><label className={s.full}>Comprovante (PDF ou fotos JPG/PNG)<input type="file" name="proof" accept="application/pdf,image/jpeg,image/png" multiple required/></label><button>Arquivar comprovante</button></form>}
                       <p>
                         Bruto {money(r.gross)} · Taxas{" "}
                         {money(r.actual_fee ?? r.fee)} · Diferença{" "}

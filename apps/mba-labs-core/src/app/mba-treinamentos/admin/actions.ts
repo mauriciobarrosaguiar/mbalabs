@@ -4,8 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTrainingAdmin } from "./access";
 
-import { CIVIL, UFS, normalizeCpf } from "./student-fields";
-import { parsePayment } from "./payment-plan";
+import { CIVIL, UFS, normalizeCpf, normalizeCnpj } from "./student-fields";
+import { parsePayment, parseOriginal } from "./payment-plan";
 import { PDFDocument } from "pdf-lib";
 import { signedBucket, signedPath } from "./contract-storage";
 import { getCanvaTemplate, validateCanvaPdf, templateBucket, templatePath } from "./canva-template";
@@ -51,13 +51,22 @@ function studentData(form:FormData) {
   const civil=field(form,"civil_status",20,true),state=field(form,"state",2,true).toUpperCase();
   if(civil&&!CIVIL.some(([v])=>v===civil))throw new Error("invalid");
   if(state&&!UFS.some(v=>v===state))throw new Error("invalid");
-  return {full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
+  const payer_name=field(form,"payer_name",180,true),payer_raw=field(form,"payer_document",25,true),payer_contact=field(form,"payer_contact",400,true),payer_document=payer_raw?normalizeCpf(payer_raw)||normalizeCnpj(payer_raw):null;
+  if((payer_name||payer_raw||payer_contact)&&(!payer_name||!payer_document||!payer_contact))throw Error("Contratante incompleto");
+  return {payer_name:payer_name||null,payer_document,payer_contact:payer_contact||null,full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
 }
 export async function createStudent(form:FormData) {
  const {db,userId}=await requireTrainingAdmin();
- let id:string|null=null;
- try{const {data,error}=await db.from("mba_training_students").insert({...studentData(form),created_by:userId}).select("id").single();
- if(error||!data)throw new Error("invalid");id=data.id;}catch{redirect(panel+"?tab=alunos&status=erro");}
+ let id:string|null=null,duplicate=false;
+ try{
+ const student=studentData(form),sameName=student.full_name.replace(/[%_\\]/g,m=>"\\"+m);
+ const {data:matches,error:lookupError}=await db.from("mba_training_students").select("id,cpf,phone,email").ilike("full_name",sameName);
+ if(lookupError)throw lookupError;
+ const phone=(v:string|null)=>v?.replace(/\D/g,"").replace(/^55(?=\d{10,11}$)/,"")??"";
+ duplicate=Boolean(matches?.some(s=>(student.cpf&&student.cpf===s.cpf)||(phone(student.phone)&&phone(student.phone)===phone(s.phone))||(student.email&&student.email.toLowerCase()===s.email?.toLowerCase())));
+ if(!duplicate){const {data,error}=await db.from("mba_training_students").insert({...student,created_by:userId}).select("id").single();if(error||!data)throw new Error("invalid");id=data.id;}
+ }catch{redirect(panel+"?tab=alunos&status=erro");}
+ if(duplicate)redirect(panel+"?tab=alunos&status=aluno-duplicado");
  revalidatePath(panel);
  redirect(panel+"?tab=matriculas&status=aluno&student="+encodeURIComponent(id!));
 }
@@ -71,10 +80,10 @@ async function finishPayment(form:FormData,isNew:boolean){
  const {db,userId,owner}=await requireTrainingAdmin();
  let id:string|null=null;
  try{
-   const payment=parsePayment(form);
+   const payment=parsePayment(form);const p_original=parseOriginal(form,payment.p_price);
    const result=isNew
-     ? await db.rpc("mba_training_command",{op:"enroll",target_id:uuid(form,"student"),request_id:uuid(form,"request"),actor_id:userId,owner_id:owner,d:{session:uuid(form,"session"),...payment}})
-     : await db.rpc("mba_training_save_payment",{p_enrollment:uuid(form,"enrollment"),...payment,p_actor:userId});
+     ? await db.rpc("mba_training_command",{op:"enroll",target_id:uuid(form,"student"),request_id:uuid(form,"request"),actor_id:userId,owner_id:owner,d:{session:uuid(form,"session"),...payment,p_original}})
+     : await db.rpc("mba_training_save_payment_details",{p_enrollment:uuid(form,"enrollment"),...payment,p_actor:userId,p_original});
    if(result.error||typeof result.data!=="string")throw new Error("invalid");
    id=result.data;
  }catch{const existing=String(form.get("enrollment")??"");if(!isNew&&/^[0-9a-f-]{36}$/i.test(existing))redirect(panel+"?tab=contratos&status=pagamento-erro&editar="+encodeURIComponent(existing));redirect(panel+"?tab=matriculas&status=pagamento-erro");}

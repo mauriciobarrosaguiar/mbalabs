@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireOperator } from "./access";
-import { parsePayment } from "./payment-plan";
+import { parsePayment,parseOriginal } from "./payment-plan";
 import { parsePrice, UFS } from "./student-fields";
 import { phoneBR } from "./operations";
 export async function executeOperation(form: FormData) {
@@ -106,12 +106,13 @@ export async function executeOperation(form: FormData) {
           d.edit={name,phone,city,uf,course,email:email||null,source,session:get("edit_session")||null,...(admin&&get("edit_agent")?{agent:get("edit_agent")}:{})};
         }
       }
-      else
+      else {
+        const payment=parsePayment(form);
         d = {
-          ...parsePayment(form),
+          ...payment,p_original:parseOriginal(form,payment.p_price),
           student: admin ? get("student") || null : null,
           session: get("session"),
-        };
+        };}
     } else if (op === "pay") {
       const amount = cents("amount");
       d = {

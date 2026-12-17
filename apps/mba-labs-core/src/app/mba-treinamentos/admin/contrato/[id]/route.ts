@@ -15,6 +15,9 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
   const {db}=await requireTrainingAdmin();
   const {id}=await params;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return fail("Matrícula inválida.",400);
+  const versioned=await db.from("mba_training_contracts").select("id").eq("enrollment_id",id).limit(1);
+  if(versioned.error)return fail("Consulta indisponível.",503);
+  if(versioned.data?.length)return fail("Acesse a versão preservada no módulo Contratos.",409);
   const {data:e,error:ee}=await db.from("mba_training_enrollments").select("id,rm,student_id,session_id,agreed_price_cents,payment_method,payment_installments,payment_due_on,payment_terms,entry_cents,entry_method,entry_due_on,seat,payment_plan_version").eq("id",id).maybeSingle();
   if(ee)return fail("Consulta indisponível.",503);
   if(!e)return fail("Matrícula não localizada.",404);
@@ -43,10 +46,6 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
     let page=pdf.addPage([w,h]),y=0;
     function header(){
       page.drawImage(logo,{x:margin,y:h-79,width:104,height:53.25});
-      // Retain the original emblem; replace the former descriptor embedded in the JPEG.
-      page.drawRectangle({x:margin,y:h-79+5,width:104,height:11,color:rgb(1,1,1)});
-      const brand="AGRO DRONES";const brandSize=7;
-      page.drawText(brand,{x:margin+(104-bold.widthOfTextAtSize(brand,brandSize))/2,y:h-79+8,size:brandSize,font:bold,color:green});
       const right=(v:string,size:number,strong=false,offset=40)=>{const f=strong?bold:font;page.drawText(v,{x:w-margin-f.widthOfTextAtSize(v,size),y:h-offset,size,font:f,color:green});};
       right("MBA AGRO DRONES",11,true,40);
       right("Maurício Barros de Aguiar",10,false,56);

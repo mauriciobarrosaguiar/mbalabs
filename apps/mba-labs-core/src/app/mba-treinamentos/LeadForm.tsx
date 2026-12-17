@@ -13,7 +13,7 @@ export default function LeadForm(){
   e.preventDefault();if(running.current)return;
   const data=new FormData(e.currentTarget);running.current=true;setPending(true);setError("");
   try{const result=await captureLead(data);if(!result.ok){setError(result.message??"Não foi possível registrar. Tente novamente.");return}
-   const message=["Olá! Tenho interesse no curso da MBA Agro Drones.","Curso: "+data.get("course"),"Nome: "+data.get("name"),"WhatsApp: "+data.get("phone"),"Cidade/UF: "+data.get("city")+"/"+data.get("uf"),"Perfil: "+data.get("profile"),"Experiência: "+data.get("experience"),"Gostaria de consultar a próxima turma e as condições de pagamento."].join("\n");
+   const message=["Olá! Tenho interesse no curso da MBA Agro Drones.","Curso: "+data.get("course"),"Nome: "+data.get("name"),"WhatsApp: "+data.get("phone"),"Cidade/UF: "+data.get("city")+"/"+data.get("uf"),"Gostaria de consultar a próxima turma e as condições de pagamento."].join("\n");
    window.location.assign(contactUrl(message));
   }catch{setError("Não foi possível registrar seu interesse. Verifique a conexão e tente novamente.")}finally{running.current=false;setPending(false)}
  }
@@ -23,8 +23,6 @@ export default function LeadForm(){
  <label>Município<input name="city" autoComplete="address-level2" placeholder="Ex.: Palmas" required minLength={2} maxLength={100}/></label>
  <label>UF<select name="uf" defaultValue="TO" required>{UFS.map(v=><option key={v}>{v}</option>)}</select></label>
  <label>Curso de interesse<select name="course" required defaultValue="Piloto de drone agrícola">{["Piloto de drone agrícola","Piloto de drone agrícola + CAAR","Treinamento corporativo"].map(v=><option key={v}>{v}</option>)}</select></label>
- <label>Qual é seu perfil?<select name="profile" required><option value="">Selecione</option>{["Busco uma nova profissão","Produtor rural","Prestador de serviços","Profissional do agro","Outro"].map(v=><option key={v}>{v}</option>)}</select></label>
- <label>Já pilotou drones?<select name="experience" required><option value="">Selecione</option><option>Nunca pilotei</option><option>Tenho alguma experiência</option><option>Já opero drones</option></select></label>
  <div hidden aria-hidden="true"><input name="website" tabIndex={-1} autoComplete="off"/></div>
  <label style={{display:"flex",alignItems:"flex-start",gap:8}}><input type="checkbox" name="consent" required style={{width:18,minHeight:18,flexShrink:0}}/><small>Estou ciente de que a MBA Agro Drones registrará meus dados para atender este pedido e poderá entrar em contato sobre o curso. Posso solicitar a correção ou exclusão pelo canal de atendimento. Não há reserva de vaga nem cobrança automática.</small></label>
  {error&&<p role="alert">{error}</p>}
