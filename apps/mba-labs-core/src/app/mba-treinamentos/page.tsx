@@ -15,7 +15,7 @@ export const metadata:Metadata={
 };
 const modules=[
  {n:"01",title:"Fundamentos e teoria",hours:"8h",detail:"Legislação, segurança operacional, planejamento, SARPAS e tecnologia de aplicação.",icon:BookOpen},
- {n:"02",title:"Prática técnica",hours:"8h",detail:"Inspeção, rádio controle, baterias, configuração, mapeamento, calibração e manutenção.",icon:Target},
+ {n:"02",title:"Prática técnica",hours:"8h",detail:"Inspeção, rádio controle, baterias, configuração, mapeamento, calibração.",icon:Target},
  {n:"03",title:"Prática operacional / voo",hours:"8h",detail:"Pilotagem supervisionada, comandos manuais e automáticos, missões, aplicação simulada com água e avaliação.",icon:Compass}
 ];
 const audiences=[
