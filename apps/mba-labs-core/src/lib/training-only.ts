@@ -15,3 +15,9 @@ export function trainingRoute(path:string){
  if(["/login","/recuperar-senha","/alterar-senha","/sair","/offline","/manifest.webmanifest","/sw.js","/favicon.ico","/apple-icon","/robots.txt","/sitemap.xml","/politica-de-privacidade","/termos-de-uso","/api/auth/resolve","/api/auth/log","/api/health","/api/cotacoes/backup/supabase"].includes(path))return "allow";
  return path.startsWith("/api/")?"retired-api":"home";
 }
+
+ // Restrict post-login deep links to the administrative workspace.
+export function trainingAdminDestination(value:string|string[]|null|undefined){
+ const next=Array.isArray(value)?value[0]:value;
+ return next&&next.length<=4096&&!/[\r\n]/.test(next)&&(next===TRAINING_ADMIN||next.startsWith(TRAINING_ADMIN+"?"))?next:TRAINING_ADMIN;
+}

@@ -3,11 +3,16 @@ import { getSupabaseServer } from "@/lib/supabase";
 import { isSuperAdminType } from "@/lib/core-data";
 import { createClient } from "@supabase/supabase-js";
 import { redirect } from "next/navigation";
+import {headers} from "next/headers";
+import {trainingAdminDestination} from "@/lib/training-only";
 
 export async function requireOperator() {
   const auth=await getSupabaseServer();
   const {data:{user},error:authError}=await auth.auth.getUser();
-  if(authError||!user)redirect("/login?next=%2Fmba-treinamentos%2Fadmin");
+  if(authError||!user){
+    const target=trainingAdminDestination((await headers()).get("x-mba-current-path"));
+    redirect("/login?next="+encodeURIComponent(target));
+  }
   const owner=process.env.MBA_TRAINING_OWNER_USER_ID?.trim();
   if(!owner)redirect("/mba-treinamentos/admin/acesso?motivo=config");
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;

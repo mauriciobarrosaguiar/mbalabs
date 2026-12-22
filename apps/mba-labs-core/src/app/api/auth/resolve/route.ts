@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import {trainingAdminDestination} from "@/lib/training-only";
 import { getLoginDestination, getSessionProfile, isSuperAdminType, normalizeAppSlug } from "@/lib/core-data";
 
 const DIRECT_APP_PATHS: Array<{ prefix: string; slug: string; adminOnly?: boolean }> = [
@@ -13,7 +14,8 @@ const DIRECT_APP_PATHS: Array<{ prefix: string; slug: string; adminOnly?: boolea
 export async function GET(request: Request) {
   if(request.headers.get("x-mba-training-only")==="1"){
     const {user}=await getSessionProfile();
-    return NextResponse.json({destination:user?"/mba-treinamentos/admin":"/login"},{headers:{"Cache-Control":"no-store"}});
+    const target=trainingAdminDestination(new URL(request.url).searchParams.get("next"));
+    return NextResponse.json({destination:user?target:"/login"},{headers:{"Cache-Control":"no-store"}});
   }
   const url = new URL(request.url);
   const next = sanitizeInternalPath(url.searchParams.get("next") || "/dashboard");

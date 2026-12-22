@@ -11,6 +11,7 @@ import { getPublicElshadayContext } from "@/lib/elshaday";
 import { getElshadayLoginIdentity } from "@/lib/elshaday-login";
 import { createElshadayMemberRegistrationToken } from "@/lib/elshaday-member-registration";
 import { safeNextPath } from "@/lib/form-utils";
+import {trainingAdminDestination} from "@/lib/training-only";
 import { ElshadayAuthView } from "./ElshadayLoginView";
 
 export const dynamic = "force-dynamic";
@@ -41,8 +42,10 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if((await headers()).get("x-mba-training-only")==="1"){
-    const {user}=await getSessionProfile();if(user)redirect("/mba-treinamentos/admin");
-    return <TrainingAuthShell title="Entrar" description="Acesse o painel administrativo de treinamentos."><LoginForm nextPath="/mba-treinamentos/admin"/></TrainingAuthShell>;
+    const params=await searchParams;
+    const target=trainingAdminDestination(params.next);
+    const {user}=await getSessionProfile();if(user)redirect(target);
+    return <TrainingAuthShell title="Entrar" description="Acesse o painel administrativo de treinamentos."><LoginForm nextPath={target}/></TrainingAuthShell>;
   }
   const params = await searchParams;
   const nextPath = safeNextPath(params.next);
