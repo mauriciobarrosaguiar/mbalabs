@@ -113,3 +113,40 @@ test("dados institucionais salvam nova versão ativa sem trocar cláusulas ou do
  assert.deepEqual(inserted.provider,{name:"Empresa Teste",document:"documento teste",address:"Rua Teste, nº SN",contact:"contato teste"});
  assert.equal(active.provider.name,"Pessoa anterior");
 });
+
+test("aluno contratante único, cadastro de terceiros opcional e assinaturas proporcionais",()=>{
+ const students=moduleWith("student-fields.ts",{});
+ const provider={name:"Empresa Teste",document:"",address:"",contact:""};
+ const options={minor:false,contractor:"",contractorDocument:"",contractorContact:""};
+ const pupil={full_name:"Aluno Teste",cpf:"52998224725",phone:"Contato Teste",birth_date:"1990-01-01"};
+ const own=model.contractPartyFields(pupil,provider,options);
+ const single=model.fillContract(model.initialContractBody,own);
+ assert.equal((single.match(/Aluno Teste/g)||[]).length,1);
+ assert.match(single,/^CONTRATANTE E ALUNO: Aluno Teste, CPF /m);
+ assert.doesNotMatch(single,/^ALUNO:|^CONTRATANTE:/m);
+ assert.deepEqual(model.contractSignatureLabels(single),["Contratada","Contratante e aluno"]);
+ const old="CONTRATANTE: Aluno Teste, CPF/CNPJ 529.982.247-25, endereço e contato endereço anterior.\nALUNO: Aluno Teste, CPF 52998224725, endereço endereço anterior, contato contato anterior.\nCláusula personalizada.";
+ const refreshed=model.refreshStandardIdentity(old,own,false);
+ assert.match(refreshed,/CONTRATANTE E ALUNO:/);
+ assert.equal((refreshed.match(/Aluno Teste/g)||[]).length,1);
+ assert.ok(refreshed.endsWith("Cláusula personalizada."));
+ assert.deepEqual(model.contractSignatureLabels(refreshed),["Contratada","Contratante e aluno"]);
+ // Same document with/without formatting is not a third party.
+ const duplicate=model.contractPartyFields({...pupil,payer_name:"Aluno Teste",payer_document:"529.982.247-25",payer_contact:"Outro contato"},provider,options);
+ assert.equal(duplicate.responsavel_distinto,"nao");
+ const other=model.contractPartyFields({...pupil,payer_name:"Empresa pagadora",payer_document:"12345678000199",payer_contact:"Contato da empresa"},provider,options);
+ assert.equal(other.responsavel_distinto,"sim");
+ const separate=model.fillContract(model.initialContractBody,other);
+ assert.match(separate,/^CONTRATANTE: Empresa pagadora,/m);assert.match(separate,/^ALUNO: Aluno Teste,/m);
+ assert.equal(model.contractSignatureLabels(separate).length,3);
+ const changed=model.refreshStandardIdentity(single,other,true);
+ assert.match(changed,/^CONTRATANTE: Empresa pagadora,/m);assert.match(changed,/^ALUNO: Aluno Teste,/m);
+ const restored=model.refreshStandardIdentity(changed,own,false,true);
+ assert.match(restored,/^CONTRATANTE E ALUNO:/m);assert.doesNotMatch(restored,/Empresa pagadora/);
+ const form=new FormData();form.set("payer_mode","self");form.set("payer_name","Antigo responsável");form.set("payer_document","inválido");
+ assert.deepEqual(students.studentPayerData(form,pupil.cpf),{payer_name:null,payer_document:null,payer_contact:null});
+ form.set("payer_mode","other");assert.throws(()=>students.studentPayerData(form,pupil.cpf),/incompleto/);
+ form.set("payer_document","529.982.247-25");assert.deepEqual(students.studentPayerData(form,pupil.cpf),{payer_name:null,payer_document:null,payer_contact:null});
+ const minor=model.contractPartyFields(pupil,provider,{...options,minor:true});
+ assert.equal(minor.responsavel_distinto,"sim");assert.equal(minor.contratante,model.contractBlank);
+});

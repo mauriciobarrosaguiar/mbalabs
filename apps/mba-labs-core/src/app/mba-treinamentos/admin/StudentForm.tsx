@@ -1,8 +1,13 @@
-import { CIVIL,UFS, type StudentDetails } from "./student-fields";
+"use client";
+import {useState} from "react";
+import { CIVIL,UFS, normalizeCpf, type StudentDetails } from "./student-fields";
 import {DocumentInput,CepInput} from "./IdentityInputs";
 import {PhoneInput} from "./OperationFields";
 import styles from "./admin.module.css";
 export default function StudentForm({student,action}:{student?:StudentDetails;action:(data:FormData)=>Promise<void>}){
+ const ownCpf=normalizeCpf(student?.cpf??"");
+ const payerCpf=normalizeCpf(student?.payer_document??"");
+ const [payerMode,setPayerMode]=useState(ownCpf&&payerCpf===ownCpf?"self":student?.payer_name||student?.payer_document||student?.payer_contact?"other":"self");
  return <form action={action} className={styles.form}>
  {student&&<input type="hidden" name="student_id" value={student.id}/>}
  <h3 className={styles.full}>Identificação</h3>
@@ -24,8 +29,9 @@ export default function StudentForm({student,action}:{student?:StudentDetails;ac
  <label>Complemento (opcional)<input name="complement" maxLength={100} defaultValue={student?.complement??""}/></label>
  <label>Bairro<input name="district" maxLength={100} defaultValue={student?.district??""}/></label>
  <label>Município<input name="municipality" maxLength={100} defaultValue={student?.municipality??""}/></label>
- <details className={styles.full}><summary>Contratante ou responsável financeiro diferente do aluno (opcional)</summary><div className={styles.form}><label>Nome ou razão social<input name="payer_name" maxLength={180} defaultValue={student?.payer_name??""}/></label><label>CPF/CNPJ<DocumentInput name="payer_document" value={student?.payer_document??""} company/></label><label className={styles.full}>Endereço e contato<input name="payer_contact" maxLength={400} defaultValue={student?.payer_contact??""}/></label></div></details>
- <p className={styles.full}>É possível salvar um cadastro incompleto e completar depois. CPF, nascimento e endereço serão conferidos antes do contrato. Esses dados não aparecem na consulta pública do certificado.</p>
+ <h3 className={styles.full}>Responsável financeiro</h3>
+ <label className={styles.full}>Quem é o contratante?<select name="payer_mode" value={payerMode} onChange={e=>setPayerMode(e.target.value)}><option value="self">O próprio aluno</option><option value="other">Outra pessoa ou empresa</option></select></label>
+ {payerMode==="other"&&<><label>Nome ou razão social<input name="payer_name" maxLength={180} required defaultValue={student?.payer_name??""}/></label><label>CPF/CNPJ<DocumentInput name="payer_document" value={student?.payer_document??""} company required/></label><label className={styles.full}>Endereço e contato<input name="payer_contact" maxLength={400} required defaultValue={student?.payer_contact??""}/></label></>}
  <button>{student?"Salvar alterações":"Cadastrar aluno"}</button>
  </form>;
 }

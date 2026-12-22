@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTrainingAdmin,requireAcademic } from "./access";
 
-import { CIVIL, UFS, normalizeCpf, normalizeCnpj } from "./student-fields";
+import { CIVIL, UFS, normalizeCpf, studentPayerData } from "./student-fields";
 import { parsePayment, parseOriginal } from "./payment-plan";
 import { PDFDocument } from "pdf-lib";
 import { signedBucket, signedPath } from "./contract-storage";
@@ -51,9 +51,8 @@ function studentData(form:FormData) {
   const civil=field(form,"civil_status",20,true),state=field(form,"state",2,true).toUpperCase();
   if(civil&&!CIVIL.some(([v])=>v===civil))throw new Error("invalid");
   if(state&&!UFS.some(v=>v===state))throw new Error("invalid");
-  const payer_name=field(form,"payer_name",180,true),payer_raw=field(form,"payer_document",25,true),payer_contact=field(form,"payer_contact",400,true),payer_document=payer_raw?normalizeCpf(payer_raw)||normalizeCnpj(payer_raw):null;
-  if((payer_name||payer_raw||payer_contact)&&(!payer_name||!payer_document||!payer_contact))throw Error("Contratante incompleto");
-  return {payer_name:payer_name||null,payer_document,payer_contact:payer_contact||null,full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
+  const payer=studentPayerData(form,cpf);
+  return {...payer,full_name:field(form,"name",150),email:email||null,phone:field(form,"phone",30,true)||null,cpf,rg:field(form,"rg",40,true)||null,birth_date:birth,nationality:field(form,"nationality",60,true)||null,civil_status:civil||null,profession:field(form,"profession",120,true)||null,postal_code:cep||null,street:field(form,"street",180,true)||null,address_number:field(form,"address_number",20,true)||null,complement:field(form,"complement",100,true)||null,district:field(form,"district",100,true)||null,municipality:field(form,"municipality",100,true)||null,state:state||null};
 }
 export async function createStudent(form:FormData) {
  const {db,userId}=await requireTrainingAdmin();

@@ -1,5 +1,5 @@
 import {PDFDocument,StandardFonts,rgb,type PDFFont} from "pdf-lib";
-import {contractNumber,type ContractRecord,type Provider} from "./contract-model";
+import {contractNumber,contractSignatureLabels,type ContractRecord,type Provider} from "./contract-model";
 import {money,monthlyDate,paymentLabel,splitBalance} from "./payment-plan";
 export async function renderContract(c:ContractRecord,t:{logo_base64:string;logo_type:string;provider:Provider},_draft:boolean){
  const pdf=await PDFDocument.create(),logo=t.logo_type==="image/png"?await pdf.embedPng(t.logo_base64):await pdf.embedJpg(t.logo_base64);
@@ -32,7 +32,7 @@ export async function renderContract(c:ContractRecord,t:{logo_base64:string;logo
  for(const paragraph of c.body.split("\n")){const v=paragraph.trim();if(!v){y-=6;continue}block(v,/^\d{1,2}\.\s/.test(v))}
  ensure(124);
  block("Local e data: __________________________________________");
- y-=20;for(const [i,label] of ["Contratada","Contratante / responsável","Aluno (quando distinto)"].entries()){const xx=m+(cw/3)*i,sw=cw/3-12;page.drawLine({start:{x:xx,y},end:{x:xx+sw,y},color:muted,thickness:.7});page.drawText(label,{x:xx,y:y-14,font,size:9,color:muted})}
+ y-=20;const signatureLabels=contractSignatureLabels(c.body);for(const [i,label] of signatureLabels.entries()){const xx=m+(cw/signatureLabels.length)*i,sw=cw/signatureLabels.length-12;page.drawLine({start:{x:xx,y},end:{x:xx+sw,y},color:muted,thickness:.7});page.drawText(label,{x:xx,y:y-14,font,size:9,color:muted})}
  pdf.getPages().forEach((p,i)=>{p.drawLine({start:{x:m,y:44},end:{x:w-m,y:44},color:line,thickness:.7});p.drawText(contractNumber(c.number)+"  |  Modelo v"+c.template_version+"  |  Rev. "+c.revision,{x:m,y:30,font,size:9,color:muted});p.drawText((i+1)+" / "+pdf.getPageCount(),{x:w-m-35,y:30,font,size:9,color:muted})});
  return Buffer.from(await pdf.save());
 }

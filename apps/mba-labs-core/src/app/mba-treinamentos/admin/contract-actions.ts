@@ -109,9 +109,12 @@ export async function createContract(form:FormData){
  const template=await currentTemplate(db,userId),s=mergeLinkedLead(student.data,lead),t=session.data;
  const course=lead?.course??t.title,caar=get(form,"caar",300);
  const minor=isMinor(student.data.birth_date);
- const party=contractPartyFields(s,template.provider,{contractor:get(form,"contractor",180),contractorDocument:get(form,"contractor_document",25),contractorContact:get(form,"contractor_contact",400),minor});
+ const mode=get(form,"payer_mode"),self=mode==="self";
+ if(mode==="other"&&!get(form,"contractor",180))throw Error("Informe o nome do responsável.");
+ if(self&&minor)throw Error("Aluno menor: informe um responsável.");
+ const party=contractPartyFields(s,template.provider,{contractor:self?"":get(form,"contractor",180),contractorDocument:self?"":get(form,"contractor_document",25),contractorContact:self?"":get(form,"contractor_contact",400),minor,self});
  const fields={...party,curso:course,turma:t.title,local:[t.venue,t.city].filter(Boolean).join(" — ")||contractValue(null),datas:t.starts_on.split("-").reverse().join("/")+" a "+t.ends_on.split("-").reverse().join("/"),horas:t.total_hours+" horas",servicos:get(form,"services",1000)||"Conforme oferta e programação informadas ao aluno.",caar:caar||(/\bcaar\b/i.test(course)?contractValue(null):"Conforme a oferta, quando contratado."),observacoes:get(form,"notes",1000)||"Sem condições adicionais."};
- const body=parentDoc?.data?"ADITIVO AO CONTRATO "+contractNumber(parentDoc.data.number)+"\nIdentificação: "+fields.contratante+" e "+fields.contratada+".\n\nCondições alteradas:\n"+fields.observacoes+"\n\nAs demais cláusulas do contrato original permanecem válidas.":fillContract(template.body,fields);
+ const body=parentDoc?.data?"ADITIVO AO CONTRATO "+contractNumber(parentDoc.data.number)+"\nCONTRATADA: "+fields.contratada+".\n"+fields.identificacao_aluno_contratante+"\n\nCondições alteradas:\n"+fields.observacoes+"\n\nAs demais cláusulas do contrato original permanecem válidas.":fillContract(template.body,fields);
  const result=await db.from("mba_training_contracts").insert({enrollment_id:enrollment,parent_id:parent,template_version:template.version,title:parent?"ADITIVO CONTRATUAL":template.title,body,finance,created_by:userId,updated_by:userId}).select("*").single();
  if(result.error?.code==="23505"&&!parent){
   const existing=await db.from("mba_training_contracts").select("id").eq("enrollment_id",enrollment).is("parent_id",null).neq("status","cancelado").maybeSingle();
@@ -168,8 +171,10 @@ export async function contractCommand(form:FormData){
     provider={...provider,document:provider.document?.trim()||candidate.document,address:provider.address?.trim()||candidate.address,contact:provider.contact?.trim()||candidate.contact};
    }
   }
-  const party=contractPartyFields(s,provider,{contractor:"",contractorDocument:"",contractorContact:"",minor});
-  const body=refreshStandardIdentity(c.body,party,Boolean(student.data.payer_name));
+  const self=get(form,"payer_mode")==="self";
+  if(self&&minor)throw Error("Aluno menor: informe um responsável.");
+  const party=contractPartyFields(s,provider,{contractor:"",contractorDocument:"",contractorContact:"",minor,self});
+  const body=refreshStandardIdentity(c.body,party,Boolean(student.data.payer_name),self);
   const patch=await db.from("mba_training_contracts").update({body,finance:finance.data,status:"rascunho",revision:revision+1,updated_by:userId,updated_at:new Date().toISOString()}).eq("id",doc).eq("revision",revision).eq("status",c.status).select("*").maybeSingle();
   check(patch.error);if(!patch.data)throw Error("Documento alterado. Recarregue a página.");
   await generateContractPdf(db,patch.data as ContractRecord,userId);

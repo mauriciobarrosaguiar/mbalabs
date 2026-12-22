@@ -3,7 +3,7 @@ export const contractTitle="CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS";
 export const contractFields={
  "Contratada":"contratada","CPF/CNPJ da contratada":"documento_contratada","Endereço da contratada":"endereco_contratada","Contato da contratada":"contato_contratada",
  "Aluno":"aluno","CPF do aluno":"cpf_aluno","Endereço do aluno":"endereco_aluno","Contato do aluno":"contato_aluno","Data de nascimento":"nascimento_aluno","RG do aluno":"rg_aluno","Nacionalidade":"nacionalidade_aluno","Estado civil":"estado_civil_aluno","Profissão":"profissao_aluno","Qualificação complementar cadastrada":"qualificacao_aluno",
- "Contratante / responsável":"contratante","Documento do contratante":"documento_contratante","Endereço e contato do contratante":"contato_contratante",
+ "Identificação do aluno e contratante (automática)":"identificacao_aluno_contratante","Contratante / responsável":"contratante","Documento do contratante":"documento_contratante","Endereço e contato do contratante":"contato_contratante",
  "Curso":"curso","Turma":"turma","Local":"local","Datas":"datas","Carga horária":"horas","Serviços incluídos":"servicos","Instituição CAAR (se aplicável)":"caar",
  "Condições especiais":"observacoes",
 } as const;
@@ -44,11 +44,13 @@ As partes poderão formalizar o instrumento por assinatura física ou eletrônic
 
 12. DISPOSIÇÕES GERAIS
 Alterações dependem de concordância das partes. Controvérsias serão preferencialmente resolvidas de forma amigável, preservado o foro legalmente competente e todos os direitos legais do consumidor.`;
+const payerLine="CONTRATANTE: {{contratante}}, CPF/CNPJ {{documento_contratante}}, endereço e contato {{contato_contratante}}.";
 const studentLine="ALUNO: {{aluno}}, CPF {{cpf_aluno}}, endereço {{endereco_aluno}}, contato {{contato_aluno}}.";
 const expandedStudentLine=studentLine.replace("{{contato_aluno}}.","{{contato_aluno}}{{qualificacao_aluno}}.");
-export const initialContractBody=previousStandardBody.replace(studentLine,expandedStudentLine);
+const expandedStandardBody=previousStandardBody.replace(studentLine,expandedStudentLine);
+export const initialContractBody=expandedStandardBody.replace(payerLine+"\n"+expandedStudentLine,"{{identificacao_aluno_contratante}}");
 // Upgrade only the exact unmodified standard. Custom models keep administrator edits.
-export const upgradeStandardBody=(body:string)=>body===previousStandardBody?initialContractBody:body;
+export const upgradeStandardBody=(body:string)=>body===previousStandardBody||body===expandedStandardBody?initialContractBody:body;
 export type Provider={name:string;document:string;address:string;contact:string};
 export type FinanceSnapshot=PaymentData & {received:number;deposit_received:number;seat:string};
 export type ContractTemplate={version:number;title:string;body:string;provider:Provider;approved:boolean;created_at:string;logo_type:string};
@@ -56,6 +58,10 @@ export type ContractRecord={id:string;number:number;enrollment_id:string;parent_
 export const statusLabel={rascunho:"Em edição",gerado:"Gerado",aguardando:"Aguardando assinatura",assinado:"Assinado",cancelado:"Cancelado"};
 export const contractNumber=(n:number)=>"MBA-"+String(n).padStart(6,"0");
 export function fillContract(body:string,fields:Record<string,string>){
+ // Existing customized models can still contain the original standard identity lines.
+ if(fields.identificacao_aluno_contratante){
+  for(const line of [expandedStudentLine,studentLine])body=body.replace(payerLine+"\n"+line,"{{identificacao_aluno_contratante}}");
+ }
  return body.replace(/\{\{([a-z_]+)\}\}/g,(_,key:string)=>fields[key]??"Não informado");
 }
 export function validTemplate(body:string){
@@ -77,22 +83,29 @@ const civilLabels:Record<string,string>={solteiro:"Solteiro(a)",casado:"Casado(a
 export function mergeLinkedLead(student:Record<string,unknown>,lead?:Record<string,unknown>|null){
  return {...student,email:value(student.email)||value(lead?.email),phone:value(student.phone)||value(lead?.phone),municipality:value(student.municipality)||value(lead?.city),state:value(student.state)||value(lead?.uf)};
 }
-export function contractPartyFields(s:Record<string,unknown>,p:Provider,options:{contractor:string;contractorDocument:string;contractorContact:string;minor:boolean}){
+function sameCpf(a:unknown,b:unknown){
+ const x=value(a).replace(/\D/g,""),y=value(b).replace(/\D/g,"");
+ return x.length===11&&x===y;
+}
+export function contractPartyFields(s:Record<string,unknown>,p:Provider,options:{contractor:string;contractorDocument:string;contractorContact:string;minor:boolean;self?:boolean}){
  const a=contractAddress(s),contact=[s.email,s.phone].filter(Boolean).join(" / ");
  const birth=/^\d{4}-\d{2}-\d{2}$/.test(value(s.birth_date))?value(s.birth_date).split("-").reverse().join("/"):"";
  const rg=value(s.rg),nationality=value(s.nationality),civil=civilLabels[value(s.civil_status)]??value(s.civil_status),profession=value(s.profession);
  const additional=[birth&&"nascimento "+birth,rg&&"RG "+rg,nationality&&"nacionalidade "+nationality,civil&&"estado civil "+civil,profession&&"profissão "+profession].filter(Boolean);
  const override=Boolean(options.contractor||options.contractorDocument||options.contractorContact);
- const name=override?options.contractor:s.payer_name,doc=override?options.contractorDocument:s.payer_document,details=override?options.contractorContact:s.payer_contact;
- const distinct=override||Boolean(name||doc||details)||options.minor;
- return {contratada:contractValue(p.name),documento_contratada:contractValue(p.document),endereco_contratada:contractValue(p.address),contato_contratada:contractValue(p.contact),
+ const name=options.self?"":override?options.contractor:s.payer_name,doc=options.self?"":override?options.contractorDocument:s.payer_document,details=options.self?"":override?options.contractorContact:s.payer_contact;
+ const sameDocument=sameCpf(doc,s.cpf);
+ const distinct=options.minor||!options.self&&!sameDocument&&Boolean(name||doc||details);
+ const fields={contratada:contractValue(p.name),documento_contratada:contractValue(p.document),endereco_contratada:contractValue(p.address),contato_contratada:contractValue(p.contact),
   aluno:contractValue(s.full_name),nascimento_aluno:contractValue(birth),rg_aluno:contractValue(rg),nacionalidade_aluno:contractValue(nationality),estado_civil_aluno:contractValue(civil),profissao_aluno:contractValue(profession),qualificacao_aluno:additional.length?", "+additional.join(", "):"",cpf_aluno:contractValue(s.cpf),endereco_aluno:a,contato_aluno:contractValue(contact),
-  contratante:contractValue(distinct?name:s.full_name),documento_contratante:contractValue(distinct?doc:s.cpf),contato_contratante:distinct?contractValue(details):[a,contact].filter(Boolean).join(" / ")};
+  contratante:contractValue(distinct?sameDocument?null:name:s.full_name),documento_contratante:contractValue(distinct?sameDocument?null:doc:s.cpf),contato_contratante:distinct?contractValue(sameDocument?null:details):[a,contact].filter(Boolean).join(" / ")};
+ const pupil=fillContract(expandedStudentLine,fields);
+ return {...fields,responsavel_distinto:distinct?"sim":"nao",identificacao_aluno_contratante:distinct?fillContract(payerLine,fields)+"\n"+pupil:pupil.replace(/^ALUNO:/,"CONTRATANTE E ALUNO:")};
 }
 
 // Explicit refresh of standard identification lines only. Keep non-identity clauses,
 // manual data absent from the registry, and any independently identified payer.
-export function refreshStandardIdentity(body:string,fields:ReturnType<typeof contractPartyFields>,hasSeparatePayer:boolean){
+export function refreshStandardIdentity(body:string,fields:ReturnType<typeof contractPartyFields>,hasSeparatePayer:boolean,forceSelf=false){
  const lines=body.split("\n");
  const providerIndex=lines.findIndex(l=>l.startsWith("CONTRATADA: "+fields.contratada+", CPF/CNPJ "));
  if(providerIndex>=0){
@@ -103,9 +116,9 @@ export function refreshStandardIdentity(body:string,fields:ReturnType<typeof con
    if(fields.contato_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace(", contato "+contractBlank+".",()=>", contato "+fields.contato_contratada+".");
   }
  }
- const studentIndex=lines.findIndex(l=>/^ALUNO: .+, CPF .+, endereço .+, contato .+\.$/.test(l));
+ const studentIndex=lines.findIndex(l=>/^(?:ALUNO|CONTRATANTE E ALUNO): .+, CPF .+, endereço .+, contato .+\.$/.test(l));
  if(studentIndex<0)throw Error("Identificação personalizada: edite o texto do contrato para preservar suas alterações.");
- const match=lines[studentIndex].match(/^ALUNO: (.+?), CPF (.+?), endereço (.+?), contato (.+?)\.$/)!;
+ const match=lines[studentIndex].match(/^(?:ALUNO|CONTRATANTE E ALUNO): (.+?), CPF (.+?), endereço (.+?), contato (.+?)\.$/)!;
  const choose=(next:string,old:string)=>next===contractBlank||next.includes(contractBlank)&&!old.includes(contractBlank)?old:next;
  const previousContact=match[4].split(/, (?:nascimento|RG|nacionalidade|estado civil|profissão) /)[0];
  const previousQualification=match[4].slice(previousContact.length);
@@ -114,17 +127,31 @@ export function refreshStandardIdentity(body:string,fields:ReturnType<typeof con
  for(const [label,field] of [["nascimento","nascimento_aluno"],["RG","rg_aluno"],["nacionalidade","nacionalidade_aluno"],["estado civil","estado_civil_aluno"],["profissão","profissao_aluno"]] as const)if(fields[field]!==contractBlank)extras.set(label,fields[field]);
  const qualifications=[...extras].map(([label,v])=>", "+label+" "+v).join("");
  const actual={...fields,aluno:choose(fields.aluno,match[1]),cpf_aluno:choose(fields.cpf_aluno,match[2]),endereco_aluno:choose(fields.endereco_aluno,match[3]),contato_aluno:choose(fields.contato_aluno,previousContact),qualificacao_aluno:qualifications};
- lines[studentIndex]=fillContract(expandedStudentLine,actual);
+ const studentText=fillContract(expandedStudentLine,actual);
  const payerIndex=lines.findIndex(l=>/^CONTRATANTE: .+, CPF\/CNPJ .+, endereço e contato .+\.$/.test(l));
- if(payerIndex>=0){
-  const payer=lines[payerIndex].match(/^CONTRATANTE: (.+?), CPF\/CNPJ (.+?), endereço e contato (.+?)\.$/)!;
-  if(payer[1]===match[1]||payer[1]===contractBlank||hasSeparatePayer&&payer[1]===fields.contratante){
-   // Never merge the student's identity with a different manually entered payer.
-   if(fields.contratante!==contractBlank){
-    const same=payer[1]===fields.contratante;
-    lines[payerIndex]=fillContract("CONTRATANTE: {{contratante}}, CPF/CNPJ {{documento_contratante}}, endereço e contato {{contato_contratante}}.",{...fields,documento_contratante:same?choose(fields.documento_contratante,payer[2]):fields.documento_contratante,contato_contratante:same?choose(fields.contato_contratante,payer[3]):fields.contato_contratante});
-   }
+ const payer=payerIndex>=0?lines[payerIndex].match(/^CONTRATANTE: (.+?), CPF\/CNPJ (.+?), endereço e contato (.+?)\.$/):null;
+ // Compare the recorded identity, not just a shared name. Old contracts often
+ // used the same name with both documents blank; that is safe to combine only
+ // when the registry also says the student is the contractor.
+ const oldSame=Boolean(payer&&(sameCpf(payer[2],match[2])||payer[1]===match[1]&&(payer[2]===match[2]||payer[2]===contractBlank)));
+ const blankPayer=Boolean(payer&&payer[1]===contractBlank&&payer[2]===contractBlank);
+ const self=fields.responsavel_distinto==="nao";
+ if(self&&(forceSelf||!payer||oldSame||blankPayer)){
+  lines[studentIndex]=studentText.replace(/^ALUNO:/,"CONTRATANTE E ALUNO:");
+  if(payerIndex>=0)lines.splice(payerIndex,1);
+ }else{
+  lines[studentIndex]=studentText;
+  const payerText=fillContract(payerLine,fields);
+  if(!payer)lines.splice(studentIndex,0,payerText);
+  else if(!self&&(oldSame||blankPayer||hasSeparatePayer&&(sameCpf(payer[2],fields.documento_contratante)||payer[1]===fields.contratante))){
+   const same=payer[1]===fields.contratante;
+   lines[payerIndex]=fillContract(payerLine,{...fields,documento_contratante:same?choose(fields.documento_contratante,payer[2]):fields.documento_contratante,contato_contratante:same?choose(fields.contato_contratante,payer[3]):fields.contato_contratante});
   }
  }
  return lines.join("\n");
+}
+
+export function contractSignatureLabels(body:string){
+ const combined=/^CONTRATANTE E ALUNO:/m.test(body)&&!/^CONTRATANTE:/m.test(body)&&!/^ALUNO:/m.test(body);
+ return combined?["Contratada","Contratante e aluno"]:["Contratada","Contratante / responsável","Aluno (quando distinto)"];
 }

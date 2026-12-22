@@ -35,3 +35,20 @@ export function maskCpfCnpj(value:string){
  return d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2}\.\d{3})(\d)/,"$1.$2").replace(/(\.\d{3})(\d)/,"$1/$2").replace(/(\/\d{4})(\d)/,"$1-$2");
 }
 export function maskCep(value:string){return value.replace(/\D/g,"").slice(0,8).replace(/^(\d{5})(\d)/,"$1-$2")}
+
+// The explicit self choice clears any previously stored third-party details.
+export function studentPayerData(form:FormData,studentCpf:string|null){
+ const mode=String(form.get("payer_mode")??"");
+ if(mode!==""&&mode!=="self"&&mode!=="other")throw Error("Responsável inválido");
+ const empty={payer_name:null,payer_document:null,payer_contact:null};
+ if(mode==="self")return empty;
+ const name=String(form.get("payer_name")??"").trim(),raw=String(form.get("payer_document")??"").trim(),contact=String(form.get("payer_contact")??"").trim();
+ if(name.length>180||raw.length>25||contact.length>400)throw Error("Contratante inválido");
+ const document=raw?normalizeCpf(raw)||normalizeCnpj(raw):null;
+ if(studentCpf&&document===studentCpf)return empty; // Same tax identifier is not another person.
+ if(mode==="other"||name||raw||contact){
+  if(!name||!document||!contact)throw Error("Contratante incompleto");
+  return {payer_name:name,payer_document:document,payer_contact:contact};
+ }
+ return empty;
+}
