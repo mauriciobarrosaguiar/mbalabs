@@ -82,3 +82,19 @@ test("atualiza cadastro de contrato emitido, gera revisão e bloqueia assinatura
  await assert.rejects(actions.contractCommand(form),/status=contrato-erro/);
  assert.equal(contract.status,"assinado");assert.equal(generated,1);
 });
+
+test("número ausente usa SN e revisão preenche CPF institucional sem alterar documento existente",()=>{
+ const options={minor:false,contractor:"",contractorDocument:"",contractorContact:""};
+ const p={name:"Empresa Teste",document:"documento teste",address:"Endereço teste",contact:"Contato teste"};
+ const student={full_name:"Aluno Teste",street:"Rua Teste",municipality:"Palmas",state:"TO",postal_code:"77000000"};
+ for(const address_number of [undefined,null,"","   "]){
+  const fields=model.contractPartyFields({...student,address_number},p,options);
+  assert.match(fields.endereco_aluno,/nº SN,/);
+  assert.match(fields.contato_contratante,/nº SN,/);
+  const body=model.fillContract(model.initialContractBody,{...fields,documento_contratada:model.contractBlank}).replaceAll("nº SN,","nº "+model.contractBlank+",");
+  const revised=model.refreshStandardIdentity(body,fields,false);
+  assert.match(revised,/CONTRATADA: Empresa Teste, CPF\/CNPJ documento teste,/);
+  assert.doesNotMatch(revised,/nº __/);
+ }
+ assert.match(model.contractAddress({...student,address_number:"12B"}),/nº 12B,/);
+});
