@@ -137,7 +137,8 @@ export async function contractCommand(form:FormData){
   if(provider.name===knownProviderName&&!provider.document?.trim()){
    const latest=await db.from("mba_training_contract_templates").select("provider").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle();
    check(latest.error);
-   if(latest.data?.provider?.name===provider.name&&latest.data.provider.document?.trim())provider={...provider,document:latest.data.provider.document};
+   const candidate=latest.data?.provider;
+   if(candidate&&candidate.name===provider.name&&candidate.document?.trim())provider={...provider,document:candidate.document};
   }
   const party=contractPartyFields(s,provider,{contractor:"",contractorDocument:"",contractorContact:"",minor});
   const body=refreshStandardIdentity(c.body,party,Boolean(student.data.payer_name));
