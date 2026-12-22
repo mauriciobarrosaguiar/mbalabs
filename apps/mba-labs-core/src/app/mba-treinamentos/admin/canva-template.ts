@@ -64,7 +64,7 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
  const city=c.city.trim();
  put(0,city.toLocaleLowerCase("pt-BR")==="palmas"?"Palmas/TO":city,204,480,257,12);
  put(0,c.aircraft_model||"Não informada",204,500,257,12);
- put(0,c.verification_code,204,519,257,10.5);
+ put(0,(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0")),204,519,257,10.5);
  put(0,cpf(c.student_cpf),204,539,257,12);
  const qr=await doc.embedPng(await QRCode.toDataURL(verificationUrl,{width:600,margin:4,errorCorrectionLevel:"M"}));
  const p=pages[0],sx=p.getWidth()/900,sy=p.getHeight()/637;
@@ -76,7 +76,7 @@ async function renderMatrix24(template:Uint8Array,c:CertificateData,verification
  put(1,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on)+"  |  Carga horária: 24h",52,221,786,11.5);
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
  put(1,pending?"Frequência: pendente | Avaliação: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | "+(avg==null?"Avaliação por checklist":"Média: "+pct(avg))+" | Resultado: Apto",48,558,804,12,true,true);
- put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),48,594,804,10.5,false,true);
+ put(1,"Registro: "+(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0"))+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),48,594,804,10.5,false,true);
  doc.setTitle("MBA AGRO DRONES - Certificado");doc.setAuthor("MBA AGRO DRONES");
  return doc.save();
 }
@@ -148,7 +148,7 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  const city=c.city.trim();
  put(0,city.toLocaleLowerCase("pt-BR")==="palmas"?"Palmas/TO":city,195,439.9,235,12);
  put(0,c.aircraft_model||"Não informada",195,458.1,235,12);
- put(0,c.verification_code,195,475.9,235,10.5);
+ put(0,(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0")),195,475.9,235,10.5);
  put(0,"CPF:",55.5,496,130,12.5);
  put(0,cpf(c.student_cpf),195,496,235,12);
  const qr=await doc.embedPng(await QRCode.toDataURL(verificationUrl,{width:600,margin:4,errorCorrectionLevel:"M"}));
@@ -157,7 +157,7 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
  put(1,"Aluno: "+c.student_name+" | RA: "+num(c.student_ra)+" | RM: "+num(c.enrollment_rm),57,533,728,10.6,true,true);
  put(1,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date)+(pending?" | Resultado: pendente":" | Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg)),57,547,728,10,false,true);
- put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,561,728,9.8,false,true);
+ put(1,"Registro: "+(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0"))+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),57,561,728,9.8,false,true);
 
  const is24=Number(c.theory_hours)===8&&Number(c.practice_hours)===16;
  if(is24||(Number(c.theory_hours)===4&&Number(c.practice_hours)===36)){
@@ -179,7 +179,7 @@ export async function renderCanvaCertificate(template:Uint8Array,c:CertificateDa
   put(1,"CRITÉRIOS DE APROVAÇÃO",52,487,737,12,true,true);
   put(1,"Frequência: 100% | Teoria: 70% ou mais | Prática: 80% ou mais | Segurança operacional obrigatória",52,504,737,10.8,true,true);
   put(1,pending?"Frequência: pendente | Média: pendente | Resultado: pendente":"Frequência: "+pct(c.attendance_snapshot)+" | Média: "+(avg==null?"Avaliação por checklist":pct(avg))+" | Resultado: Apto",52,524,737,11,true,true);
-  put(1,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),52,546,737,9.8,false,true);
+  put(1,"Registro: "+(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0"))+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),52,546,737,9.8,false,true);
  }
  doc.setTitle("MBA AGRO DRONES - Certificado");doc.setAuthor("MBA AGRO DRONES");
  return doc.save();

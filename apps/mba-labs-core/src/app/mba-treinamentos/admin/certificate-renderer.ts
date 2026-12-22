@@ -7,7 +7,7 @@ import {getTrainingLogo} from "./training-logo";
 export type CertificateData={
  student_name:string;student_cpf:string|null;student_birth_date:string|null;student_ra:number|null;enrollment_rm:number|null;
  attendance_snapshot:number|null;theory_snapshot:number|null;practice_snapshot:number|null;safety_snapshot:boolean|null;
- verification_code:string;started_on:string;completed_on:string;city:string;aircraft_model:string|null;issued_at:string|null;
+ certificate_number?:number|null;verification_code:string;started_on:string;completed_on:string;city:string;aircraft_model:string|null;issued_at:string|null;
  theory_hours:number;practice_hours:number;instructor:string;course_title:string;
 };
 export function certificateUrl(code:string){
@@ -58,7 +58,7 @@ export async function renderFixedCertificate(c:CertificateData,pending=false){
  text(front,"Período: "+fmt(c.started_on)+" a "+fmt(c.completed_on),56,565,488,15,b);
  text(front,"Município: "+c.city,56,590,488,15);
  text(front,"Aeronave: "+(c.aircraft_model||"Não informada"),56,614,488,15);
- text(front,"Registro: "+c.verification_code,56,639,488,13,b);
+ text(front,"Registro: "+(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0")),56,639,488,13,b);
  line(front,62,700,450,green);
  text(front,c.instructor,62,704,450,16,b,green,"center");
  text(front,"Instrutor de Drones Agrícolas",62,727,450,12,f,green,"center");
@@ -81,6 +81,6 @@ export async function renderFixedCertificate(c:CertificateData,pending=false){
  const avg=c.theory_snapshot==null||c.practice_snapshot==null?null:Math.round((Number(c.theory_snapshot)+Number(c.practice_snapshot))/2*10)/10;
  text(back,"CPF: "+cpf(c.student_cpf)+" | Nascimento: "+fmt(c.student_birth_date),70,707,983,13,f,green,"center");
  text(back,pending?"Resultado acadêmico e conclusão: consultar QR Code após confirmação pelo instrutor.":"Frequência: "+pct(c.attendance_snapshot)+" | Teoria: "+pct(c.theory_snapshot)+" | Prática: "+pct(c.practice_snapshot)+" | Média: "+pct(avg),70,725,983,13,b,green,"center");
- text(back,"Registro: "+c.verification_code+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),70,742,983,12,f,green,"center");
+ text(back,"Registro: "+(c.certificate_number==null?c.verification_code:String(c.certificate_number).padStart(6,"0"))+(pending?" | Preparado para impressão":" | Emissão: "+fmt(c.issued_at)),70,742,983,12,f,green,"center");
  return doc.save();
 }
