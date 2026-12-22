@@ -133,7 +133,13 @@ export async function contractCommand(form:FormData){
   check(student.error);check(template.error);check(finance.error);
   if(!student.data||!template.data||!finance.data)throw Error("Cadastro indisponível.");
   const s=mergeLinkedLead(student.data,lead),minor=isMinor(student.data.birth_date);
-  const party=contractPartyFields(s,template.data.provider,{contractor:"",contractorDocument:"",contractorContact:"",minor});
+  let provider=template.data.provider;
+  if(provider.name===knownProviderName&&!provider.document?.trim()){
+   const latest=await db.from("mba_training_contract_templates").select("provider").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle();
+   check(latest.error);
+   if(latest.data?.provider?.name===provider.name&&latest.data.provider.document?.trim())provider={...provider,document:latest.data.provider.document};
+  }
+  const party=contractPartyFields(s,provider,{contractor:"",contractorDocument:"",contractorContact:"",minor});
   const body=refreshStandardIdentity(c.body,party,Boolean(student.data.payer_name));
   const patch=await db.from("mba_training_contracts").update({body,finance:finance.data,status:"rascunho",revision:revision+1,updated_by:userId,updated_at:new Date().toISOString()}).eq("id",doc).eq("revision",revision).eq("status",c.status).select("*").maybeSingle();
   check(patch.error);if(!patch.data)throw Error("Documento alterado. Recarregue a página.");
