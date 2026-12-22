@@ -17,14 +17,14 @@ test("um clique com cadastro incompleto ativa o modelo, grava e gera PDF, sem du
    let value,inserted=false;
    const q={select(){return q},eq(){return q},is(){return q},neq(){return q},order(){return q},limit(){return q},
     insert(v){value=v;inserted=true;return q},
-    maybeSingle:async()=>read(),single:async()=>read()};
+    then(resolve){return Promise.resolve(read()).then(resolve)},maybeSingle:async()=>read(),single:async()=>read()};
    function read(){
     if(table==="mba_training_contract_templates"){if(inserted){assert.equal(value.approved,true);assert.equal(value.provider.document,"");template={...value,version:1}}return {data:template,error:null}}
     if(table==="mba_training_contracts"){if(inserted){assert.equal(value.template_version,1);contract={...value,id:doc,revision:1,status:"rascunho",number:1}}return {data:contract,error:null}}
     if(table==="mba_training_enrollments")return {data:{id:enrollment,student_id:student,session_id:doc,seat:"pendente",payment_plan_version:1}}
     if(table==="mba_training_students")return {data:{full_name:"Aluno Teste",phone:"Contato teste",municipality:"Palmas",state:"TO"}};
     if(table==="mba_training_sessions")return {data:{title:"Turma teste",city:"Palmas",total_hours:24,starts_on:"2099-01-01",ends_on:"2099-01-03"}};
-    if(table==="mba_training_leads")return {data:{course:"Piloto de drone agrícola + CAAR"}};
+    if(table==="mba_training_leads")return {data:[{course:"Piloto de drone agrícola + CAAR"}]};
     throw Error("Unexpected table "+table)
    }return q;
   },
@@ -39,4 +39,46 @@ test("um clique com cadastro incompleto ativa o modelo, grava e gera PDF, sem du
  assert.equal(contract.status,"gerado");assert.equal(finalized,1);
  await assert.rejects(actions.createContract(f),/doc=40000000-0000-4000-8000-000000000004/);
  assert.equal(finalized,1);
+});
+
+test("preenche qualificação, usa apenas lead vinculado e conserva dados do aluno e cláusulas editadas",()=>{
+ const provider={name:"Empresa Teste",document:"",address:"",contact:""};
+ const options={minor:false,contractor:"",contractorDocument:"",contractorContact:""};
+ const student=model.mergeLinkedLead({full_name:"Aluno Teste",cpf:"00000000000",birth_date:"1990-02-15",phone:"telefone cadastro",rg:"RG teste",nationality:"Brasileira",civil_status:"casado",profession:"Operador",street:"Rua teste",address_number:"7",municipality:"Palmas",state:"TO",postal_code:"77000000"},{email:"teste@example.invalid",phone:"telefone incorreto",city:"Outra cidade",uf:"SP"});
+ const f=model.contractPartyFields(student,provider,options),body=model.fillContract(model.initialContractBody,{...f});
+ assert.match(body,/nascimento 15\/02\/1990, RG RG teste, nacionalidade Brasileira, estado civil Casado\(a\), profissão Operador/);
+ assert.match(body,/teste@example.invalid \/ telefone cadastro/);assert.doesNotMatch(body,/telefone incorreto|Outra cidade/);
+ const old="1. IDENTIFICAÇÃO DAS PARTES\nCONTRATANTE: Responsável distinto, CPF/CNPJ documento manual, endereço e contato contato manual.\nALUNO: Aluno Teste, CPF ________________, endereço endereço manual, contato contato manual, RG documento antigo.\n\n11. CONDIÇÕES ESPECIAIS\nCláusula digitada pelo administrador.";
+ const revised=model.refreshStandardIdentity(old,f,false);
+ assert.match(revised,/CPF 00000000000/);assert.match(revised,/Rua teste, nº 7/);
+ assert.match(revised,/CONTRATANTE: Responsável distinto, CPF\/CNPJ documento manual, endereço e contato contato manual\./);
+ assert.ok(revised.endsWith("Cláusula digitada pelo administrador."));
+ const noOptional=model.contractPartyFields({full_name:"Aluno Teste"},provider,options);
+ assert.equal(noOptional.qualificacao_aluno,"");
+ assert.match(model.refreshStandardIdentity(old,noOptional,false),/endereço manual, contato contato manual, RG documento antigo/);
+ assert.throws(()=>model.refreshStandardIdentity("Contrato personalizado",f,false),/Identificação personalizada/);
+});
+test("atualiza cadastro de contrato emitido, gera revisão e bloqueia assinatura",async()=>{
+ const doc="40000000-0000-4000-8000-000000000004",enrollment="10000000-0000-4000-8000-000000000001",owner="20000000-0000-4000-8000-000000000002";
+ const finance={agreed_price_cents:329700,received:39700};
+ let contract={id:doc,enrollment_id:enrollment,parent_id:null,template_version:1,status:"gerado",revision:1,body:"ALUNO: Aluno Teste, CPF ________________, endereço ________________, contato ________________.\n\nCondição especial negociada.",finance},generated=0;
+ const db={from(table){let patch;
+  const q={select(){return q},eq(){return q},limit(){return q},update(v){patch=v;return q},single:async()=>read(),maybeSingle:async()=>read(),then(resolve){return Promise.resolve(read()).then(resolve)}};
+  function read(){
+   if(table==="mba_training_contracts"){if(patch){assert.equal(patch.revision,2);contract={...contract,...patch}}return {data:contract}}
+   if(table==="mba_training_enrollments")return {data:{student_id:doc,seat:"reservada"}};
+   if(table==="mba_training_students")return {data:{full_name:"Aluno Teste",cpf:"CPF teste",birth_date:"1990-12-12",phone:"telefone teste"}};
+   if(table==="mba_training_leads")return {data:[]};
+   if(table==="mba_training_contract_templates")return {data:{provider:{name:"Empresa teste",document:"",address:"",contact:""}}};
+   throw Error("Unexpected table "+table)
+  }return q},
+  async rpc(name,args){if(name==="mba_training_contract_finance")return {data:finance};assert.equal(name,"mba_training_contract_finalize");assert.equal(args.p_revision,2);contract.status="gerado";generated++;return {}}
+ };
+ const actions=moduleWith("contract-actions.ts",{"./access":{requireTrainingAdmin:async()=>({db,userId:owner})},"./training-logo":{},"next/navigation":{redirect:url=>{throw Error("REDIRECT "+url)}},"next/cache":{revalidatePath:()=>{}},"./contract-storage":{},"./contract-model":model,"./student-fields":{},"./payment-plan":{},"./contract-pdf":{renderContract:async(c)=>{assert.match(c.body,/CPF teste/);assert.match(c.body,/nascimento 12\/12\/1990/);assert.ok(c.body.endsWith("Condição especial negociada."));return Buffer.from("%PDF-test")}}});
+ const form=new FormData();form.set("doc",doc);form.set("revision","1");form.set("op","atualizar-cadastro");
+ await assert.rejects(actions.contractCommand(form),/status=contrato-cadastro-atualizado/);
+ assert.equal(contract.status,"gerado");assert.equal(generated,1);
+ contract.status="assinado";form.set("revision","2");
+ await assert.rejects(actions.contractCommand(form),/status=contrato-erro/);
+ assert.equal(contract.status,"assinado");assert.equal(generated,1);
 });

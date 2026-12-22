@@ -10,8 +10,8 @@ type Action=(form:FormData)=>Promise<void>;
 const normalized=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim();
 const digits=(s:string)=>s.replace(/\D/g,"");
 const date=(s:string)=>s.slice(0,10).split("-").reverse().join("/");
-export default function StudentDirectory({students,sessions,enrollments,createAction,updateAction,initiallyOpen=false}:{students:StudentDetails[];sessions:Session[];enrollments:Enrollment[];createAction:Action;updateAction:Action;initiallyOpen?:boolean}){
- const [query,setQuery]=useState(""),[session,setSession]=useState(""),[creating,setCreating]=useState(initiallyOpen),[editing,setEditing]=useState<string|null>(null);
+export default function StudentDirectory({students,sessions,enrollments,createAction,updateAction,initiallyOpen=false,initialStudent}:{students:StudentDetails[];sessions:Session[];enrollments:Enrollment[];createAction:Action;updateAction:Action;initiallyOpen?:boolean;initialStudent?:string}){
+ const [query,setQuery]=useState(""),[session,setSession]=useState(""),[creating,setCreating]=useState(initiallyOpen),[editing,setEditing]=useState<string|null>(initialStudent??null);
  const sessionMap=useMemo(()=>new Map(sessions.map(s=>[s.id,s])),[sessions]);
  const studentSessions=useMemo(()=>{const map=new Map<string,Session[]>();for(const e of enrollments){const s=sessionMap.get(e.session_id);if(s){const list=map.get(e.student_id)??[];if(!list.some(v=>v.id===s.id))list.push(s);map.set(e.student_id,list)}}return map},[enrollments,sessionMap]);
  const results=useMemo(()=>students.filter(s=>{const groups=studentSessions.get(s.id)??[];if(session&&!groups.some(g=>g.id===session))return false;const q=normalized(query);if(!q)return true;const cpf=digits(query);const numeric=/^[\d.\-\s]+$/.test(query)&&cpf.length>0;return normalized(s.full_name).includes(q)||(numeric&&(digits(s.cpf??"").includes(cpf)||digits(s.phone??"").includes(cpf)))||groups.some(g=>normalized(g.title+" "+g.city+" "+date(g.starts_on)).includes(q))}),[students,studentSessions,query,session]);
