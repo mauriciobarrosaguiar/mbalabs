@@ -94,8 +94,15 @@ export function contractPartyFields(s:Record<string,unknown>,p:Provider,options:
 // manual data absent from the registry, and any independently identified payer.
 export function refreshStandardIdentity(body:string,fields:ReturnType<typeof contractPartyFields>,hasSeparatePayer:boolean){
  const lines=body.split("\n");
- const providerIndex=lines.findIndex(l=>l.startsWith("CONTRATADA: "+fields.contratada+", CPF/CNPJ "+contractBlank+", endereço "));
- if(providerIndex>=0&&fields.documento_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace("CPF/CNPJ "+contractBlank+", endereço ","CPF/CNPJ "+fields.documento_contratada+", endereço ");
+ const providerIndex=lines.findIndex(l=>l.startsWith("CONTRATADA: "+fields.contratada+", CPF/CNPJ "));
+ if(providerIndex>=0){
+  const doc=lines[providerIndex].slice(("CONTRATADA: "+fields.contratada+", CPF/CNPJ ").length).split(", endereço ")[0];
+  if(doc===contractBlank||doc.replace(/\D/g,"")===fields.documento_contratada.replace(/\D/g,"")){
+   if(fields.documento_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace("CPF/CNPJ "+contractBlank+", endereço ",()=>"CPF/CNPJ "+fields.documento_contratada+", endereço ");
+   if(fields.endereco_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace(", endereço "+contractBlank+", contato ",()=>", endereço "+fields.endereco_contratada+", contato ");
+   if(fields.contato_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace(", contato "+contractBlank+".",()=>", contato "+fields.contato_contratada+".");
+  }
+ }
  const studentIndex=lines.findIndex(l=>/^ALUNO: .+, CPF .+, endereço .+, contato .+\.$/.test(l));
  if(studentIndex<0)throw Error("Identificação personalizada: edite o texto do contrato para preservar suas alterações.");
  const match=lines[studentIndex].match(/^ALUNO: (.+?), CPF (.+?), endereço (.+?), contato (.+?)\.$/)!;

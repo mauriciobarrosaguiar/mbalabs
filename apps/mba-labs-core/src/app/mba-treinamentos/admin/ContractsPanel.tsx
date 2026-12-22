@@ -5,20 +5,20 @@ import {getProvider,getSignedContracts} from "./contract-storage";
 import {contractNumber,statusLabel,contractTitle,initialContractBody,knownProviderName,upgradeStandardBody,type ContractRecord,type ContractTemplate} from "./contract-model";
 import ContractTemplateEditor from "./ContractTemplateEditor";
 import ContractDraftEditor from "./ContractDraftEditor";
-import {contractCommand,createContract,saveTemplate,updateContractPayment} from "./contract-actions";
+import {contractCommand,createContract,saveTemplate,saveInstitution,updateContractPayment} from "./contract-actions";
 import {saveCommercialTerms} from "./actions";
 import {DocumentInput} from "./IdentityInputs";
 import PaymentFields from "./PaymentFields";
 import {planDescription,money,type PaymentData} from "./payment-plan";
 import s from "./admin.module.css";
 type E=PaymentData&{id:string;student_id:string;session_id:string;rm:number;seat:string};
-type Props={db:SupabaseClient;enrollments:E[];students:{id:string;full_name:string}[];sessions:{id:string;title:string}[];today:string;params:{doc?:string;model?:string;gerar?:string;editar?:string;status?:string;reason?:string}};
+type Props={canEditInstitution?:boolean;db:SupabaseClient;enrollments:E[];students:{id:string;full_name:string}[];sessions:{id:string;title:string}[];today:string;params:{doc?:string;model?:string;gerar?:string;editar?:string;status?:string;reason?:string}};
 const format=(v:string)=>new Date(v).toLocaleString("pt-BR",{timeZone:"America/Araguaina"});
 const href=(id:string)=>"/mba-treinamentos/admin/documento/"+id;
 function Command({c,op,children,confirm=false}:{c:ContractRecord;op:string;children:React.ReactNode;confirm?:boolean}){return <form action={contractCommand} className={s.form}><input type="hidden" name="doc" value={c.id}/><input type="hidden" name="revision" value={c.revision}/><input type="hidden" name="op" value={op}/>{confirm&&<label className={s.check+" "+s.full}><input type="checkbox" name="confirm" required/>Confirmo esta operação.</label>}<button>{children}</button></form>}
-export default async function ContractsPanel({db,enrollments,students,sessions,today,params}:Props){
- const [tm,cs,legacy,signed]=await Promise.all([db.from("mba_training_contract_templates").select("version,title,body,provider,approved,created_at,logo_type").order("version",{ascending:false}).limit(100),
- db.from("mba_training_contracts").select("id,number,enrollment_id,parent_id,template_version,status,revision,title,body,finance,created_at,updated_at,generated_at,signed_at,cancelled_at").order("number",{ascending:false}).limit(1000),getProvider(db),getSignedContracts(db)]);
+export default async function ContractsPanel({db,enrollments,students,sessions,today,params,canEditInstitution=false}:Props){
+ const [tm,cs,signed]=await Promise.all([db.from("mba_training_contract_templates").select("version,title,body,provider,approved,created_at,logo_type").order("version",{ascending:false}).limit(100),
+ db.from("mba_training_contracts").select("id,number,enrollment_id,parent_id,template_version,status,revision,title,body,finance,created_at,updated_at,generated_at,signed_at,cancelled_at").order("number",{ascending:false}).limit(1000),getSignedContracts(db)]);
  if(tm.error||cs.error)return <section className={s.card}><p role="alert">Módulo de contratos indisponível. As vias assinadas anteriores permanecem preservadas.</p>{signed.map(id=><a key={id} href={"/mba-treinamentos/admin/contrato/"+id+"/assinado"}>Contrato assinado anterior</a>)}</section>;
  const templates=tm.data as ContractTemplate[],docs=cs.data as ContractRecord[],latest=templates[0],active=templates.find(t=>t.approved),selected=docs.find(c=>c.id===params.doc),editing=enrollments.find(e=>e.id===params.editar);
  const student=(id:string)=>students.find(v=>v.id===id)?.full_name??"Aluno";
@@ -47,10 +47,33 @@ export default async function ContractsPanel({db,enrollments,students,sessions,t
  return <>
  <section className={s.card}><div className={s.directoryHeading}><h2>Modelo padrão</h2><Link href={params.model==="1"?"?tab=contratos":"?tab=contratos&model=1"}>{params.model==="1"?"Fechar":"Editar modelo"}</Link></div><span>{active?"Modelo vigente: v"+active.version:"Modelo padrão disponível. Será ativado ao gerar o primeiro contrato."} {latest&&!latest.approved?" Última versão ainda não aprovada.":""}</span>{message&&<p role="status">{message}</p>}
  {params.model==="1"&&<><p>Edite o modelo para os próximos contratos. Alterações não modificam documentos já gerados.</p><form action={saveTemplate} className={s.form}>
- <label>Nome legal da contratada<input name="provider_name" defaultValue={latest?.provider.name??knownProviderName} maxLength={180}/></label><label>CPF/CNPJ<DocumentInput name="provider_document" value={latest?.provider.document??legacy?.provider_cpf??""} company/></label><label className={s.full}>Endereço<input name="provider_address" defaultValue={latest?.provider.address??legacy?.provider_address??""} maxLength={350}/></label><label>Contato<input name="provider_contact" defaultValue={latest?.provider.contact??legacy?.provider_contact??"https://mbaagrodrones.com.br"} maxLength={200}/></label><div><label>Logomarca oficial</label><img src={trainingBrandLogoPath} width={120} height={72} alt="MBA Agro Drones — marca oficial" style={{objectFit:"contain"}}/><small>Incluída automaticamente nas novas versões do modelo.</small></div>
+ {canEditInstitution&&<Link className={s.full} href="?tab=empresa">Editar dados da empresa e identificação da contratada</Link>}<div><label>Logomarca oficial</label><img src={trainingBrandLogoPath} width={120} height={72} alt="MBA Agro Drones — marca oficial" style={{objectFit:"contain"}}/><small>Incluída automaticamente nas novas versões do modelo.</small></div>
  <ContractTemplateEditor body={upgradeStandardBody(latest?.body??initialContractBody)} title={latest?.title??contractTitle}/><label className={s.check+" "+s.full}><input type="checkbox" name="approve" defaultChecked/>Usar esta versão nos próximos contratos.</label><button>Salvar nova versão</button></form>
  <details><summary>Versões anteriores ({templates.length})</summary>{templates.map(t=><details key={t.version}><summary>v{t.version} · {t.approved?"Aprovada":"Não aprovada"} · {format(t.created_at)}</summary><div className={s.contractText}>{t.body}</div></details>)}</details></>}</section>
  <section className={s.card}><h2>Contratos por matrícula</h2>{editing&&<form action={saveCommercialTerms} className={s.form}><input type="hidden" name="enrollment" value={editing.id}/><strong className={s.full}>{student(editing.student_id)}</strong><PaymentFields initial={editing} today={today}/><button>Salvar condições comerciais</button><Link href="?tab=contratos">Cancelar</Link></form>}
  {[...enrollments].sort((a,b)=>Number(b.id===params.gerar)-Number(a.id===params.gerar)).map(e=>{const records=docs.filter(c=>c.enrollment_id===e.id),hasLegacy=signed.includes(e.id);return <article key={e.id} className={s.record}><strong>{student(e.student_id)}</strong><span>{session(e.session_id)} · RM {String(e.rm).padStart(6,"0")}</span><span>{e.payment_plan_version===1?planDescription(e):"Condições comerciais pendentes"}</span>{records.map(c=><Link key={c.id} href={"?tab=contratos&doc="+c.id}>{contractNumber(c.number)} · {statusLabel[c.status]}{c.parent_id?" · aditivo":""}</Link>)}{hasLegacy&&<a href={"/mba-treinamentos/admin/contrato/"+e.id+"/assinado"}>Baixar via assinada anterior</a>}
  {!hasLegacy&&!records.some(c=>!c.parent_id&&c.status!=="cancelado")&&e.seat!=="cancelada"&&<><form action={createContract} className={s.form}><input type="hidden" name="enrollment" value={e.id}/><details className={s.full}><summary>Condições específicas (opcional)</summary><div className={s.form}><label className={s.full}>Contratante diferente do aluno (opcional)<input name="contractor" maxLength={180}/></label><label>CPF/CNPJ do contratante<DocumentInput name="contractor_document" company/></label><label>Endereço e contato do contratante<input name="contractor_contact" maxLength={400}/></label><label className={s.full}>Instituição CAAR, caso incluído<input name="caar" maxLength={300}/></label><label className={s.full}>Serviços incluídos<textarea name="services" maxLength={1000}/></label><label className={s.full}>Condições especiais<textarea name="notes" maxLength={1000}/></label></div></details><button>Gerar contrato</button></form><Link href={"?tab=contratos&editar="+e.id}>Editar condições comerciais</Link></>}</article>})}{!enrollments.length&&<p>Nenhuma matrícula cadastrada.</p>}</section></>
+}
+
+// Only rendered within the authenticated administrative workspace.
+export async function InstitutionPanel({db,status}:{db:SupabaseClient;status?:string}){
+ const [current,legacy]=await Promise.all([
+  db.from("mba_training_contract_templates").select("provider").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle(),
+  getProvider(db)
+ ]);
+ if(current.error)return <section className={s.card}><p role="alert">Não foi possível carregar os dados da empresa. Tente novamente.</p></section>;
+ const provider=current.data?.provider??{name:knownProviderName,document:legacy?.provider_cpf??"",address:legacy?.provider_address??"",contact:legacy?.provider_contact??"https://mbaagrodrones.com.br"};
+ return <section className={s.card}>
+  <div className={s.directoryHeading}><h2>Identificação da contratada</h2><img src={trainingBrandLogoPath} width={100} height={60} alt="MBA Agro Drones" style={{objectFit:"contain"}}/></div>
+  {status==="empresa-ok"&&<p className={s.success} role="status">Dados salvos com sucesso.</p>}
+  {status==="empresa-erro"&&<p className={s.error} role="alert">Não foi possível salvar. Confira o nome, CPF ou CNPJ e tente novamente.</p>}
+  <form action={saveInstitution} className={s.form}>
+   <label className={s.full}>Nome completo / razão social<input name="provider_name" defaultValue={provider.name??""} required maxLength={180}/></label>
+   <label>CPF ou CNPJ<DocumentInput name="provider_document" value={provider.document??""} required company/></label>
+   <label className={s.full}>Endereço completo<input name="provider_address" defaultValue={provider.address??""} maxLength={350} placeholder="Rua, nº (SN se não houver), bairro, cidade, UF, CEP"/></label>
+   <label className={s.full}>Contato (telefone, e-mail ou site)<input name="provider_contact" defaultValue={provider.contact??""} maxLength={200}/></label>
+   <button>Salvar dados da empresa</button>
+  </form>
+  <p>Os dados serão preenchidos nos próximos contratos. Contratos já emitidos mantêm suas versões anteriores.</p>
+ </section>;
 }

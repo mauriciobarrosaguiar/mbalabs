@@ -16,14 +16,40 @@ const rev=(f:FormData)=>{const n=Number(get(f,"revision"));if(!Number.isInteger(
 const check=(v:unknown)=>{if(v)throw Error("Falha ao salvar. Confira os dados ou recarregue a página.")};
 const safeError=(e:unknown)=>e instanceof Error?e.message:"Não foi possível concluir.";
 const back=(suffix="")=>{revalidatePath("/mba-treinamentos/admin");redirect(base+suffix)};
+async function approvedInstitutionTemplate(db:SupabaseClient){
+ const result=await db.from("mba_training_contract_templates").select("version,title,body,provider,logo_base64,logo_type").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle();
+ check(result.error);return result.data;
+}
+async function defaultInstitutionProvider(db:SupabaseClient){
+ const legacy=await getProvider(db);
+ return {name:knownProviderName,document:legacy?.provider_cpf??"",address:legacy?.provider_address??"",contact:legacy?.provider_contact??"https://mbaagrodrones.com.br"};
+}
+export async function saveInstitution(form:FormData){
+ const {db,userId,owner}=await requireTrainingAdmin();
+ if(userId!==owner)redirect("/mba-treinamentos/admin/acesso?motivo=conta");
+ let status="empresa-ok";
+ try{
+  const name=get(form,"provider_name",180),document=get(form,"provider_document",25),address=get(form,"provider_address",350),contact=get(form,"provider_contact",200);
+  const doc=normalizeCpf(document)||normalizeCnpj(document);
+  if(!name||!doc)throw Error("Nome e CPF/CNPJ válido são necessários.");
+  const active=await approvedInstitutionTemplate(db);
+  const {error}=await db.from("mba_training_contract_templates").insert({
+   title:active?.title??contractTitle,body:upgradeStandardBody(active?.body??initialContractBody),
+   provider:{name,document,address,contact},logo_base64:active?.logo_base64??getTrainingLogo().toString("base64"),logo_type:active?.logo_type??"image/png",approved:true,created_by:userId
+  });check(error);
+ }catch{status="empresa-erro"}
+ revalidatePath("/mba-treinamentos/admin");
+ redirect("/mba-treinamentos/admin?tab=empresa&status="+status);
+}
 export async function saveTemplate(form:FormData){
  const {db,userId}=await requireTrainingAdmin();let status="modelo-ok";
  try{
- const title=get(form,"title",180),body=get(form,"body"),name=get(form,"provider_name",180),document=get(form,"provider_document",25),providerAddress=get(form,"provider_address",350),contact=get(form,"provider_contact",200);
- const doc=normalizeCpf(document)||normalizeCnpj(document);
- if(!title||!body||(document&&!doc)||!validTemplate(body))throw Error("Confira o modelo e os dados institucionais.");
+ const title=get(form,"title",180),body=get(form,"body");
+ if(!title||!body||!validTemplate(body))throw Error("Confira o modelo.");
+ const active=await approvedInstitutionTemplate(db);
+ const provider=active?.provider??await defaultInstitutionProvider(db);
  const logo_base64=getTrainingLogo().toString("base64"),logo_type="image/png";
- const {error}=await db.from("mba_training_contract_templates").insert({title,body,provider:{name,document:doc??"",address:providerAddress,contact},logo_base64,logo_type,approved:form.get("approve")==="on",created_by:userId});check(error);
+ const {error}=await db.from("mba_training_contract_templates").insert({title,body,provider,logo_base64,logo_type,approved:form.get("approve")==="on",created_by:userId});check(error);
  }catch{status="modelo-erro"}back("&status="+status+"&model=1");
 }
 // The first explicit Generate action adopts the existing standard model. This is
@@ -134,11 +160,13 @@ export async function contractCommand(form:FormData){
   if(!student.data||!template.data||!finance.data)throw Error("Cadastro indisponível.");
   const s=mergeLinkedLead(student.data,lead),minor=isMinor(student.data.birth_date);
   let provider=template.data.provider;
-  if(provider.name===knownProviderName&&!provider.document?.trim()){
+  if(!provider.document?.trim()||!provider.address?.trim()||!provider.contact?.trim()){
    const latest=await db.from("mba_training_contract_templates").select("provider").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle();
    check(latest.error);
    const candidate=latest.data?.provider;
-   if(candidate&&candidate.name===provider.name&&candidate.document?.trim())provider={...provider,document:candidate.document};
+   if(candidate&&candidate.name===provider.name&&(!provider.document?.trim()||provider.document.replace(/\D/g,"")===candidate.document?.replace(/\D/g,""))){
+    provider={...provider,document:provider.document?.trim()||candidate.document,address:provider.address?.trim()||candidate.address,contact:provider.contact?.trim()||candidate.contact};
+   }
   }
   const party=contractPartyFields(s,provider,{contractor:"",contractorDocument:"",contractorContact:"",minor});
   const body=refreshStandardIdentity(c.body,party,Boolean(student.data.payer_name));

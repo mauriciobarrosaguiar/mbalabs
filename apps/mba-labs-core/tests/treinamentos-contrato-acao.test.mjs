@@ -63,7 +63,7 @@ test("atualiza cadastro de contrato emitido, gera revisão e bloqueia assinatura
  const finance={agreed_price_cents:329700,received:39700};
  let contract={id:doc,enrollment_id:enrollment,parent_id:null,template_version:1,status:"gerado",revision:1,body:"ALUNO: Aluno Teste, CPF ________________, endereço ________________, contato ________________.\n\nCondição especial negociada.",finance},generated=0;
  const db={from(table){let patch;
-  const q={select(){return q},eq(){return q},limit(){return q},update(v){patch=v;return q},single:async()=>read(),maybeSingle:async()=>read(),then(resolve){return Promise.resolve(read()).then(resolve)}};
+  const q={select(){return q},eq(){return q},order(){return q},limit(){return q},update(v){patch=v;return q},single:async()=>read(),maybeSingle:async()=>read(),then(resolve){return Promise.resolve(read()).then(resolve)}};
   function read(){
    if(table==="mba_training_contracts"){if(patch){assert.equal(patch.revision,2);contract={...contract,...patch}}return {data:contract}}
    if(table==="mba_training_enrollments")return {data:{student_id:doc,seat:"reservada"}};
@@ -97,4 +97,19 @@ test("número ausente usa SN e revisão preenche CPF institucional sem alterar d
   assert.doesNotMatch(revised,/nº __/);
  }
  assert.match(model.contractAddress({...student,address_number:"12B"}),/nº 12B,/);
+});
+
+test("dados institucionais salvam nova versão ativa sem trocar cláusulas ou documentos emitidos",async()=>{
+ const actor="20000000-0000-4000-8000-000000000002";
+ let inserted=null;
+ const active={title:"Modelo atual",body:"Cláusula personalizada",provider:{name:"Pessoa anterior",document:"",address:"",contact:""},logo_base64:"logo-antiga",logo_type:"image/png"};
+ const db={from(table){assert.equal(table,"mba_training_contract_templates");
+  const q={select(){return q},eq(){return q},order(){return q},limit(){return q},maybeSingle:async()=>({data:active}),insert(v){inserted=v;return Promise.resolve({error:null})}};return q;
+ }};
+ const actions=moduleWith("contract-actions.ts",{"./access":{requireTrainingAdmin:async()=>({db,userId:actor,owner:actor})},"./training-logo":{},"next/navigation":{redirect:url=>{throw Error("REDIRECT "+url)}},"next/cache":{revalidatePath:()=>{}},"./contract-storage":{},"./contract-model":model,"./student-fields":{normalizeCpf:()=>null,normalizeCnpj:()=> "documento teste"},"./payment-plan":{},"./contract-pdf":{}});
+ const form=new FormData();form.set("provider_name","Empresa Teste");form.set("provider_document","documento teste");form.set("provider_address","Rua Teste, nº SN");form.set("provider_contact","contato teste");
+ await assert.rejects(actions.saveInstitution(form),/tab=empresa&status=empresa-ok/);
+ assert.equal(inserted.approved,true);assert.equal(inserted.body,active.body);assert.equal(inserted.title,active.title);assert.equal(inserted.logo_base64,active.logo_base64);
+ assert.deepEqual(inserted.provider,{name:"Empresa Teste",document:"documento teste",address:"Rua Teste, nº SN",contact:"contato teste"});
+ assert.equal(active.provider.name,"Pessoa anterior");
 });
