@@ -70,7 +70,7 @@ export const contractBlank="________________";
 export const knownProviderName="Maurício Barros de Aguiar — MBA Agro Drones";
 export function contractValue(value:unknown){return typeof value==="string"&&value.trim()?value.trim():contractBlank;}
 export function contractAddress(s:Record<string,unknown>){
- return [contractValue(s.street),"nº "+contractValue(s.address_number),s.complement,s.district,contractValue(s.municipality),contractValue(s.state),"CEP "+contractValue(s.postal_code)].filter(Boolean).join(", ");
+ return [contractValue(s.street),"nº "+(value(s.address_number)||"SN"),s.complement,s.district,contractValue(s.municipality),contractValue(s.state),"CEP "+contractValue(s.postal_code)].filter(Boolean).join(", ");
 }
 const value=(v:unknown)=>typeof v==="string"?v.trim():"";
 const civilLabels:Record<string,string>={solteiro:"Solteiro(a)",casado:"Casado(a)",divorciado:"Divorciado(a)",viuvo:"Viúvo(a)",uniao_estavel:"União estável",separado:"Separado(a)"};
@@ -94,6 +94,8 @@ export function contractPartyFields(s:Record<string,unknown>,p:Provider,options:
 // manual data absent from the registry, and any independently identified payer.
 export function refreshStandardIdentity(body:string,fields:ReturnType<typeof contractPartyFields>,hasSeparatePayer:boolean){
  const lines=body.split("\n");
+ const providerIndex=lines.findIndex(l=>l.startsWith("CONTRATADA: "+fields.contratada+", CPF/CNPJ "+contractBlank+", endereço "));
+ if(providerIndex>=0&&fields.documento_contratada!==contractBlank)lines[providerIndex]=lines[providerIndex].replace("CPF/CNPJ "+contractBlank+", endereço ","CPF/CNPJ "+fields.documento_contratada+", endereço ");
  const studentIndex=lines.findIndex(l=>/^ALUNO: .+, CPF .+, endereço .+, contato .+\.$/.test(l));
  if(studentIndex<0)throw Error("Identificação personalizada: edite o texto do contrato para preservar suas alterações.");
  const match=lines[studentIndex].match(/^ALUNO: (.+?), CPF (.+?), endereço (.+?), contato (.+?)\.$/)!;
