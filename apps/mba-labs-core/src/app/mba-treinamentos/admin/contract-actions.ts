@@ -3,8 +3,9 @@ import {requireTrainingAdmin} from "./access";
 import {getTrainingLogo} from "./training-logo";
 import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
-import {getSignedContracts} from "./contract-storage";
-import {address,contractNumber,fillContract,validTemplate,type ContractRecord,type ContractTemplate,type FinanceSnapshot} from "./contract-model";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {getProvider,getSignedContracts} from "./contract-storage";
+import {contractNumber,fillContract,validTemplate,contractValue,contractPartyFields,contractTitle,initialContractBody,knownProviderName,type ContractRecord,type ContractTemplate,type FinanceSnapshot} from "./contract-model";
 import {normalizeCpf,normalizeCnpj} from "./student-fields";
 import {parsePayment,parseOriginal} from "./payment-plan";
 import {importSigned,renderContract} from "./contract-pdf";
@@ -20,47 +21,73 @@ export async function saveTemplate(form:FormData){
  try{
  const title=get(form,"title",180),body=get(form,"body"),name=get(form,"provider_name",180),document=get(form,"provider_document",25),providerAddress=get(form,"provider_address",350),contact=get(form,"provider_contact",200);
  const doc=normalizeCpf(document)||normalizeCnpj(document);
- if(!title||!body||!name||!doc||!providerAddress||!contact||!validTemplate(body))throw Error("Confira o modelo e os dados institucionais.");
+ if(!title||!body||(document&&!doc)||!validTemplate(body))throw Error("Confira o modelo e os dados institucionais.");
  const logo_base64=getTrainingLogo().toString("base64"),logo_type="image/png";
- const {error}=await db.from("mba_training_contract_templates").insert({title,body,provider:{name,document:doc,address:providerAddress,contact},logo_base64,logo_type,approved:form.get("approve")==="on",created_by:userId});check(error);
+ const {error}=await db.from("mba_training_contract_templates").insert({title,body,provider:{name,document:doc??"",address:providerAddress,contact},logo_base64,logo_type,approved:form.get("approve")==="on",created_by:userId});check(error);
  }catch{status="modelo-erro"}back("&status="+status+"&model=1");
 }
+// The first explicit Generate action adopts the existing standard model. This is
+// administrative selection, not legal certification. Unknown legal fields stay blank.
+async function currentTemplate(db:SupabaseClient,userId:string):Promise<ContractTemplate>{
+ const fields="version,title,body,provider,approved,created_at,logo_type" as const;
+ const active=await db.from("mba_training_contract_templates").select(fields).eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle();
+ check(active.error);if(active.data)return active.data as ContractTemplate;
+ const [latest,legacy]=await Promise.all([db.from("mba_training_contract_templates").select(fields).order("version",{ascending:false}).limit(1).maybeSingle(),getProvider(db)]);
+ check(latest.error);
+ const provider=latest.data?.provider??{name:knownProviderName,document:legacy?.provider_cpf??"",address:legacy?.provider_address??"",contact:legacy?.provider_contact??"https://mbaagrodrones.com.br"};
+ const initial=await db.from("mba_training_contract_templates").insert({title:latest.data?.title??contractTitle,body:latest.data?.body??initialContractBody,provider,logo_base64:getTrainingLogo().toString("base64"),logo_type:"image/png",approved:true,created_by:userId}).select(fields).single();
+ check(initial.error);if(!initial.data)throw Error("Não foi possível ativar o modelo padrão.");return initial.data as ContractTemplate;
+}
+async function generateContractPdf(db:SupabaseClient,c:ContractRecord,userId:string){
+ const result=await db.from("mba_training_contract_templates").select("logo_base64,logo_type,provider").eq("version",c.template_version).single();
+ check(result.error);if(!result.data)throw Error("Modelo indisponível.");
+ const bytes=await renderContract(c,result.data,false);
+ const {error}=await db.rpc("mba_training_contract_finalize",{p_id:c.id,p_revision:c.revision,p_pdf:bytes.toString("base64"),p_actor:userId});
+ if(error)throw Error("Não foi possível gerar: sincronize o financeiro e confira se a edição não mudou.");
+}
 export async function createContract(form:FormData){
- const {db,userId}=await requireTrainingAdmin();let redirectTo="&status=contrato-erro";
+ const {db,userId}=await requireTrainingAdmin();let redirectTo="&status=contrato-erro",createdId="";
  try{
  const enrollment=id(get(form,"enrollment")),parent=get(form,"parent")?id(get(form,"parent")):null;
  if(!parent&&(await getSignedContracts(db)).includes(enrollment))throw Error("Contrato legado assinado: preserve a via arquivada.");
- const [en,tm,fin]=await Promise.all([
+ if(!parent){
+  const existing=await db.from("mba_training_contracts").select("id").eq("enrollment_id",enrollment).is("parent_id",null).neq("status","cancelado").maybeSingle();
+  check(existing.error);if(existing.data){createdId=existing.data.id;throw Error("Contrato já gerado. Abra a versão existente.");}
+ }
+ const [en,fin]=await Promise.all([
   db.from("mba_training_enrollments").select("id,student_id,session_id,seat,payment_plan_version").eq("id",enrollment).single(),
-  db.from("mba_training_contract_templates").select("version,title,body,provider,approved,created_at,logo_type").eq("approved",true).order("version",{ascending:false}).limit(1).maybeSingle(),
   db.rpc("mba_training_contract_finance",{p_enrollment:enrollment})
  ]);
- if(en.error||tm.error||fin.error||!en.data||!tm.data||!fin.data||en.data.seat==="cancelada"||en.data.payment_plan_version!==1)throw Error("Confira o modelo aprovado e as condições comerciais.");
- const template=tm.data as ContractTemplate,finance=fin.data as FinanceSnapshot;
+ if(en.error||fin.error||!en.data||!fin.data||en.data.seat==="cancelada")throw Error("Matrícula não localizada ou cancelada.");
+ const finance=fin.data as FinanceSnapshot;
  const [student,session,lead]=await Promise.all([
   db.from("mba_training_students").select("id,full_name,cpf,birth_date,email,phone,payer_name,payer_document,payer_contact,street,address_number,complement,district,municipality,state,postal_code").eq("id",en.data.student_id).single(),
   db.from("mba_training_sessions").select("title,total_hours,city,venue,starts_on,ends_on").eq("id",en.data.session_id).single(),
   db.from("mba_training_leads").select("course").eq("enrollment_id",enrollment).maybeSingle()
  ]);
  if(student.error||session.error||lead.error||!student.data||!session.data)throw Error("Cadastro não encontrado.");
- const s=student.data,t=session.data,p=template.provider;
- if(!s.cpf||!normalizeCpf(s.cpf)||!s.street||!s.address_number||!s.municipality||!s.state||!s.postal_code)throw Error("Complete os dados do aluno antes de gerar o contrato.");
- const course=lead.data?.course??t.title,caar=get(form,"caar",300);
- if(!parent&&/\bcaar\b/i.test(course)&&!caar)throw Error("Informe a instituição responsável pelo CAAR.");
- const hasOverride=!!get(form,"contractor",180)||!!get(form,"contractor_document",25)||!!get(form,"contractor_contact",400);
- const contractor=hasOverride?get(form,"contractor",180):s.payer_name??"",contractorRaw=hasOverride?get(form,"contractor_document",25):s.payer_document??"",contractorContact=hasOverride?get(form,"contractor_contact",400):s.payer_contact??"";
- if(s.birth_date&&s.birth_date>new Date(new Date().setFullYear(new Date().getFullYear()-18)).toISOString().slice(0,10)&&!contractor)throw Error("Alunos menores de idade exigem responsável legal.");
- if(contractor&&(!(normalizeCpf(contractorRaw)||normalizeCnpj(contractorRaw))||!contractorContact))throw Error("Complete os dados do contratante.");
- const fields={contratada:p.name,documento_contratada:p.document,endereco_contratada:p.address,contato_contratada:p.contact,
- aluno:s.full_name,cpf_aluno:s.cpf,endereco_aluno:address(s),contato_aluno:[s.email,s.phone].filter(Boolean).join(" / ")||"Não informado",
- contratante:contractor||s.full_name,documento_contratante:contractor?contractorRaw:s.cpf,contato_contratante:contractor?contractorContact:[address(s),s.email,s.phone].filter(Boolean).join(" / "),
- curso:course,turma:t.title,local:[t.venue,t.city].filter(Boolean).join(" — "),datas:t.starts_on.split("-").reverse().join("/")+" a "+t.ends_on.split("-").reverse().join("/"),horas:t.total_hours+" horas",servicos:get(form,"services",1000)||"Conforme oferta e programação informadas ao aluno.",caar:caar||"Não incluído neste contrato.",observacoes:get(form,"notes",1000)||"Sem condições adicionais."};
  const parentDoc=parent?await db.from("mba_training_contracts").select("number,status").eq("id",parent).eq("enrollment_id",enrollment).single():null;
  if(parentDoc&&(parentDoc.error||parentDoc.data?.status!=="assinado"))throw Error("Contrato original não localizado.");
- const body=parentDoc?.data?"ADITIVO AO CONTRATO "+contractNumber(parentDoc.data.number)+"\nIdentificação: "+fields.contratante+" e "+fields.contratada+".\n\nCondições alteradas (descreva antes de gerar):\n"+fields.observacoes+"\n\nAs demais cláusulas do contrato original permanecem válidas.":fillContract(template.body,fields);
- const result=await db.from("mba_training_contracts").insert({enrollment_id:enrollment,parent_id:parent,template_version:template.version,title:parent?"ADITIVO CONTRATUAL":template.title,body,finance,created_by:userId,updated_by:userId}).select("id").single();
- check(result.error);if(result.data)redirectTo="&doc="+result.data.id+"&status=contrato-criado";
- }catch(e){redirectTo="&status=contrato-erro&reason="+encodeURIComponent(safeError(e).slice(0,160))}
+ const template=await currentTemplate(db,userId),s=student.data,t=session.data;
+ const course=lead.data?.course??t.title,caar=get(form,"caar",300);
+ const minor=Boolean(s.birth_date&&s.birth_date>new Date(new Date().setFullYear(new Date().getFullYear()-18)).toISOString().slice(0,10));
+ const party=contractPartyFields(s,template.provider,{contractor:get(form,"contractor",180),contractorDocument:get(form,"contractor_document",25),contractorContact:get(form,"contractor_contact",400),minor});
+ const fields={...party,curso:course,turma:t.title,local:[t.venue,t.city].filter(Boolean).join(" — ")||contractValue(null),datas:t.starts_on.split("-").reverse().join("/")+" a "+t.ends_on.split("-").reverse().join("/"),horas:t.total_hours+" horas",servicos:get(form,"services",1000)||"Conforme oferta e programação informadas ao aluno.",caar:caar||(/\bcaar\b/i.test(course)?contractValue(null):"Conforme a oferta, quando contratado."),observacoes:get(form,"notes",1000)||"Sem condições adicionais."};
+ const body=parentDoc?.data?"ADITIVO AO CONTRATO "+contractNumber(parentDoc.data.number)+"\nIdentificação: "+fields.contratante+" e "+fields.contratada+".\n\nCondições alteradas:\n"+fields.observacoes+"\n\nAs demais cláusulas do contrato original permanecem válidas.":fillContract(template.body,fields);
+ const result=await db.from("mba_training_contracts").insert({enrollment_id:enrollment,parent_id:parent,template_version:template.version,title:parent?"ADITIVO CONTRATUAL":template.title,body,finance,created_by:userId,updated_by:userId}).select("*").single();
+ if(result.error?.code==="23505"&&!parent){
+  const existing=await db.from("mba_training_contracts").select("id").eq("enrollment_id",enrollment).is("parent_id",null).neq("status","cancelado").maybeSingle();
+  if(existing.data){createdId=existing.data.id;redirectTo="&doc="+createdId+"&status=contrato-ok";}
+  else check(result.error);
+ }else{
+  check(result.error);if(!result.data)throw Error("Contrato indisponível.");
+  createdId=result.data.id;
+  // New contracts are immediately archived as a generated, unsigned PDF. Aditivos
+  // are edited first, as their clauses must describe modifications to a signed contract.
+  if(!parent)await generateContractPdf(db,result.data as ContractRecord,userId);
+  redirectTo="&doc="+createdId+"&status="+(parent?"contrato-criado":"contrato-gerado");
+ }
+ }catch(e){redirectTo=(createdId?"&doc="+createdId:"")+"&status=contrato-erro&reason="+encodeURIComponent(safeError(e).slice(0,160))}
  back(redirectTo)
 }
 export async function saveDraft(data:{id:string;revision:number;title:string;body:string}):Promise<{ok:boolean;revision?:number;message?:string}>{
@@ -80,11 +107,7 @@ export async function contractCommand(form:FormData){
  check(error);if(!data)throw Error("Contrato desatualizado.");const c=data as ContractRecord;
  if(op==="gerar"){
   if(c.status!=="rascunho"||form.get("confirm")!=="on")throw Error("Confira o texto e confirme antes de gerar.");
-  const result=await db.from("mba_training_contract_templates").select("logo_base64,logo_type,provider").eq("version",c.template_version).single();
-  check(result.error);if(!result.data)throw Error("Modelo indisponível.");
-  const bytes=await renderContract(c,result.data,false);
-  const {error}=await db.rpc("mba_training_contract_finalize",{p_id:doc,p_revision:revision,p_pdf:bytes.toString("base64"),p_actor:userId});
-  if(error)throw Error("Não foi possível gerar: sincronize o financeiro e confira se o rascunho não mudou.");
+  await generateContractPdf(db,c,userId);
  }else if(op==="assinar"){
   if(form.get("confirm")!=="on")throw Error("Confira a via assinada antes de formalizar.");
   const files=[...form.getAll("signed"),...form.getAll("photo")].filter((v):v is File=>v instanceof File&&v.size>0);

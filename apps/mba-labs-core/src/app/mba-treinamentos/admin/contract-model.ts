@@ -48,7 +48,7 @@ export type Provider={name:string;document:string;address:string;contact:string}
 export type FinanceSnapshot=PaymentData & {received:number;deposit_received:number;seat:string};
 export type ContractTemplate={version:number;title:string;body:string;provider:Provider;approved:boolean;created_at:string;logo_type:string};
 export type ContractRecord={id:string;number:number;enrollment_id:string;parent_id:string|null;template_version:number;status:"rascunho"|"gerado"|"aguardando"|"assinado"|"cancelado";revision:number;title:string;body:string;finance:FinanceSnapshot;created_at:string;updated_at:string;signed_at:string|null;generated_at:string|null;cancelled_at:string|null};
-export const statusLabel={rascunho:"Rascunho",gerado:"Gerado",aguardando:"Aguardando assinatura",assinado:"Assinado",cancelado:"Cancelado"};
+export const statusLabel={rascunho:"Em edição",gerado:"Gerado",aguardando:"Aguardando assinatura",assinado:"Assinado",cancelado:"Cancelado"};
 export const contractNumber=(n:number)=>"MBA-"+String(n).padStart(6,"0");
 export function fillContract(body:string,fields:Record<string,string>){
  return body.replace(/\{\{([a-z_]+)\}\}/g,(_,key:string)=>fields[key]??"Não informado");
@@ -58,3 +58,21 @@ export function validTemplate(body:string){
  return ![...body.matchAll(/\{\{([^{}]+)\}\}/g)].some(m=>!keys.has(m[1]));
 }
 export const address=(s:Record<string,unknown>)=>[s.street,s.address_number,s.complement,s.district,s.municipality,s.state,s.postal_code?"CEP "+s.postal_code:""].filter(Boolean).join(", ");
+
+// Campos em branco pertencem ao contrato e podem ser completados na edição ou assinatura.
+// Nunca substituímos documentos/endereços desconhecidos por dados fictícios.
+export const contractBlank="________________";
+export const knownProviderName="Maurício Barros de Aguiar — MBA Agro Drones";
+export function contractValue(value:unknown){return typeof value==="string"&&value.trim()?value.trim():contractBlank;}
+export function contractAddress(s:Record<string,unknown>){
+ return [contractValue(s.street),"nº "+contractValue(s.address_number),s.complement,s.district,contractValue(s.municipality),contractValue(s.state),"CEP "+contractValue(s.postal_code)].filter(Boolean).join(", ");
+}
+export function contractPartyFields(s:Record<string,unknown>,p:Provider,options:{contractor:string;contractorDocument:string;contractorContact:string;minor:boolean}){
+ const a=contractAddress(s),contact=[s.email,s.phone].filter(Boolean).join(" / ");
+ const override=Boolean(options.contractor||options.contractorDocument||options.contractorContact);
+ const name=override?options.contractor:s.payer_name,doc=override?options.contractorDocument:s.payer_document,details=override?options.contractorContact:s.payer_contact;
+ const distinct=override||Boolean(name||doc||details)||options.minor;
+ return {contratada:contractValue(p.name),documento_contratada:contractValue(p.document),endereco_contratada:contractValue(p.address),contato_contratada:contractValue(p.contact),
+  aluno:contractValue(s.full_name),cpf_aluno:contractValue(s.cpf),endereco_aluno:a,contato_aluno:contractValue(contact),
+  contratante:contractValue(distinct?name:s.full_name),documento_contratante:contractValue(distinct?doc:s.cpf),contato_contratante:distinct?contractValue(details):[a,contact].filter(Boolean).join(" / ")};
+}
