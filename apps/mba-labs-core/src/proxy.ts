@@ -31,10 +31,10 @@ export function proxy(request:NextRequest){
     return NextResponse.rewrite(url,{request:{headers:requestHeaders},headers:{"Cache-Control":"public, max-age=3600"}});
    }
    if(path==="/api/cotacoes/backup/supabase")return NextResponse.json({error:"Sistema indisponível neste domínio."},{status:410,headers:{"Cache-Control":"no-store"}});
-   if(readOnly&&["/","/admin","/validar"].includes(path)){
+   if(readOnly&&["/","/admin","/validar","/servicos"].includes(path)){
     const url=request.nextUrl.clone();
-    url.pathname=path==="/"?TRAINING_HOME:path==="/admin"?TRAINING_ADMIN:TRAINING_HOME+"/validar";
-    return path==="/"?NextResponse.rewrite(url,{request:{headers:requestHeaders}}):NextResponse.redirect(url,307);
+    url.pathname=path==="/"?TRAINING_HOME:path==="/admin"?TRAINING_ADMIN:path==="/servicos"?TRAINING_HOME+"/servicos":TRAINING_HOME+"/validar";
+    return path==="/"||path==="/servicos"?NextResponse.rewrite(url,{request:{headers:requestHeaders}}):NextResponse.redirect(url,307);
    }
   }
   const route=trainingRoute(path);
