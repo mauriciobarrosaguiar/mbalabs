@@ -439,3 +439,24 @@
  .panel .crmFilters:not(:has(.searchField))>label:first-of-type{grid-column:1/-1}
  .panel .crmFilters:not(:has(.searchField))>.crmFilterActions{grid-column:1/-1}
 }
+
+/* Lifted card: the actual drop target remains available across scrollable columns. */
+.kanbanBoard{align-items:stretch;scroll-snap-type:none;touch-action:pan-x pan-y}
+.kanbanColumn{scroll-snap-align:none;transition:background-color .12s,outline-color .12s}
+.kanbanColumn[data-over=true]{outline:2px solid #26724b;outline-offset:-2px;background:#deeedf}
+.kanbanItem[data-kanban-draggable=true]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kanbanItem[data-dragging=true]{opacity:.35;outline:1px dashed #769d78;outline-offset:-1px}
+.kanbanBoard[data-drag-active=true],.kanbanBoard[data-drag-active=true] *{cursor:grabbing}
+.kanbanHint{display:flex;align-items:center;gap:4px;color:#62746a;font-size:11px;margin:0 2px}
+.moveBar{justify-content:space-between;gap:6px;padding:4px 9px}
+.dragGrip{display:flex;align-items:center;gap:3px;white-space:nowrap;font-size:11px;font-weight:600;color:#62746a}
+.panel .moveBar select{width:auto!important;max-width:58%;min-height:32px!important;padding:4px 6px!important;font-size:11px!important;border:0!important;background:#f3f5f0!important;color:#385545!important;box-shadow:none!important}
+.kanbanGhost{position:fixed;z-index:10000;pointer-events:none;display:grid;gap:5px;padding:11px 12px 9px;border:1px solid #84a88c;border-radius:12px;background:#fff;color:#18382a;box-shadow:0 16px 35px #172d2552,0 3px 8px #163f2533;transform:rotate(-1deg);font-family:Manrope,"Segoe UI",system-ui,sans-serif;font-size:12px;line-height:1.35}
+.ghostTitle{display:flex;gap:4px;align-items:center;min-width:0}.ghostTitle svg{color:#638b70;flex:none}.ghostTitle strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kanbanGhost small{font-size:11px;color:#65776a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghostInfo{display:flex;align-items:center;justify-content:space-between;gap:6px}.ghostInfo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ghostInfo b{white-space:nowrap}
+.ghostDestination{padding:5px 7px;border-radius:6px;background:#edf1eb;color:#5a6b60;font-size:11px;font-weight:650}
+.ghostDestination[data-valid=true]{background:#e0f1df;color:#23663a}
+.kanbanToast{position:fixed;z-index:90;bottom:20px;right:20px;max-width:min(360px,calc(100vw - 28px));padding:10px 15px;border-radius:10px;background:#174831;color:white;font-size:13px;box-shadow:0 5px 18px #142f2433;pointer-events:none}
+.kanbanToast[data-error=true]{background:#9a3131}
+@media(max-width:760px){.kanbanBoard{grid-template-columns:repeat(6,minmax(232px,77vw));scroll-snap-type:none}.kanbanColumn{scroll-snap-align:none}.panel .moveBar select{min-height:36px!important;font-size:12px!important}.kanbanToast{right:14px;bottom:14px}.kanbanHint{font-size:11px}.kanbanItem .crmLead>.leadActions>a,.kanbanItem .crmLead>.leadActions>button{min-height:38px}}

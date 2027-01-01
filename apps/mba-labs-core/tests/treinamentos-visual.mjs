@@ -281,23 +281,92 @@ try {
     }
     await page.setViewportSize({width:1366,height:850});await page.goto(panel+"?tab=crm");
     const leadCard=page.locator('[data-lead-id="'+trainingLead+'"]');
-    await leadCard.dragTo(page.locator('section[data-stage="contato"]'));
+    const board=page.getByLabel("Colunas do funil, role horizontalmente");
+    const destination=page.locator('section[data-stage="contato"]');
+    await leadCard.scrollIntoViewIfNeeded();
+    const startBox=await leadCard.boundingBox(),targetBox=await destination.boundingBox();
+    await page.mouse.move(startBox.x+startBox.width/2,startBox.y+22);
+    await page.mouse.down();
+    await page.mouse.move(targetBox.x+targetBox.width/2,startBox.y+22,{steps:12});
+    await page.locator('[data-kanban-ghost="true"]').waitFor();
+    assert.equal(await destination.getAttribute("data-over"),"true");
+    await page.mouse.up();
+    await page.getByText("Etapa atualizada.",{exact:true}).waitFor();
     await page.waitForFunction(()=>document.querySelector('section[data-stage="contato"] [data-lead-id]'));
-    assert.equal(trainingStage,"contato");
+    assert.equal(trainingStage,"contato");assert.equal(moves.length,1);
     await page.getByRole("link",{name:"Lista",exact:true}).click();
     await page.getByText("Contato de teste",{exact:true}).first().waitFor();
     await page.getByRole("link",{name:"Kanban",exact:true}).click();
     await page.setViewportSize({width:360,height:850});
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+    async function touch(type,x,y){await cdp.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"||type==="touchCancel"?[]:[{x:Math.round(x),y:Math.round(y),id:1}]});}
+    async function mobileCard(id){
+      const card=page.locator('[data-lead-id="'+id+'"]');
+      await card.scrollIntoViewIfNeeded();await page.waitForTimeout(250);
+      const box=await card.boundingBox(),rect=await board.boundingBox();
+      const x=Math.max(rect.x+36,Math.min(box.x+box.width/2,rect.x+rect.width-36)),y=box.y+24;
+      assert.ok(y>0&&y<850,JSON.stringify({box,rect,x,y}));return {x,y,rect,card};
+    }
+    // A fast horizontal swipe is ordinary scroll, not a lead movement.
+    let touchCard=await mobileCard(trainingLead);
+    const initialScroll=await board.evaluate(e=>e.scrollLeft);
+    await touch("touchStart",touchCard.x,touchCard.y);
+    await touch("touchMove",touchCard.x-45,touchCard.y);
+    await touch("touchMove",touchCard.x-95,touchCard.y);
+    await touch("touchEnd");
+    await page.waitForTimeout(320);
+    assert.equal(await page.locator('[data-kanban-ghost="true"]').count(),0);
+    assert.equal(moves.length,1);
+    assert.ok(await board.evaluate(e=>e.scrollLeft)>initialScroll+4,"normal swipe must scroll board");
+    // Long press lifts the card; cancellation leaves the database unchanged.
+    touchCard=await mobileCard(trainingLead);
+    await touch("touchStart",touchCard.x,touchCard.y);
+    await page.locator('[data-kanban-ghost="true"]').waitFor();
+    await touch("touchCancel");
+    await page.locator('[data-kanban-ghost="true"]').waitFor({state:"detached"});
+    assert.equal(moves.length,1);
+    async function moveByTouch(id,to){
+      const {x,y,rect}=await mobileCard(id);
+      const startingScroll=await board.evaluate(e=>e.scrollLeft);
+      await touch("touchStart",x,y);
+      const ghost=page.locator('[data-kanban-ghost="true"]');
+      await ghost.waitFor();
+      const original=await ghost.boundingBox();
+      // Keep the finger near the visible right edge; auto-scroll continues without more events.
+      const edge=Math.min(350,rect.x+rect.width-8);
+      await touch("touchMove",edge,y+8);
+      await page.waitForFunction(({edge,y,to})=>document.elementFromPoint(edge,y)?.closest("[data-kanban-stage]")?.getAttribute("data-kanban-stage")===to,{edge,y:y+8,to});
+      assert.ok(await board.evaluate(e=>e.scrollLeft)>startingScroll+10,"edge auto-scroll must move board");
+      const moved=await ghost.boundingBox();
+      assert.ok(Math.abs(moved.x-original.x)>4||Math.abs(moved.y-original.y)>4,"floating card must follow the finger");
+      const section=page.locator('section[data-stage="'+to+'"]');
+      const target=await section.boundingBox();
+      const dropX=Math.min(rect.x+rect.width-8,Math.max(rect.x+8,target.x+Math.min(target.width/2,40)));
+      await touch("touchMove",dropX,y+8);
+      await page.waitForFunction(to=>document.querySelector('section[data-stage="'+to+'"]')?.getAttribute("data-over")==="true",to);
+      await page.screenshot({path:"/tmp/mba-touch-floating-"+to+".png"});
+      await touch("touchEnd");
+      await ghost.waitFor({state:"detached"});
+      await page.getByText("Etapa atualizada.",{exact:true}).waitFor();
+      await page.waitForFunction(({id,to})=>document.querySelector('section[data-stage="'+to+'"] [data-lead-id="'+id+'"]'),{id,to});
+    }
+    await moveByTouch(trainingLead,"negociacao");
+    assert.equal(trainingStage,"negociacao");assert.equal(moves.length,2);
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('section[data-stage="negociacao"] [data-lead-id]'));
+    console.log("OK real touch: quick swipe, hold, floating preview, edge scroll, cancellation, drop and persisted stage");
     await page.locator('[data-lead-id="'+trainingLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("perdido");
     await page.getByRole("textbox",{name:"Informe por que o lead não foi convertido"}).fill("Sem interesse");
     await page.getByRole("button",{name:"Confirmar mudança"}).click();
+    await page.getByText("Etapa atualizada.",{exact:true}).waitFor();
     await page.waitForFunction(()=>document.querySelector('section[data-stage="perdido"] [data-lead-id]'));
     assert.equal(trainingStage,"perdido");
     await page.locator('[data-lead-id="'+trainingLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("convertido");
     await page.getByRole("heading",{name:"Converter em aluno"}).waitFor();
     assert.equal(trainingStage,"perdido");
     await page.goto(panel+"?tab=servicos-crm");
-    await page.locator('[data-lead-id="'+serviceLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("negociacao");
+    await moveByTouch(serviceLead,"negociacao");
     await page.waitForFunction(()=>document.querySelector('section[data-stage="negociacao"] [data-lead-id]'));
     assert.equal(serviceStage,"negociacao");
     await page.goto(panel+"?tab=servico-orcamentos");
@@ -308,7 +377,7 @@ try {
     await page.getByRole("button",{name:"Salvar orçamento"}).click();
     await page.getByText("Salvo com sucesso.",{exact:true}).waitFor();assert.equal(quoteRows.length,1);assert.equal(quoteRows[0].total,205000);
     await page.goto(panel+"?tab=servico-orcamentos");await page.getByText("R$ 2.050,00",{exact:true}).waitFor();
-    console.log("OK drag/drop desktop, seletor mobile, perda, confirmação de conversão, orçamento de serviço");
+    console.log("OK drag/drop desktop and mobile, seletor mobile, perda, confirmação de conversão, orçamento de serviço");
   }else if(process.env.MBA_TEST_ADMIN_THEME_ONLY==="1"){
     const tabs={crm:"Leads e negociações",inicio:"Visão geral",corporativo:"Orçamentos corporativos",alunos:"Alunos",agenda:"Agenda",matriculas:"Matrículas e avaliações",contratos:"Contratos",certificados:"Certificados",caixa:"Recebimentos",equipe:"Usuários e permissões",site:"Conteúdo do site"};
     async function themeCheck(tab,width){
