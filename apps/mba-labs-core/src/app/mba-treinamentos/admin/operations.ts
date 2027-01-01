@@ -1,6 +1,6 @@
 export const stages = {
   novo: "Novo lead",
-  contato: "Em contato",
+  contato: "Contato realizado",
   negociacao: "Em negociação",
   aguardando: "Aguardando pagamento",
   convertido: "Convertido em aluno",

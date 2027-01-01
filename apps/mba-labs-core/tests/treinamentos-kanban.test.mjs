@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {PGlite} from "@electric-sql/pglite";
+import {readFile} from "node:fs/promises";
+const id=()=>crypto.randomUUID();
+test("CRM service migration: permissions, transactional movement, quote history, no financial mutations", async()=>{
+ const db=new PGlite();const owner=id(),agent=id(),other=id(),finance=id(),lead=id(),converted=id(),service=id(),enrollment=id();
+ try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);
+ create table public.mba_training_staff(id uuid primary key,profile text,rights text[],enabled boolean,all_leads boolean);
+ create table public.mba_training_leads(id uuid primary key,stage text,agent uuid,enrollment_id uuid,loss text,offer integer,follow_up timestamptz,notes text,check((stage='convertido')=(enrollment_id is not null)),check(stage<>'perdido' or coalesce(length(trim(loss)),0)>0));
+ create table public.mba_training_events(id uuid primary key,actor uuid,at_time timestamptz default now(),action text,target uuid,detail jsonb);
+ create table public.mba_training_receipts(id uuid primary key);create table public.mba_training_enrollments(id uuid primary key);`);
+ for(const who of [owner,agent,other,finance])await db.query("insert into auth.users values($1)",[who]);
+ for(const [who,rights] of [[agent,["crm"]],[other,["crm"]],[finance,["finance"]]])await db.query("insert into mba_training_staff values($1,'comercial',$2,true,false)",[who,rights]);
+ await db.query("insert into mba_training_enrollments values($1)",[enrollment]);
+ await db.query("insert into mba_training_leads values($1,'novo',$2,null,null,269700,'2027-01-01T10:00:00Z','preservar'),($3,'convertido',$2,$4,null,269700,null,'preservar')",[lead,agent,converted,enrollment]);
+ const migration=await readFile(new URL("../../../supabase/migrations/20270101120638_mba_agro_crm_services.sql",import.meta.url),"utf8");await db.exec(migration);
+ const move=(actor,target,from,to,reason=null,isService=false)=>db.query("select mba_agro_move_lead($1,$2,$3,$4,$5,$6,$7,$8)",[actor,owner,id(),target,from,to,reason,isService]);
+ await assert.rejects(move(other,lead,"novo","contato"));await assert.rejects(move(finance,lead,"novo","contato"));await assert.rejects(move(agent,lead,"novo","perdido"));await assert.rejects(move(agent,converted,"convertido","novo"));await assert.rejects(move(owner,lead,"novo","convertido"));
+ await move(agent,lead,"novo","contato");await assert.rejects(move(agent,lead,"novo","negociacao"));
+ const row=(await db.query("select * from mba_training_leads where id=$1",[lead])).rows[0];
+ assert.equal(row.stage,"contato");assert.equal(row.offer,269700);assert.equal(row.notes,"preservar");assert.ok(row.follow_up);
+ await move(owner,lead,"contato","perdido","Sem interesse");await move(owner,lead,"perdido","novo");
+ const cmd=(actor,op,target,data)=>db.query("select mba_agro_service_command($1,$2,$3,$4,$5,$6)",[actor,owner,id(),op,target,data]);
+ const contact={name:"Cliente Teste",phone:"5563999999999",city:"Palmas",uf:"TO",service:"pulverizacao",source:"WhatsApp",farm:"Fazenda",notes:"",follow_up:null};
+ await assert.rejects(cmd(finance,"create",service,contact));
+ await cmd(agent,"create",service,contact);await assert.rejects(cmd(other,"quote",service,{area:20,rate:10000,fixed:5000}));
+ await cmd(agent,"quote",service,{area:20.5,rate:10000,fixed:5000});await cmd(agent,"quote",service,{area:20,rate:10000,fixed:10000});
+ assert.equal((await db.query("select count(*)::int as n from mba_agro_service_quotes")).rows[0].n,2);
+ assert.equal((await db.query("select offer from mba_agro_service_leads")).rows[0].offer,210000);
+ await move(agent,service,"novo","convertido",null,true);
+ assert.equal((await db.query("select stage from mba_agro_service_leads")).rows[0].stage,"convertido");
+ assert.equal((await db.query("select count(*)::int as n from mba_training_receipts")).rows[0].n,0);
+ assert.equal((await db.query("select count(*)::int as n from mba_training_enrollments")).rows[0].n,1);
+ assert.equal((await db.query("select count(*)::int as n from mba_training_events where action='stage_move'")).rows[0].n,3);
+ assert.equal((await db.query("select has_table_privilege('authenticated','mba_agro_service_leads','select') as allowed")).rows[0].allowed,false);
+ assert.equal((await db.query("select has_function_privilege('anon','mba_agro_move_lead(uuid,uuid,uuid,uuid,text,text,text,boolean)','execute') as allowed")).rows[0].allowed,false);
+ }finally{await db.close()}
+});
