@@ -365,3 +365,77 @@
 .passwordReveal label{display:grid;gap:5px}
 .passwordReveal input{width:100%;min-width:0}
 .passwordReveal button{padding:8px 12px;background:var(--brand);color:white;border-radius:8px;min-height:40px}
+
+/* MBA Agro Drones management workspace */
+.panel>.workspace{min-width:0}
+.panel .workspaceHeading h1,.panel .crmTitle h1{font-size:clamp(24px,3vw,32px)!important;letter-spacing:-.7px}
+.panel .crmMetrics .metricCard,.panel .overviewGroup .metricCard{min-height:0;padding:11px 12px;gap:4px;border-radius:12px;display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}
+.panel .crmMetrics .metricIcon,.panel .overviewGroup .metricIcon{width:32px;height:32px;margin:0;grid-row:1/3;border-radius:9px}
+.panel .crmMetrics .metricCard strong,.panel .overviewGroup .metricCard b{font-size:clamp(16px,1.6vw,23px);white-space:normal;overflow-wrap:anywhere;grid-column:2}
+.panel .crmMetrics .metricCard>span:not(.metricIcon),.panel .overviewGroup .metricCard>span:not(.metricIcon){font-size:11px;line-height:1.2;grid-column:2}
+.panel .crmMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}
+.panel .overviewStack{display:grid;gap:16px;min-width:0}
+.panel .overviewGroup{display:grid;gap:8px}
+.panel .overviewGroup h2,.panel .quickPanel h2{font-size:15px;margin:0;color:var(--brand)}
+.panel .overviewGroup .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:8px}
+.panel .quickPanel{display:grid;gap:8px}
+.panel .quickPanel .quickActions{display:flex;flex-wrap:wrap;gap:6px}
+.panel .quickPanel .quickActions a{min-height:35px;padding:7px 10px;font-size:12px;background:white;border-radius:8px}
+.urgentGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:9px}
+.urgentCard{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fffdfa;color:var(--text)!important;text-decoration:none!important}
+.urgentCard[data-tone=red]{background:#fff5f3;border-color:#f1d4cb}
+.urgentCard[data-tone=gold]{background:#fffaed;border-color:#efdcb6}
+.urgentCard[data-tone=red] svg{color:#a12f2e}.urgentCard[data-tone=gold] svg{color:#91600d}
+.urgentCard svg{flex:none}.urgentCard div{display:grid;min-width:0}.urgentCard small{font-size:11px}.urgentCard strong{font-size:21px;overflow-wrap:anywhere}
+.taskRow{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:9px 0}.taskRow span{display:grid;min-width:0}.taskRow strong{overflow-wrap:anywhere}.taskRow small{font-size:11px;color:var(--muted)}.taskRow a{white-space:nowrap;font-size:12px}
+.boardToolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.viewSwitch{display:flex;align-items:center;flex-wrap:wrap;gap:3px;padding:3px;background:#edf1e9;border:1px solid var(--line);border-radius:9px}
+.viewSwitch a{display:flex;align-items:center;min-height:35px;padding:7px 12px;color:var(--muted)!important;text-decoration:none!important;font-size:12px;font-weight:650;border-radius:6px}
+.viewSwitch a[aria-current=page]{color:var(--brand)!important;background:white;box-shadow:0 1px 3px #193b2420}
+.kanbanRoot{min-width:0;max-width:100%;display:grid;gap:8px}
+.kanbanBoard{display:grid;grid-template-columns:repeat(6,minmax(220px,1fr));gap:10px;overflow-x:auto;max-width:100%;min-width:0;align-items:start;overscroll-behavior-inline:contain;padding:1px 1px 12px;scrollbar-color:#adbdac transparent}
+.kanbanColumn{--stage:#7c8a83;background:#eef1eb;border:1px solid #dce3d7;border-radius:12px;min-width:0;min-height:285px;display:grid;align-content:start;gap:10px;padding:9px}
+.kanbanColumn[data-stage=novo]{--stage:#3186b4}.kanbanColumn[data-stage=contato]{--stage:#7865a5}.kanbanColumn[data-stage=negociacao]{--stage:#b88528}.kanbanColumn[data-stage=aguardando]{--stage:#318d92}.kanbanColumn[data-stage=convertido]{--stage:#328453}.kanbanColumn[data-stage=perdido]{--stage:#8b9290}
+.kanbanColumn[data-over=true]{outline:2px solid var(--brand);outline-offset:-2px;background:#e0eee0}
+.kanbanHeader{display:grid;gap:5px;min-height:55px;padding:3px 2px 8px;border-bottom:1px solid var(--line)}
+.kanbanHeader>div{display:flex;align-items:center;gap:6px}.kanbanHeader h3{font-size:12px!important;line-height:1.25;margin:0;flex:1;color:var(--text)}.kanbanDot{width:8px;height:8px;background:var(--stage);border-radius:50%;flex:none}
+.kanbanCount{font-size:11px;border-radius:6px;padding:2px 6px;background:white;color:var(--muted);font-weight:700}
+.kanbanHeader small{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.kanbanCards{display:grid;gap:9px;min-width:0}
+.kanbanItem{border:1px solid var(--line);border-radius:10px;background:white;min-width:0;box-shadow:0 1px 3px #15371e0a}
+.kanbanItem[data-dragging=true]{opacity:.5}
+.kanbanItem[draggable=true]{cursor:grab}
+.kanbanItem .crmLead{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:10px;border:0;border-radius:10px;box-shadow:none;min-width:0}
+.kanbanItem .leadTop{display:flex;gap:7px;min-width:0}.kanbanItem .leadAvatar{width:29px;height:29px;font-size:11px}.kanbanItem .leadIdentity{min-width:0}.kanbanItem .leadIdentity strong{font-size:13px}.kanbanItem .leadIdentity small{font-size:11px}
+.kanbanItem .leadStage{display:none}.kanbanItem .leadOpportunity{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;background:none;padding:0;min-width:0}
+.kanbanItem .leadOpportunity>*{grid-column:auto;grid-row:auto;justify-self:start;text-align:left}.kanbanItem .leadCourse{font-size:12px}.kanbanItem .leadCourse small{display:none}.kanbanItem .leadValue{font-size:14px}.kanbanItem .leadReturn{font-size:11px;min-width:0}
+.kanbanItem .crmLead>.leadActions{display:flex;justify-content:space-between;gap:4px}
+.kanbanItem .crmLead>.leadActions>a,.kanbanItem .crmLead>.leadActions>button{min-height:34px;padding:6px;font-size:11px;border:1px solid var(--line)!important;background:white!important;flex:1}
+.kanbanItem .crmLead>.leadActions .actionText{position:static;width:auto;height:auto;clip-path:none;white-space:normal;overflow:visible}
+.moveBar{display:flex;align-items:center;gap:4px;padding:6px 8px;border-top:1px solid var(--line);color:var(--muted)}
+.moveBar>svg{flex:none}.panel .moveBar select{padding:5px!important;min-height:32px!important;font-size:12px!important;width:100%;min-width:0;border-radius:6px}
+.kanbanEmpty{font-size:12px;color:var(--muted);text-align:center;padding:16px 5px;border:1px dashed #c9d4c7;border-radius:8px}
+.boardStatus{color:var(--muted);font-size:12px}
+.serviceQuoteGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;align-items:start}
+@media(max-width:760px){.kanbanBoard{grid-template-columns:repeat(6,minmax(250px,82vw));scroll-snap-type:x proximity}.kanbanColumn{scroll-snap-align:start}.panel .moveBar select{min-height:44px!important;font-size:16px!important}.panel .overviewGroup .metrics,.panel .crmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panel .crmMetrics .metricCard,.panel .overviewGroup .metricCard{grid-template-columns:25px minmax(0,1fr);padding:9px;gap:4px}.panel .crmMetrics .metricIcon,.panel .overviewGroup .metricIcon{width:25px;height:25px}.panel .crmMetrics .metricCard strong,.panel .overviewGroup .metricCard b{font-size:16px!important}.urgentGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.urgentCard{padding:10px;gap:6px}.urgentCard strong{font-size:18px}.panel .quickPanel .quickActions a{min-height:40px}.kanbanItem .crmLead>.leadActions>a,.kanbanItem .crmLead>.leadActions>button{min-height:44px}}
+.panel .quickPanel{background:white;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.panel .quickPanel summary,.panel .overviewFilters summary{font:650 13px/1.5 Manrope,"Segoe UI",system-ui,sans-serif;color:var(--brand);cursor:pointer}
+.panel .overviewFilters{padding:10px 12px}
+.panel .overviewFilters[open]{padding:14px}
+.panel .overviewFilters[open] summary{margin-bottom:10px}
+.panel .overviewGroup h2{font:700 15px/1.4 Manrope,"Segoe UI",system-ui,sans-serif}
+@media(min-width:1100px){.panel .overviewGroup:last-of-type .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+ .panel .crmMetrics{display:grid;grid-template-columns:repeat(6,minmax(144px,1fr));overflow-x:auto;max-width:100%;padding-bottom:6px;scroll-snap-type:x proximity}
+ .panel .crmMetrics .metricCard{scroll-snap-align:start}
+ .crmHeading{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+ .crmHeading>button{width:auto;padding:8px;font-size:12px}
+ .panel .crmTitle h1{font-size:22px!important}
+ .panel .crmFilters{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .panel .crmFilters>label:has(.searchField){grid-column:1/-1}
+ .panel .crmFilters .crmFilterActions{display:flex;gap:5px}
+ .panel .crmFilters .crmFilterActions>.crmPrimary,.panel .crmFilters .crmFilterActions>.crmSecondary{padding:8px;min-height:44px}
+ .panel .crmFilters:not(:has(.searchField)){grid-template-columns:1fr 1fr}
+ .panel .crmFilters:not(:has(.searchField))>label:first-of-type{grid-column:1/-1}
+ .panel .crmFilters:not(:has(.searchField))>.crmFilterActions{grid-column:1/-1}
+}

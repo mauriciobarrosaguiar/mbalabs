@@ -1,7 +1,7 @@
 import Link from "next/link";
 import {Users,UserRoundPlus,CalendarClock,CalendarCheck,DollarSign,GraduationCap,TrendingUp,Wallet,Clock,CheckCircle2} from "lucide-react";
 import { requireTrainingAdmin } from "./access";
-import { ledger, type Receipt } from "./operations";
+import { ledger, leadPriority, activeLead, type Receipt } from "./operations";
 import { money } from "./payment-plan";
 import s from "./admin.module.css";
 type Filter = { city?: string; group?: string; from?: string; to?: string };
@@ -13,7 +13,7 @@ export default async function TrainingOverview({
   today: string;
 }) {
   const { db } = await requireTrainingAdmin();
-  const [classes, leads, enrollments, receipts] = await Promise.all([
+  const [classes, leads, enrollments, receipts, services] = await Promise.all([
     db
       .from("mba_training_sessions")
       .select("id,title,starts_on,ends_on,capacity,city")
@@ -21,7 +21,7 @@ export default async function TrainingOverview({
       .order("starts_on"),
     db
       .from("mba_training_leads")
-      .select("id,stage,created_at,city,session_id,follow_up"),
+      .select("id,name,stage,created_at,city,session_id,follow_up"),
     db
       .from("mba_training_enrollments")
       .select(
@@ -32,6 +32,7 @@ export default async function TrainingOverview({
       .select(
         "id,enrollment_id,amount,paid_on,kind,method,gross,fee,actual_fee,cleared_on,reversed_by",
       ),
+    db.from("mba_agro_service_leads").select("id,name,stage,created_at,city,follow_up,offer"),
   ]);
   if (
     classes.error ||
@@ -98,12 +99,48 @@ export default async function TrainingOverview({
       Date.parse(l.follow_up) < now,
   ).length;
   const cities = Array.from(
-    new Set([...classes.data, ...leads.data].map((v) => v.city)),
+    new Set([...classes.data, ...leads.data, ...(services.data??[])].map((v) => v.city)),
   ).sort();
   const upcoming = groups.filter((c) => c.starts_on >= today);
+  const dueToday=contacts.filter(l=>leadPriority(l,now,today)===1);
+  const lateRows=contacts.filter(l=>activeLead(l)&&l.follow_up&&Date.parse(l.follow_up)<now);
+  const serviceRows=(services.data??[]).filter(l=>!filter.group&&(!filter.city||filter.city===l.city)&&within(new Date(l.created_at).toLocaleDateString("en-CA",{timeZone:"America/Araguaina"})));
+  const servicesReady=!services.error&&(services.data?.length??0)<1000;
+  const serviceLate=serviceRows.filter(l=>leadPriority(l,now,today)===0).length;
+  const serviceToday=serviceRows.filter(l=>leadPriority(l,now,today)===1).length;
+  const overdue=plans.reduce((n,p)=>n+p.overdue,0);
+  const receivable=plans.reduce((n,p)=>n+(p.review?0:p.balance),0);
+  const groupsMetrics=[
+   {title:"Comercial",items:[
+    ["Novos leads",count("novo"),"crm&stage=novo",UserRoundPlus,"blue"],
+    ["Em negociação",count("negociacao"),"crm&stage=negociacao",Users,"green"],
+    ["Aguardando pagamento",count("aguardando"),"crm&stage=aguardando",Clock,"gold"],
+    ["Conversão",contacts.length?((count("convertido")*100)/contacts.length).toFixed(1).replace(".",",")+"%":"—","crm",TrendingUp,"green"],
+    ["Leads de serviços",servicesReady?serviceRows.length:"—","servicos-crm",Users,"green"],
+   ]},
+   {title:"Gestão de treinamentos",items:[
+    ["Alunos matriculados",new Set(active.map(e=>e.student_id)).size,"matriculas",GraduationCap,"green"],
+    ["Vagas reservadas",reserved.length,"agenda",CheckCircle2,"green"],
+    ["Próximas turmas",upcoming.length,"agenda",CalendarCheck,"blue"],
+   ]},
+   {title:"Financeiro",items:[
+    ["Contratado",money(sum("paid")+sum("balance")),"caixa",DollarSign,"green"],
+    ["Abatido",money(sum("paid")),"caixa",Wallet,"green"],
+    ["Caixa líquido",money(sum("cash")),"caixa",DollarSign,"green"],
+    ["A receber",money(receivable),"caixa",Wallet,"gold"],
+    ["Saldo vencido",money(overdue),"caixa",CalendarClock,"red"],
+    ["Matrículas em atraso",plans.filter(p=>p.late).length,"caixa",Users,"red"],
+   ]},
+  ] as const;
   return (
-    <section className={s.card}>
-      <h2>Comercial e matrículas</h2>
+    <section className={s.overviewStack}>
+      <div className={s.urgentGrid}>
+        <Link href="?tab=crm&priority=0" className={s.urgentCard} data-tone="red"><CalendarClock size={20}/><div><small>Retornos atrasados · cursos</small><strong>{late}</strong></div></Link>
+        <Link href="?tab=crm&priority=1" className={s.urgentCard} data-tone="gold"><CalendarCheck size={20}/><div><small>Retornos hoje · cursos</small><strong>{dueToday.length}</strong></div></Link>
+        <Link href="?tab=servicos-crm" className={s.urgentCard} data-tone="gold"><Clock size={20}/><div><small>Serviços · retornos atrasados / hoje</small><strong>{servicesReady?serviceLate+" / "+serviceToday:"—"}</strong></div></Link>
+        <Link href="?tab=caixa" className={s.urgentCard} data-tone="red"><Wallet size={20}/><div><small>Pagamentos pendentes</small><strong>{money(receivable)}</strong></div></Link>
+      </div>
+      <details className={s.card+" "+s.overviewFilters} open={Boolean(filter.city||filter.group||filter.from||filter.to)||undefined}><summary>Filtros de indicadores</summary>
       <form className={s.form+" "+s.compactFilters}>
         <input type="hidden" name="tab" value="inicio" />
         <label>
@@ -140,49 +177,9 @@ export default async function TrainingOverview({
         Período por início da turma ou cadastro do lead sem turma. Valores
         acumulados das matrículas ativas.
       </small>
-      <div className={s.metrics}>
-        {[
-          ["Novos", count("novo"), "crm"],
-          ["Em negociação", count("negociacao"), "crm"],
-          ["Aguardando pagamento", count("aguardando"), "crm"],
-          ["Retornos atrasados", late, "crm"],
-          [
-            "Conversão",
-            contacts.length
-              ? ((count("convertido") * 100) / contacts.length)
-                  .toFixed(1)
-                  .replace(".", ",") + "%"
-              : "—",
-            "crm",
-          ],
-          [
-            "Alunos matriculados",
-            new Set(active.map((e) => e.student_id)).size,
-            "matriculas",
-          ],
-          ["Vagas reservadas", reserved.length, "agenda"],
-          ["Próximas turmas", upcoming.length, "agenda"],
-          ["Contratado", money(sum("paid") + sum("balance")), "caixa"],
-          ["Abatido", money(sum("paid")), "caixa"],
-          ["Caixa líquido", money(sum("cash")), "caixa"],
-          [
-            "A receber",
-            money(plans.reduce((n, p) => n + (p.review ? 0 : p.balance), 0)),
-            "caixa",
-          ],
-          [
-            "Saldo vencido",
-            money(plans.reduce((n, p) => n + p.overdue, 0)),
-            "caixa",
-          ],
-          ["Matrículas em atraso", plans.filter((p) => p.late).length, "caixa"],
-        ].map(([label, value, tab],index) => {const Icon=[UserRoundPlus,Wallet,Clock,CalendarClock,TrendingUp,GraduationCap,CheckCircle2,CalendarCheck,DollarSign,Wallet,DollarSign,Wallet,CalendarClock,Users][index];return (
-          <Link className={s.metricCard} key={label} href={"?tab=" + tab}>
-            <span className={s.metricIcon} data-tone={index===3||index===12?"red":index===0?"blue":index===1||index===2?"gold":"green"}><Icon size={19}/></span><span>{label}</span>
-            <b>{value}</b>
-          </Link>
-        )})}
-      </div>
+      </details>
+      {groupsMetrics.map(({title,items})=><section key={title} className={s.overviewGroup}><h2>{title}</h2><div className={s.metrics}>{items.map(([label,value,tab,Icon,tone])=><Link className={s.metricCard} key={label} href={"?tab="+tab}><span className={s.metricIcon} data-tone={tone}><Icon size={18}/></span><span>{label}</span><b>{value}</b></Link>)}</div></section>)}
+      <section className={s.card}><h2>Tarefas do dia</h2>{[...lateRows,...dueToday].slice(0,8).map(l=><div key={l.id} className={s.taskRow}><span><strong>{l.name}</strong><small>{l.city} · {l.follow_up?new Date(l.follow_up).toLocaleString("pt-BR",{timeZone:"America/Araguaina",dateStyle:"short",timeStyle:"short"}):""}</small></span><Link href={"?tab=crm&q="+encodeURIComponent(l.name)}>Abrir lead</Link></div>)}{!lateRows.length&&!dueToday.length&&<p>Nenhum retorno de curso pendente hoje.</p>}{servicesReady&&serviceLate+serviceToday>0&&<Link href="?tab=servicos-crm">Ver {serviceLate+serviceToday} retorno(s) de serviços</Link>}</section>
       {plans.some((p) => p.review) && (
         <p>
           Há matrículas antigas sem histórico de pagamentos.{" "}
@@ -196,7 +193,7 @@ export default async function TrainingOverview({
           fora dos totais financeiros.
         </p>
       )}
-      {upcoming.length>0&&<><h3>Próximas turmas</h3><div className={s.groupCards}>{upcoming.slice(0, 6).map((c) => (
+      {<section className={s.card}><div className={s.sectionHeading}><h2>Próximas turmas</h2><Link href="?tab=agenda">Ver agenda</Link></div>{!upcoming.length&&<p>Nenhuma turma futura para o filtro.</p>}<div className={s.groupCards}>{upcoming.slice(0, 6).map((c) => (
         <article className={s.record} key={c.id}>
           {c.starts_on.split("-").reverse().join("/")} · {c.city} ·{" "}
           {c.capacity - reserved.filter((e) => e.session_id === c.id).length}{" "}
@@ -210,7 +207,7 @@ export default async function TrainingOverview({
           }{" "}
           interessados
         </article>
-      ))}</div></>}
+      ))}</div></section>}
     </section>
   );
 }

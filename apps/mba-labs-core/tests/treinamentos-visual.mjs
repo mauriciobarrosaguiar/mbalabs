@@ -22,6 +22,7 @@ const host = "127.0.0.1",
   base = "http://127.0.0.1:41426",
   panel = base + "/mba-treinamentos/admin";
 const payment = crypto.randomUUID();
+const trainingLead=crypto.randomUUID(),serviceLead=crypto.randomUUID();let trainingStage="novo",serviceStage="novo";const quoteRows=[],moves=[];
 let paid = true;
 let role = "admin",
   sales = true;
@@ -65,20 +66,23 @@ const server = createServer(async (req, res) => {
     ],
     mba_training_leads: [
       {
-        id: crypto.randomUUID(),
+        id: trainingLead,
         name: "Contato de teste",
         agent: actor,
         phone: "5563999999999",
         city: "Palmas",
         uf: "TO",
         source: "Site",
-        stage: "novo",
+        stage: trainingStage,
         course: "Piloto",
         session_id: session,
         created_at: "2026-01-01",
         offer: 269700,
       },
     ],
+    mba_agro_service_leads:[{id:serviceLead,name:"Fazenda de teste",agent:actor,phone:"5563999999998",city:"Palmas",uf:"TO",source:"WhatsApp",stage:serviceStage,service:"pulverizacao",farm:"Fazenda",created_at:"2026-01-01",offer:quoteRows.at(-1)?.total??null}],
+    mba_agro_service_quotes:quoteRows,
+    mba_training_events:moves,
     mba_training_students: [
       {
         id: actor,
@@ -145,6 +149,12 @@ const server = createServer(async (req, res) => {
     if(path==="user"&&req.method==="PUT"){authChecks.changed=body.password;return res.end(JSON.stringify(data.user));}
     if(path==="logout"){return res.end("{}");}
     if(path==="mba_training_events"&&req.method==="POST"){authChecks.audits.push(body);return res.end("[]");}
+  }
+  if(process.env.MBA_TEST_KANBAN_ONLY==="1"&&req.method==="POST"&&["mba_agro_move_lead","mba_agro_service_command"].includes(path)){
+    let raw="";for await(const part of req)raw+=part;const body=JSON.parse(raw);
+    if(path==="mba_agro_move_lead"){if(body.is_service)serviceStage=body.new_stage;else trainingStage=body.new_stage;moves.push({actor:body.actor_id,target:body.target_id,at_time:new Date().toISOString(),action:body.is_service?"service_stage_move":"stage_move",detail:{stage:body.new_stage,previous_stage:body.old_stage,reason:body.reason}});}
+    else if(body.op==="quote"){quoteRows.push({id:body.request_id,lead_id:body.target_id,service:"pulverizacao",area:body.d.area,rate:body.d.rate,fixed:body.d.fixed,total:Math.round(body.d.area*body.d.rate)+body.d.fixed,created_at:new Date().toISOString()});}
+    return res.end(JSON.stringify(body.target_id));
   }
   res.end(JSON.stringify(data[path] ?? []));
 });
@@ -257,11 +267,53 @@ try {
       assert.equal(await page.locator('header [class*="brandSubtitle"]').count(),0);
       console.log("OK logomarca pública proporcional",width,result);
     }
+  }else if(process.env.MBA_TEST_KANBAN_ONLY==="1"){
+    for(const width of [1366,768,360,320]){
+     await page.setViewportSize({width,height:850});
+     for(const tab of ["inicio","crm","servicos-crm","servico-orcamentos"]){
+       await page.goto(panel+"?tab="+tab);
+       await page.locator("[data-admin-workspace] h1").waitFor();
+       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth<=1),tab+" overflow "+width);
+       if(tab==="crm"||tab==="servicos-crm")assert.equal(await page.locator('[aria-label="Colunas do funil, role horizontalmente"]>section').count(),6);
+       if(width===1366||width===360)await page.screenshot({path:"/tmp/mba-"+tab+"-"+width+".png"});
+       console.log("OK layout",tab,width);
+     }
+    }
+    await page.setViewportSize({width:1366,height:850});await page.goto(panel+"?tab=crm");
+    const leadCard=page.locator('[data-lead-id="'+trainingLead+'"]');
+    await leadCard.dragTo(page.locator('section[data-stage="contato"]'));
+    await page.waitForFunction(()=>document.querySelector('section[data-stage="contato"] [data-lead-id]'));
+    assert.equal(trainingStage,"contato");
+    await page.getByRole("link",{name:"Lista",exact:true}).click();
+    await page.getByText("Contato de teste",{exact:true}).first().waitFor();
+    await page.getByRole("link",{name:"Kanban",exact:true}).click();
+    await page.setViewportSize({width:360,height:850});
+    await page.locator('[data-lead-id="'+trainingLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("perdido");
+    await page.getByRole("textbox",{name:"Informe por que o lead não foi convertido"}).fill("Sem interesse");
+    await page.getByRole("button",{name:"Confirmar mudança"}).click();
+    await page.waitForFunction(()=>document.querySelector('section[data-stage="perdido"] [data-lead-id]'));
+    assert.equal(trainingStage,"perdido");
+    await page.locator('[data-lead-id="'+trainingLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("convertido");
+    await page.getByRole("heading",{name:"Converter em aluno"}).waitFor();
+    assert.equal(trainingStage,"perdido");
+    await page.goto(panel+"?tab=servicos-crm");
+    await page.locator('[data-lead-id="'+serviceLead+'"] select[aria-label="Mudar etapa do lead"]').selectOption("negociacao");
+    await page.waitForFunction(()=>document.querySelector('section[data-stage="negociacao"] [data-lead-id]'));
+    assert.equal(serviceStage,"negociacao");
+    await page.goto(panel+"?tab=servico-orcamentos");
+    await page.getByRole("button",{name:"Novo orçamento",exact:true}).click();
+    await page.locator('dialog[open] input[name=area]').fill("20");
+    await page.locator('dialog[open] input[name=rate]').fill("10000");
+    await page.locator('dialog[open] input[name=fixed]').fill("5000");
+    await page.getByRole("button",{name:"Salvar orçamento"}).click();
+    await page.getByText("Salvo com sucesso.",{exact:true}).waitFor();assert.equal(quoteRows.length,1);assert.equal(quoteRows[0].total,205000);
+    await page.goto(panel+"?tab=servico-orcamentos");await page.getByText("R$ 2.050,00",{exact:true}).waitFor();
+    console.log("OK drag/drop desktop, seletor mobile, perda, confirmação de conversão, orçamento de serviço");
   }else if(process.env.MBA_TEST_ADMIN_THEME_ONLY==="1"){
     const tabs={crm:"Leads e negociações",inicio:"Visão geral",corporativo:"Orçamentos corporativos",alunos:"Alunos",agenda:"Agenda",matriculas:"Matrículas e avaliações",contratos:"Contratos",certificados:"Certificados",caixa:"Recebimentos",equipe:"Usuários e permissões",site:"Conteúdo do site"};
     async function themeCheck(tab,width){
       console.log("THEME CHECK",width,tab);
-      await page.goto(panel+"?tab="+tab);
+      await page.goto(panel+"?tab="+tab+(tab==="crm"?"&view=lista":""));
       await page.locator("[data-admin-workspace] h1").waitFor({timeout:10000}).catch(async error=>{console.log("THEME PAGE",page.url(),(await page.locator("body").innerText()).slice(0,350));throw error});
       assert.equal(await page.locator("[data-admin-workspace] h1").innerText(),tabs[tab]);
       const result=await page.evaluate(()=>{
